@@ -44,6 +44,9 @@ import cartoonCardUtilsTest from './utils/CartoonCardUtils.test';
 import cartoonPlayerSessionTest from './utils/CartoonPlayerSession.test';
 import chineseQuizValidationTest from './utils/ChineseQuizValidation.test';
 import pinyinCardValidationTest from './utils/PinyinCardValidation.test';
+import readAloudMatcherTest from './utils/ReadAloudMatcher.test';
+import readAloudScorerTest from './utils/ReadAloudScorer.test';
+import sceneWordPickerTest from './utils/SceneWordPicker.test';
 
 export default function testsuite() {
   abilityTest();
@@ -92,4 +95,7 @@ export default function testsuite() {
   cartoonPlayerSessionTest();
   chineseQuizValidationTest();
   pinyinCardValidationTest();
+  readAloudMatcherTest();
+  readAloudScorerTest();
+  sceneWordPickerTest();
 }

@@ -67,6 +67,10 @@ export class PreferenceKeys {
   // 英语出题工具图片缓存索引
   static readonly ENGLISH_QUIZ_IMAGE_INDEX_JSON: string = 'english_quiz_image_index_json'
 
+  // 3D 场景开场单词（农场 / 暖阳农场）最近一次选中的单词 id
+  static readonly SCENE_OPENING_WORD_FARM_ENGLISH: string = 'scene_opening_word_farm_english'
+  static readonly SCENE_OPENING_WORD_COZY_FARM_ENGLISH: string = 'scene_opening_word_cozy_farm_english'
+
   // 数字华容道最佳成绩 (按难度区分: number_puzzle_best_time_2/3/4/5, number_puzzle_best_moves_2/3/4/5)
   static readonly NUMBER_PUZZLE_BEST_TIME_PREFIX: string = 'number_puzzle_best_time_'
   static readonly NUMBER_PUZZLE_BEST_MOVES_PREFIX: string = 'number_puzzle_best_moves_'

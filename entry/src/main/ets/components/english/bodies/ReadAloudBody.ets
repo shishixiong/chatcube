@@ -16,6 +16,8 @@ import { ServiceRegistry } from '../../../services/ServiceRegistry'
 import { SpeechRecognitionCallback } from '../../../services/SpeechRecognitionService'
 import { common } from '@kit.AbilityKit'
 import { isReadAloudMatch } from '../../../utils/ReadAloudMatcher'
+import { ReadAloudScore, scoreReadAloud } from '../../../utils/ReadAloudScorer'
+import { loadPronunciationDictionary } from '../../../utils/PronunciationDictionary'
 import { findLocalVocabEntry } from '../../../utils/LocalVocabCatalog'
 import {
   EnglishQuizAnswerPayload, EnglishQuizModeArgs, ENGLISH_QUIZ_TTS_SPEED,
@@ -44,6 +46,7 @@ export struct ReadAloudBody {
   @Local recognitionPreview: string = ''
   @Local lastHeard: string = ''
   @Local attemptFailed: boolean = false
+  @Local nearMissHint: boolean = false
   @Local showResult: boolean = false
   @Local isCorrect: boolean = false
   @Local inputText: string = ''
@@ -209,13 +212,42 @@ export struct ReadAloudBody {
     this.onAnswer(this.toolCall.id, JSON.stringify(payload))
   }
 
-  /** ASR onResult(final): 命中 → 提交 correct=true; 未命中 → 记录 + 本地重试提示 */
+  /**
+   * ASR onResult(final): 先走音素级模糊评分（容忍 cat/cap、ship/sheep 这类
+   * 近音转写错误）；词典加载失败时回退旧的字符串匹配。
+   * 命中 → 提交 correct=true; 未命中 → 记录 + 本地重试提示。
+   */
   private evaluateAttempt(transcript: string): void {
     this.lastHeard = transcript
+    const dict: Map<string, string[]> | null = this.getPronunciationDict()
+    if (dict !== null) {
+      const score: ReadAloudScore = scoreReadAloud(transcript, this.targetText, dict)
+      if (score.correct) {
+        this.submitAttempt(transcript, true)
+      } else {
+        this.nearMissHint = score.nearMiss
+        this.attemptFailed = true
+      }
+      return
+    }
     if (isReadAloudMatch(transcript, this.targetText)) {
       this.submitAttempt(transcript, true)
     } else {
+      this.nearMissHint = false
       this.attemptFailed = true
+    }
+  }
+
+  /** 懒加载发音词典（rawfile 首次读取 + 解析一次，之后内存缓存） */
+  private getPronunciationDict(): Map<string, string[]> | null {
+    try {
+      const context = this.getUIContext().getHostContext()
+      if (context === undefined) {
+        return null
+      }
+      return loadPronunciationDictionary(context)
+    } catch (_e) {
+      return null
     }
   }
 
@@ -244,6 +276,7 @@ export struct ReadAloudBody {
     }
     // 录音前先停掉示范朗读, 避免麦克风把 TTS 声音录进转写
     this.stopDemo()
+    this.nearMissHint = false
     const speechService = ServiceRegistry.speechRecognition()
     const context = this.getUIContext().getHostContext() as common.UIAbilityContext
     speechService.checkPermission(context).then((granted: boolean) => {
@@ -315,6 +348,7 @@ export struct ReadAloudBody {
         this.inputText = ''
         this.showResult = false
         this.attemptFailed = false
+        this.nearMissHint = false
         this.shellState.hasSelection = false
         this.shellState.submitted = false
         this.shellState.isCorrect = false
@@ -368,7 +402,9 @@ export struct ReadAloudBody {
             .textAlign(TextAlign.Center)
         }
         if (this.attemptFailed && !this.showResult) {
-          Text(`听到的是「${this.lastHeard}」, 再试一次!`)
+          Text(this.nearMissHint
+            ? `就差一点点！再读清楚一些（听到「${this.lastHeard}」）`
+            : `听到的是「${this.lastHeard}」, 再试一次!`)
             .fontSize(12)
             .fontColor('#FF6B6B')
             .width('100%')

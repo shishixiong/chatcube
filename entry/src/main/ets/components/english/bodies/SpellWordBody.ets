@@ -450,49 +450,66 @@ export struct SpellWordBody {
 
   @Builder
   Keyboard() {
+    // 7 列网格里每个键只有 ~35vp。Button(label) 的默认左右 padding 会吃掉约 32vp，
+    // 标签被裁成一条竖线（真机表现为字母只剩一两点）。所以用子 Text + padding(0)。
     Grid() {
       ForEach(LETTERS, (letter: string) => {
         GridItem() {
-          Button(letter)
-            .type(ButtonType.Normal)
-            .fontSize(18)
-            .fontWeight(FontWeight.Medium)
-            .fontColor($r('app.color.text_primary'))
-            .width('100%')
-            .height(44)
-            .backgroundColor($r('app.color.surface'))
-            .borderRadius(8)
-            .onClick(() => {
-              this.handleKey(letter)
-            })
-        }
-      }, (letter: string) => `key_${letter}`)
-      GridItem() {
-        Button(KEY_BACKSPACE)
+          Button() {
+            Text(letter)
+              .fontSize(18)
+              .fontWeight(FontWeight.Medium)
+              .fontColor($r('app.color.text_primary'))
+              .textAlign(TextAlign.Center)
+              .width('100%')
+          }
           .type(ButtonType.Normal)
-          .fontSize(20)
-          .fontColor($r('app.color.text_secondary'))
           .width('100%')
           .height(44)
+          .padding(0)
           .backgroundColor($r('app.color.surface'))
           .borderRadius(8)
           .onClick(() => {
-            this.handleKey(KEY_BACKSPACE)
+            this.handleKey(letter)
           })
+        }
+      }, (letter: string) => `key_${letter}`)
+      GridItem() {
+        Button() {
+          Text(KEY_BACKSPACE)
+            .fontSize(20)
+            .fontColor($r('app.color.text_secondary'))
+            .textAlign(TextAlign.Center)
+            .width('100%')
+        }
+        .type(ButtonType.Normal)
+        .width('100%')
+        .height(44)
+        .padding(0)
+        .backgroundColor($r('app.color.surface'))
+        .borderRadius(8)
+        .onClick(() => {
+          this.handleKey(KEY_BACKSPACE)
+        })
       }
       GridItem() {
-        Button(KEY_SUBMIT)
-          .type(ButtonType.Normal)
-          .fontSize(20)
-          .fontWeight(FontWeight.Bold)
-          .fontColor(Color.White)
-          .width('100%')
-          .height(44)
-          .backgroundColor(this.themePrimary)
-          .borderRadius(8)
-          .onClick(() => {
-            this.handleKey(KEY_SUBMIT)
-          })
+        Button() {
+          Text(KEY_SUBMIT)
+            .fontSize(20)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(Color.White)
+            .textAlign(TextAlign.Center)
+            .width('100%')
+        }
+        .type(ButtonType.Normal)
+        .width('100%')
+        .height(44)
+        .padding(0)
+        .backgroundColor(this.themePrimary)
+        .borderRadius(8)
+        .onClick(() => {
+          this.handleKey(KEY_SUBMIT)
+        })
       }
     }
     .columnsTemplate('1fr 1fr 1fr 1fr 1fr 1fr 1fr')

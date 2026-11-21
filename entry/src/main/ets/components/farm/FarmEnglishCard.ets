@@ -23,9 +23,16 @@
 import { UIContext } from '@kit.ArkUI'
 import { webview } from '@kit.ArkWeb'
 import { ToolCall } from '../../models/ChatModels'
+import { LearningItem } from '../../models/LearningLedgerModels'
+import { PreferenceKeys } from '../../services/PreferencesService'
 import { ServiceRegistry } from '../../services/ServiceRegistry'
 import { getAppUiState } from '../../state/AppUiState'
 import { withColorAlpha } from '../../utils/ColorAlphaUtils'
+import {
+  buildFamiliarityMap,
+  pickSceneWord,
+  resolveSceneOpeningCandidates
+} from '../../utils/SceneWordPicker'
 import {
   FARM_WORD_IDS,
   FarmEnglishValidationResult,
@@ -40,6 +47,8 @@ import {
 const FARM_ENGLISH_PAGE_URL: string = 'resource://rawfile/farm3d/index.html'
 // 与 rawfile/farm3d/assets/farm-data.js 的单词表保持一致；按可增长表长度动态计算
 const FARM_WORD_TOTAL: number = FARM_WORD_IDS.length
+// 学习台账读取上限：覆盖英语词库（≈120 本地词 + 3D 场景词）
+const OPENING_WORD_LEDGER_LIMIT: number = 500
 
 /** 单词朗读语速：三个引擎（system/minimax/stepfun）通用范围 [0.5, 2]，0.8 略慢便于孩子跟读 */
 const FARM_WORD_TTS_SPEED: number = 0.8
@@ -204,7 +213,9 @@ export struct FarmEnglishCard {
         this.sceneFailed = false
         this.pageReady = true
         this.applySceneMode()
-        this.applyFocusWords()
+        this.applyFocusWords().catch((e: Error) => {
+          console.error('FarmEnglishCard', `apply focus words failed: ${e.message}`)
+        })
       })
     }
     this.bridge.errorHandler = (reason: string): void => {
@@ -414,21 +425,62 @@ export struct FarmEnglishCard {
     }
   }
 
-  /** 页面就绪后：切宿主模式（隐藏网页顶栏）、打开 focus 指定区域或第一个重点词。
-   *  有 words 时不再先 setView——FarmApp.select(id) 内部会按物体所属分区切镜头，
-   *  而 setView 会在 960ms 后 openFocus 打开该区第一个重点词，覆盖用户刚选的词。 */
-  private applyFocusWords(): void {
+  /** 页面就绪后：切宿主模式（隐藏网页顶栏）、打开 focus 指定区域或熟悉度加权随机选出的开场词。
+   *  有开场词时不再先 setView——FarmApp.select(id) 内部会按物体所属分区切镜头，
+   *  而 setView 会在 960ms 后 openFocus 打开该区第一个重点词，覆盖刚选的词。
+   *  focusApplied 必须在第一个 await 之前置位，避免 onReady 重入选两次。 */
+  private async applyFocusWords(): Promise<void> {
     if (this.focusApplied || !this.pageReady) {
       return
     }
-    const view = resolveFarmEnglishView(this.argsView.focus)
-    const first = this.argsView.words.length > 0 ? `'${this.argsView.words[0]}'` : 'null'
     this.focusApplied = true
+    const view = resolveFarmEnglishView(this.argsView.focus)
+    const chosen = await this.chooseOpeningWord()
+    const first = chosen !== '' ? `'${chosen}'` : 'null'
     const script = `(function(){try{var app=window.FarmApp;if(!app){return;}app.setHostMode(true);` +
       `if(${first}){app.select(${first});}else{app.setView('${view}');}}catch(e){}})();`
-    this.controller.runJavaScript(script).catch((e: Error) => {
-      console.error('FarmEnglishCard', `apply focus words failed: ${e.message}`)
-    })
+    try {
+      await this.controller.runJavaScript(script)
+    } catch (e) {
+      console.error('FarmEnglishCard', `apply focus words failed: ${(e as Error).message}`)
+    }
+  }
+
+  /**
+   * 开场词候选：
+   * - AI 给 ≥2 个 words → 只在这几个词里换；
+   * - AI 只给 1 个 words → 保留该词（尊重老师目标）；
+   * - 没 words + 具体 focus → 返回 ''，保留分区镜头行为；
+   * - 没 words + overview → 整个场景词表。
+   * 台账 / preferences 读取失败都退化为纯随机，不阻塞场景。
+   */
+  private async chooseOpeningWord(): Promise<string> {
+    const candidates = resolveSceneOpeningCandidates(this.argsView.words, FARM_WORD_IDS,
+      this.argsView.focus, resolveFarmEnglishView(this.argsView.focus) === 'overview')
+    if (candidates.length === 0) {
+      return ''
+    }
+    let items: LearningItem[] = []
+    try {
+      items = await ServiceRegistry.learningLedger().listWords('en', 'vocab', OPENING_WORD_LEDGER_LIMIT)
+    } catch (_e) {
+      items = []
+    }
+    let lastPicked: string = ''
+    try {
+      lastPicked = await ServiceRegistry.preferences()
+        .getString(PreferenceKeys.SCENE_OPENING_WORD_FARM_ENGLISH, '')
+    } catch (_e) {
+      lastPicked = ''
+    }
+    const chosen = pickSceneWord(candidates, buildFamiliarityMap(items), lastPicked,
+      Math.random(), Date.now())
+    if (chosen !== '') {
+      ServiceRegistry.preferences()
+        .setString(PreferenceKeys.SCENE_OPENING_WORD_FARM_ENGLISH, chosen)
+        .catch((_e: Error) => {})
+    }
+    return chosen
   }
 
   private openVocab(): void {
