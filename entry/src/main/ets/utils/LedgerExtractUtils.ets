@@ -326,6 +326,30 @@ function airportEnglishItems(parsed: Record<string, Object>): LedgerToolItem[] {
   return items
 }
 
+/** cozy_farm_english 教学曝光词: words[] 里的 id 下划线转空格后逐项入账 */
+function cozyFarmEnglishItems(parsed: Record<string, Object>): LedgerToolItem[] {
+  const items: LedgerToolItem[] = []
+  const seen: string[] = []
+  const modeTag = compositeMode('cozy_farm_english', '')
+  const wordsRaw = parsed['words']
+  if (!Array.isArray(wordsRaw)) {
+    return items
+  }
+  const words = wordsRaw as Object[]
+  for (let i = 0; i < words.length; i++) {
+    const raw = words[i]
+    if (typeof raw !== 'string') {
+      continue
+    }
+    const id = (raw as string).trim()
+    if (id === '') {
+      continue
+    }
+    pushExplorationItem(items, seen, humanizeExplorationWord(id), modeTag)
+  }
+  return items
+}
+
 /** farm_english 教学曝光词: words[] 里的 id 下划线转空格后逐项入账 */
 function farmEnglishItems(parsed: Record<string, Object>): LedgerToolItem[] {
   const items: LedgerToolItem[] = []
@@ -550,6 +574,9 @@ export function extractLedgerItemsFromTool(toolId: string, argsJson: string,
   if (toolId === 'airport_english') {
     return airportEnglishItems(parsed)
   }
+  if (toolId === 'cozy_farm_english') {
+    return cozyFarmEnglishItems(parsed)
+  }
   return emptyItems()
 }
 
@@ -629,7 +656,7 @@ export function extractLedgerAnswerItems(toolId: string, argsJson: string,
   }
   if (toolId === 'hanzi_card' || toolId === 'pinyin_card' || toolId === 'picture_talk' ||
     toolId === 'map_card' || toolId === 'room_english' || toolId === 'city_english' ||
-    toolId === 'farm_english' || toolId === 'airport_english') {
+    toolId === 'farm_english' || toolId === 'airport_english' || toolId === 'cozy_farm_english') {
     // 讲解型: 曝光已记, 掌握度不因「看了」推进
     return answers
   }

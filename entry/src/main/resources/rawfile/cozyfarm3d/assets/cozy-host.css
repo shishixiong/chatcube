@@ -1,0 +1,4 @@
+/* Host mode: the ArkTS card owns the title bar and the submit button. */
+body.host .topbar { display: none; }
+body.host .credits { display: none; }
+body.host .stage-tools .tool#resetBtn { display: none; }

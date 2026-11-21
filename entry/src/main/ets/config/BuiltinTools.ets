@@ -54,6 +54,7 @@ import {
   CITY_ENGLISH_TOOL_ID,
   FARM_ENGLISH_TOOL_ID,
   AIRPORT_ENGLISH_TOOL_ID,
+  COZY_FARM_ENGLISH_TOOL_ID,
   NUMBER_BLOCKS_TOOL_ID
 } from '../utils/SearchToolIdentityUtils'
 import { getPinyinCharsJoined } from './PinyinData'
@@ -4462,6 +4463,90 @@ function createAirportEnglishToolConfig(): ToolConfig {
 }
 
 
+
+// ===== cozy_farm_english 工具 =====
+// 暖阳农场 3D 英语探索（讲解型）：polyfork Cozy Farm kit 官方 617 位布局 + 55 个可点击单词
+// （地点 16 / 动物 7 / 作物 8 / 工具 12 / 自然 11 / 人物 1），5 个分区镜头
+// （全农场 / 农舍 / 谷仓 / 田地 / 菜园），点实体开单词卡并朗读（先中文后英文）。
+// 交互由前端 CozyFarmEnglishCard（Web 容器）处理，后台 ToolExecutionService.handleCozyFarmEnglish 拦截。
+// 讲解型工具不授星。与 farm_english（阳光农场）分工：阳光农场有昼夜/天气/动物走动，
+// 暖阳农场是官方 Cozy Farm 布局与独有物件（蜂箱、稻草人、风车泵、奶桶、晾衣绳、堆肥堆）。
+
+interface CozyFarmEnglishArgs {
+  focus?: string
+  words?: string[]
+  skill_key: string
+}
+
+class CozyFarmEnglishExecutor implements ToolExecutor {
+  async execute(_args: string): Promise<string> {
+    // cozy_farm_english 的交互由前端 CozyFarmEnglishCard 组件处理。
+    // 后台由 ToolExecutionService.handleCozyFarmEnglish 拦截处理。
+    try {
+      const params = JSON.parse(_args) as CozyFarmEnglishArgs
+      return JSON.stringify({
+        opened: true,
+        focus: params.focus ?? 'overview',
+        words: params.words ?? [],
+        skill_key: 'english_vocab'
+      })
+    } catch (error) {
+      return JSON.stringify(new ErrorOutput(`cozy_farm_english error: ${JSON.stringify(error)}`))
+    }
+  }
+}
+
+function createCozyFarmEnglishToolDefinition(): ToolDefinition {
+  const rawSchemaJson: string = `{
+    "type": "object",
+    "properties": {
+      "focus": {
+        "type": "string",
+        "enum": ["overview", "farmhouse_zone", "barn_zone", "field_zone", "garden_zone"],
+        "description": "可选。本次重点探索的区域：overview=全农场（默认），farmhouse_zone=农舍（农舍/水井/晾衣绳/蜂箱/工具棚），barn_zone=谷仓（红谷仓/筒仓/风车泵/拖拉机/鸡舍），field_zone=田地（小麦/玉米/南瓜/稻草人/堆肥），garden_zone=菜园（温室/路边摊/果树/蜂箱）。"
+      },
+      "words": {
+        "type": "array",
+        "items": { "type": "string" },
+        "description": "可选。本次想重点教的单词 id，最多 8 个，传了会选中第一个词的单词卡。合法 id：地点 farmhouse barn chicken_coop stable tool_shed greenhouse silo windpump well farm_stand fence gate signpost beehive clothes_line lantern；动物 cow pig sheep goat chicken duck dog；作物 wheat corn turnip strawberry tomato pumpkin hay seedling；工具 tractor trailer wheelbarrow watering_can hoe milk_churn crate feed_sack water_trough hand_pump potting_bench basket；自然 apple_tree plum_tree berry_bush sunflower flower mushroom rock stump firewood compost scarecrow；人物 farmer。"
+      },
+      "skill_key": {
+        "type": "string",
+        "enum": ["english_vocab"],
+        "description": "固定传 english_vocab（英语词汇）。"
+      }
+    },
+    "required": ["skill_key"]
+  }`
+
+  const parameters = new ToolParameters()
+  parameters.setRawSchema(JSON.parse(rawSchemaJson) as Object)
+
+  const func = new ToolFunction(
+    COZY_FARM_ENGLISH_TOOL_ID,
+    'Open the cozy 3D farm (3D 暖阳农场英语探索): polyfork Cozy Farm kit built from its official 617-placement layout, 60 low-poly parts and five camera zones (overview, farmhouse, barn, field, garden), with 55 tappable words — places (farmhouse, barn, chicken coop, stable, tool shed, greenhouse, silo, windpump, well, farm stand, fence, gate, signpost, beehive, clothes line, lantern), animals (cow, pig, sheep, goat, chicken, duck, dog), crops (wheat, corn, turnip, strawberry, tomato, pumpkin, hay, seedling), tools (tractor, trailer, wheelbarrow, watering can, hoe, milk churn, crate, feed sack, water trough, hand pump, potting bench, basket), nature (apple tree, plum tree, berry bush, sunflower, flower, mushroom, rock, stump, firewood, compost, scarecrow) and people (farmer). Tapping an object opens a kid-friendly word card with the English word, phonetic, Chinese meaning, a one-line kid definition, an example sentence and a TTS pronunciation button. Use this INSTEAD of describing a farm in plain text when teaching cozy-farm vocabulary, especially its signature objects: beehive, scarecrow, windpump, milk churn, clothes line, compost, seedling and farm stand. This farm is static: for day/night, weather or walking animals use farm_english instead; choose this one for the official Cozy Farm layout and the objects above. Pass words (max 8 ids) to open a specific word card; pass focus (overview, farmhouse_zone, barn_zone, field_zone or garden_zone) to fly to a zone. ⚠️ This tool accepts NO time_of_day and NO weather parameter — never send them; if the lesson needs them, call farm_english. After the receipt, follow up with english_quiz read_aloud to check 2-3 target words and award stars — cozy_farm_english itself awards no stars.',
+    parameters
+  )
+
+  return new ToolDefinition(func)
+}
+
+function createCozyFarmEnglishToolConfig(): ToolConfig {
+  return new ToolConfig(
+    COZY_FARM_ENGLISH_TOOL_ID,
+    '3D 暖阳农场英语探索',
+    '走进官方 Cozy Farm 布局的 3D 农场：农舍、红谷仓、温室、路边摊和整片田地，点蜂箱、稻草人、风车泵和奶桶听英文发音、看单词卡，认识 55 个农场单词。',
+    null,
+    true,
+    false,
+    ToolSourceType.BUILTIN,
+    'builtin',
+    COZY_FARM_ENGLISH_TOOL_ID,
+    '内置工具',
+    ToolPermissionLevel.READ
+  )
+}
+
 interface NumberBlocksArgs {
   numbers?: number[]
   focus?: number
@@ -4962,6 +5047,17 @@ export function registerBuiltinTools(): void {
     registeredNow += 1
   }
 
+  if (!registry.isToolRegistered(COZY_FARM_ENGLISH_TOOL_ID)) {
+    const cozyFarmEnglishTool = new RegisteredTool(
+      COZY_FARM_ENGLISH_TOOL_ID,
+      createCozyFarmEnglishToolConfig(),
+      createCozyFarmEnglishToolDefinition(),
+      new CozyFarmEnglishExecutor()
+    )
+    registry.registerTool(cozyFarmEnglishTool)
+    registeredNow += 1
+  }
+
   if (!registry.isToolRegistered(NUMBER_BLOCKS_TOOL_ID)) {
     const numberBlocksTool = new RegisteredTool(
       NUMBER_BLOCKS_TOOL_ID,
@@ -4981,5 +5077,5 @@ export function registerBuiltinTools(): void {
 
 // 获取所有内置工具 ID
 export function getBuiltinToolIds(): string[] {
-  return [LEGACY_WEB_SEARCH_TOOL_ID, SEARCH_WEB_TOOL_ID, SCRAPE_WEB_TOOL_ID, ASK_USER_TOOL_ID, GET_TIME_INFO_TOOL_ID, IMAGE_GENERATION_TOOL_ID, CHILD_PROFILE_TOOL_ID, MATH_VERIFY_TOOL_ID, MATH_QUIZ_TOOL_ID, MATH_TEACH_TOOL_ID, ENGLISH_QUIZ_TOOL_ID, NUMBER_PUZZLE_TOOL_ID, HANDWRITING_PRACTICE_TOOL_ID, CATEGORIZATION_TOOL_ID, VERTICAL_MATH_TOOL_ID, MAZE_TOOL_ID, SUDOKU_TOOL_ID, PICTURE_VOCAB_TOOL_ID, LISTENING_QUIZ_TOOL_ID, PINYIN_QUIZ_TOOL_ID, MATCHING_PAIRS_TOOL_ID, MEMORY_MATCH_TOOL_ID, SNAKE_GAME_TOOL_ID, MUSIC_EAR_TOOL_ID, GRANT_STAR_TOOL_ID, HANZI_CARD_TOOL_ID, PINYIN_CARD_TOOL_ID, PICTURE_TALK_TOOL_ID, CHINESE_QUIZ_TOOL_ID, MAP_CARD_TOOL_ID, MAP_QUIZ_TOOL_ID, MAP_PUZZLE_TOOL_ID, ROOM_ENGLISH_TOOL_ID, CITY_ENGLISH_TOOL_ID, FARM_ENGLISH_TOOL_ID, AIRPORT_ENGLISH_TOOL_ID, NUMBER_BLOCKS_TOOL_ID, PLAY_CARTOON_TOOL_ID]
+  return [LEGACY_WEB_SEARCH_TOOL_ID, SEARCH_WEB_TOOL_ID, SCRAPE_WEB_TOOL_ID, ASK_USER_TOOL_ID, GET_TIME_INFO_TOOL_ID, IMAGE_GENERATION_TOOL_ID, CHILD_PROFILE_TOOL_ID, MATH_VERIFY_TOOL_ID, MATH_QUIZ_TOOL_ID, MATH_TEACH_TOOL_ID, ENGLISH_QUIZ_TOOL_ID, NUMBER_PUZZLE_TOOL_ID, HANDWRITING_PRACTICE_TOOL_ID, CATEGORIZATION_TOOL_ID, VERTICAL_MATH_TOOL_ID, MAZE_TOOL_ID, SUDOKU_TOOL_ID, PICTURE_VOCAB_TOOL_ID, LISTENING_QUIZ_TOOL_ID, PINYIN_QUIZ_TOOL_ID, MATCHING_PAIRS_TOOL_ID, MEMORY_MATCH_TOOL_ID, SNAKE_GAME_TOOL_ID, MUSIC_EAR_TOOL_ID, GRANT_STAR_TOOL_ID, HANZI_CARD_TOOL_ID, PINYIN_CARD_TOOL_ID, PICTURE_TALK_TOOL_ID, CHINESE_QUIZ_TOOL_ID, MAP_CARD_TOOL_ID, MAP_QUIZ_TOOL_ID, MAP_PUZZLE_TOOL_ID, ROOM_ENGLISH_TOOL_ID, CITY_ENGLISH_TOOL_ID, FARM_ENGLISH_TOOL_ID, AIRPORT_ENGLISH_TOOL_ID, COZY_FARM_ENGLISH_TOOL_ID, NUMBER_BLOCKS_TOOL_ID, PLAY_CARTOON_TOOL_ID]
 }

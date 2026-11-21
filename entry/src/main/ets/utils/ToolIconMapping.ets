@@ -58,6 +58,9 @@ const FARM_KEYWORDS: string[] = [
 const AIRPORT_KEYWORDS: string[] = [
   'airport_english'
 ]
+const COZY_FARM_KEYWORDS: string[] = [
+  'cozy_farm_english'
+]
 const NUMBER_BLOCKS_KEYWORDS: string[] = [
   'number_blocks'
 ]
@@ -143,6 +146,9 @@ export function resolveToolSymbol(functionName: string): Resource {
   }
   if (matchesAny(name, AIRPORT_KEYWORDS)) {
     return $r('sys.symbol.satellite_map')
+  }
+  if (matchesAny(name, COZY_FARM_KEYWORDS)) {
+    return $r('sys.symbol.leaf')
   }
   if (matchesAny(name, NUMBER_BLOCKS_KEYWORDS)) {
     return $r('sys.symbol.dot_grid_2x2')

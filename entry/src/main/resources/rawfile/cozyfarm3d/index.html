@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#FFF8E7" />
+  <meta name="color-scheme" content="light" />
+  <title>暖阳农场 Cozy Farm</title>
+  <link rel="stylesheet" href="./assets/cozy.css" />
+  <link rel="stylesheet" href="./assets/cozy-panel.css" />
+  <link rel="stylesheet" href="./assets/cozy-host.css" />
+</head>
+<body>
+  <div class="app" id="app">
+    <header class="topbar" id="webTopbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20V11l5-3 5 3v9"/><path d="M13 20V8l4-3 4 3v12"/><path d="M6.5 20v-4h3v4"/><path d="M16 20v-6h2v6"/></svg>
+        </span>
+        <span class="brand-text">
+          <strong>暖阳农场</strong>
+          <span>Cozy Farm</span>
+        </span>
+      </div>
+      <div class="topbar-meta">
+        <span class="meta-pill" id="metaPill">55 个单词</span>
+        <button class="btn" id="labelsBtn" type="button" aria-pressed="false">
+          <span>英文标签</span>
+        </button>
+        <button class="btn" id="vocabBtn" type="button">
+          <span>词汇表</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <main class="stage" id="stage">
+        <canvas id="cozyCanvas" aria-label="暖阳农场 3D 场景，单指拖动旋转、双指缩放；点击物体打开单词卡"></canvas>
+
+        <div class="stage-ui">
+          <div class="zone-tabs" id="zoneTabs" role="tablist" aria-label="农场分区"></div>
+          <div class="stage-tools">
+            <button class="tool" id="resetBtn" type="button"><span>重置视角</span></button>
+            <span class="gesture-hint">拖动旋转 · 双指缩放 · 点农场看单词</span>
+          </div>
+        </div>
+
+        <div class="label-layer" id="labelLayer" aria-hidden="true"></div>
+
+        <section class="word-card" id="wordCard" hidden>
+          <button class="word-close" id="wordClose" type="button" aria-label="关闭单词卡">✕</button>
+          <div class="word-head">
+            <div>
+              <h2 id="wordEn">word</h2>
+              <p id="wordPhonetic">/ /</p>
+            </div>
+            <span class="word-zh" id="wordZh">中文</span>
+          </div>
+          <p class="word-def" id="wordDef"></p>
+          <p class="word-example" id="wordExample"></p>
+          <div class="word-actions">
+            <button class="btn primary" id="speakEn" type="button">🔊 英文</button>
+            <button class="btn" id="speakZh" type="button">🔊 中文</button>
+          </div>
+        </section>
+
+        <div class="toast" id="sceneToast" role="status" aria-live="polite"></div>
+
+        <div class="load-screen" id="loadScreen">
+          <div class="load-card">
+            <span class="load-spin" aria-hidden="true"></span>
+            <strong>正在搭农场…</strong>
+            <span id="loadText">0 / 60</span>
+          </div>
+        </div>
+
+        <div class="error-panel" id="errorPanel" hidden>
+          <div class="load-card">
+            <strong>农场没能打开</strong>
+            <span id="errorText"></span>
+            <button class="btn primary" id="retryBtn" type="button">再试一次</button>
+          </div>
+        </div>
+      </main>
+
+      <aside class="vocab-drawer" id="vocabDrawer" hidden>
+        <div class="vocab-head">
+          <strong>词汇表</strong>
+          <span id="vocabCount">收集 0 / 55</span>
+          <button class="btn" id="vocabClose" type="button">关闭</button>
+        </div>
+        <div class="vocab-body" id="vocabBody"></div>
+      </aside>
+    </div>
+
+    <footer class="credits">
+      3D 模型来自
+      <a href="https://polyfork.dev/kit/cozy-farm-cc979f" target="_blank" rel="noreferrer">Polyfork Cozy Farm Kit</a>，CC BY 4.0；布局取自其整场场景，变体参数未复现。
+    </footer>
+  </div>
+
+  <script src="./vendor/three.min.js"></script>
+  <script src="./vendor/GLTFLoader.js"></script>
+  <script src="./assets/models-manifest.js"></script>
+  <script src="./assets/cozy-layout.js"></script>
+  <script src="./assets/cozy-data.js"></script>
+  <script src="./assets/cozy-model.js"></script>
+  <script src="./assets/cozy-scene.js"></script>
+  <script src="./assets/cozy-app.js"></script>
+</body>
+</html>

@@ -54,6 +54,9 @@ export const FARM_ENGLISH_TOOL_ID: string = 'farm_english'
 // 3D 机场英语探索（2026-11-20）：讲解型机场工具。50 个可点击单词（地点/飞机/车辆/人物/设施）
 // + 5 个分区镜头 + 单词卡 + TTS 发音，模型取自 polyfork Airport kit。
 export const AIRPORT_ENGLISH_TOOL_ID: string = 'airport_english'
+// 暖阳农场 3D 英语探索（2026-11-20）：讲解型农场工具。55 个可点击单词（地点 16 / 动物 7 / 作物 8 / 工具 12 / 自然 11 / 人物 1）
+// + 5 个分区镜头 + 单词卡 + TTS 发音，场景取自 polyfork Cozy Farm kit 官方 617 位布局。
+export const COZY_FARM_ENGLISH_TOOL_ID: string = 'cozy_farm_english'
 // 本地动画片播放（2026-11-10）：只给 kids_games。全屏横屏播放，
 // 单次连续 20 分钟 / 每天 60 分钟硬闸，不授星。
 export const PLAY_CARTOON_TOOL_ID: string = 'play_cartoon'
@@ -233,6 +236,10 @@ export function isAirportEnglishFunctionName(functionName: string): boolean {
   return normalizeToolFunctionName(functionName) === AIRPORT_ENGLISH_TOOL_ID
 }
 
+export function isCozyFarmEnglishFunctionName(functionName: string): boolean {
+  return normalizeToolFunctionName(functionName) === COZY_FARM_ENGLISH_TOOL_ID
+}
+
 export function isPlayCartoonFunctionName(functionName: string): boolean {
   return normalizeToolFunctionName(functionName) === PLAY_CARTOON_TOOL_ID
 }
@@ -322,6 +329,7 @@ export function isInteractiveQuizFunctionName(functionName: string): boolean {
     isCityEnglishFunctionName(functionName) ||
     isFarmEnglishFunctionName(functionName) ||
     isAirportEnglishFunctionName(functionName) ||
+    isCozyFarmEnglishFunctionName(functionName) ||
     isNumberBlocksFunctionName(functionName)
 }
 

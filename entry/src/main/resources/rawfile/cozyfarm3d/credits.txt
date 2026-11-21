@@ -1,0 +1,65 @@
+3D models: Polyfork Cozy Farm Kit (https://polyfork.dev/kit/cozy-farm-cc979f)
+License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+Source: the kit's whole-kit scene (scene.glb); placements read from its node transforms. polyfork LAYOUT.json data is not used or redistributed.
+Changes: bundled offline as base64, repacked as JS data files, animations and normals removed, rendered with flat shading, authored variation knobs (season / colorway / seed) not reproduced.
+
+Apple Tree by Polyfork (https://polyfork.dev/asset/apple-tree-ef0ba0), CC BY 4.0
+Beehive by Polyfork (https://polyfork.dev/asset/beehive-2e70bf), CC BY 4.0
+Berry Bush by Polyfork (https://polyfork.dev/asset/berry-bush-ee4812), CC BY 4.0
+Chicken Coop by Polyfork (https://polyfork.dev/asset/chicken-coop-371f97), CC BY 4.0
+Chicken by Polyfork (https://polyfork.dev/asset/chicken-e70282), CC BY 4.0
+Clothes Line by Polyfork (https://polyfork.dev/asset/clothes-line-ee47e4), CC BY 4.0
+Compact Tractor by Polyfork (https://polyfork.dev/asset/compact-tractor-35b84b), CC BY 4.0
+Compost Heap by Polyfork (https://polyfork.dev/asset/compost-heap-dfec38), CC BY 4.0
+Corn Crop by Polyfork (https://polyfork.dev/asset/corn-crop-b71f2f), CC BY 4.0
+Cow by Polyfork (https://polyfork.dev/asset/cow-c61a66), CC BY 4.0
+Dirt Tile by Polyfork (https://polyfork.dev/asset/dirt-tile-6f4470), CC BY 4.0
+Farm Dog by Polyfork (https://polyfork.dev/asset/farm-dog-723730), CC BY 4.0
+Duck by Polyfork (https://polyfork.dev/asset/duck-357dc6), CC BY 4.0
+Goat by Polyfork (https://polyfork.dev/asset/goat-1dedee), CC BY 4.0
+Pig by Polyfork (https://polyfork.dev/asset/pig-868bda), CC BY 4.0
+Roadside Farm Stand by Polyfork (https://polyfork.dev/asset/roadside-farm-stand-e218ca), CC BY 4.0
+Farmer by Polyfork (https://polyfork.dev/asset/farmer-304a43), CC BY 4.0
+Gabled Farmhouse by Polyfork (https://polyfork.dev/asset/gabled-farmhouse-c7534f), CC BY 4.0
+Feed Sack by Polyfork (https://polyfork.dev/asset/feed-sack-c84641), CC BY 4.0
+Farm Gate by Polyfork (https://polyfork.dev/asset/farm-gate-8ab320), CC BY 4.0
+Wooden Fence Section by Polyfork (https://polyfork.dev/asset/wooden-fence-section-d72055), CC BY 4.0
+Firewood Stack by Polyfork (https://polyfork.dev/asset/firewood-stack-810f49), CC BY 4.0
+Flower Bed by Polyfork (https://polyfork.dev/asset/flower-bed-708e73), CC BY 4.0
+Garden Rock by Polyfork (https://polyfork.dev/asset/garden-rock-7f5d60), CC BY 4.0
+Grain Silo by Polyfork (https://polyfork.dev/asset/grain-silo-58ca67), CC BY 4.0
+Grass Tile by Polyfork (https://polyfork.dev/asset/grass-tile-37e1a7), CC BY 4.0
+Greenhouse by Polyfork (https://polyfork.dev/asset/greenhouse-53ab6d), CC BY 4.0
+Hand Water Pump by Polyfork (https://polyfork.dev/asset/hand-water-pump-448037), CC BY 4.0
+Hay Bale by Polyfork (https://polyfork.dev/asset/hay-bale-079e8c), CC BY 4.0
+Garden Hoe by Polyfork (https://polyfork.dev/asset/garden-hoe-3974ad), CC BY 4.0
+Farm Lantern by Polyfork (https://polyfork.dev/asset/farm-lantern-747dc8), CC BY 4.0
+Log Stump by Polyfork (https://polyfork.dev/asset/log-stump-1d65a5), CC BY 4.0
+Milk Churn by Polyfork (https://polyfork.dev/asset/milk-churn-895735), CC BY 4.0
+Mushroom Cluster by Polyfork (https://polyfork.dev/asset/mushroom-cluster-f2e3ba), CC BY 4.0
+Open Stable by Polyfork (https://polyfork.dev/asset/open-stable-dbf2d5), CC BY 4.0
+Plank Walkway Tile by Polyfork (https://polyfork.dev/asset/plank-walkway-tile-667ff1), CC BY 4.0
+Plum Tree by Polyfork (https://polyfork.dev/asset/plum-tree-565179), CC BY 4.0
+Potting Bench by Polyfork (https://polyfork.dev/asset/potting-bench-3a85ec), CC BY 4.0
+Basket of Produce by Polyfork (https://polyfork.dev/asset/basket-of-produce-7420cf), CC BY 4.0
+Pumpkin Crop by Polyfork (https://polyfork.dev/asset/pumpkin-crop-7de137), CC BY 4.0
+Red Barn by Polyfork (https://polyfork.dev/asset/red-barn-d41683), CC BY 4.0
+Scarecrow by Polyfork (https://polyfork.dev/asset/scarecrow-334079), CC BY 4.0
+Seedling Tray by Polyfork (https://polyfork.dev/asset/seedling-tray-116925), CC BY 4.0
+Sheep by Polyfork (https://polyfork.dev/asset/sheep-7b0187), CC BY 4.0
+Signpost by Polyfork (https://polyfork.dev/asset/signpost-0bf523), CC BY 4.0
+Stone Path Tile by Polyfork (https://polyfork.dev/asset/stone-path-tile-f77e6e), CC BY 4.0
+Stone Well by Polyfork (https://polyfork.dev/asset/stone-well-b2dfcd), CC BY 4.0
+Strawberry Crop by Polyfork (https://polyfork.dev/asset/strawberry-crop-6bec33), CC BY 4.0
+Sunflower by Polyfork (https://polyfork.dev/asset/sunflower-80ce15), CC BY 4.0
+Tilled Soil Tile by Polyfork (https://polyfork.dev/asset/tilled-soil-tile-d9152e), CC BY 4.0
+Tipping Trailer by Polyfork (https://polyfork.dev/asset/tipping-trailer-061095), CC BY 4.0
+Staked Tomato Crop by Polyfork (https://polyfork.dev/asset/staked-tomato-crop-588b3d), CC BY 4.0
+Tool Shed by Polyfork (https://polyfork.dev/asset/tool-shed-f61f49), CC BY 4.0
+Turnip Crop by Polyfork (https://polyfork.dev/asset/turnip-crop-a5b3b7), CC BY 4.0
+Water Trough by Polyfork (https://polyfork.dev/asset/water-trough-df3ced), CC BY 4.0
+Watering Can by Polyfork (https://polyfork.dev/asset/watering-can-b22758), CC BY 4.0
+Wheat Crop by Polyfork (https://polyfork.dev/asset/wheat-crop-7e08e6), CC BY 4.0
+Wheelbarrow by Polyfork (https://polyfork.dev/asset/wheelbarrow-0f8406), CC BY 4.0
+Windpump Tower by Polyfork (https://polyfork.dev/asset/windpump-tower-1633a9), CC BY 4.0
+Wooden Crate by Polyfork (https://polyfork.dev/asset/wooden-crate-e46521), CC BY 4.0

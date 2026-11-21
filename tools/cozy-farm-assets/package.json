@@ -1,0 +1,11 @@
+{
+  "name": "cozy-farm-assets",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Build-time pipeline for the cozy_farm_english 3D scene",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "three": "^0.128.0"
+  }
+}

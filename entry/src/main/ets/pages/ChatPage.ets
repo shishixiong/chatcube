@@ -152,6 +152,7 @@ import { RoomEnglishAnswerPayload, RoomEnglishCard } from '../components/room/Ro
 import { CityEnglishAnswerPayload, CityEnglishCard } from '../components/city/CityEnglishCard'
 import { FarmEnglishAnswerPayload, FarmEnglishCard } from '../components/farm/FarmEnglishCard'
 import { AirportEnglishAnswerPayload, AirportEnglishCard } from '../components/airport/AirportEnglishCard'
+import { CozyFarmEnglishAnswerPayload, CozyFarmEnglishCard } from '../components/cozyfarm/CozyFarmEnglishCard'
 import { NumberBlocksAnswerPayload, NumberBlocksCard } from '../components/numberblocks/NumberBlocksCard'
 import { MusicEarCard } from '../components/MusicEarCard'
 import { MapQuizCard } from '../components/map/MapQuizCard'
@@ -351,6 +352,9 @@ export struct ChatPage {
   @Local showAirportEnglishSheet: boolean = false
   @Local airportEnglishToolCall: ToolCall = new ToolCall()
   @Local airportEnglishAnswered: boolean = false
+  @Local showCozyFarmEnglishSheet: boolean = false
+  @Local cozyFarmEnglishToolCall: ToolCall = new ToolCall()
+  @Local cozyFarmEnglishAnswered: boolean = false
   @Local showNumberBlocksSheet: boolean = false
   @Local numberBlocksToolCall: ToolCall = new ToolCall()
   @Local numberBlocksAnswered: boolean = false
@@ -362,6 +366,7 @@ export struct ChatPage {
   private cityEnglishDismissPayload: (() => string) | null = null
   private farmEnglishDismissPayload: (() => string) | null = null
   private airportEnglishDismissPayload: (() => string) | null = null
+  private cozyFarmEnglishDismissPayload: (() => string) | null = null
   private numberBlocksDismissPayload: (() => string) | null = null
   @Local toolExecutionApprovalName: string = ''
   @Local showStarSheet: boolean = false
@@ -2624,6 +2629,12 @@ export struct ChatPage {
             this.airportEnglishDismissPayload = null
             this.showAirportEnglishSheet = true
           },
+          onOpenCozyFarmEnglishSheet: (toolCall: ToolCall): void => {
+            this.cozyFarmEnglishToolCall = toolCall
+            this.cozyFarmEnglishAnswered = false
+            this.cozyFarmEnglishDismissPayload = null
+            this.showCozyFarmEnglishSheet = true
+          },
           onOpenNumberBlocksSheet: (toolCall: ToolCall): void => {
             this.numberBlocksToolCall = toolCall
             this.numberBlocksAnswered = false
@@ -3264,6 +3275,41 @@ export struct ChatPage {
                 this.handleAskUserAnswer(this.airportEnglishToolCall.id, resultJson)
               }
               this.showAirportEnglishSheet = false
+            }
+          })
+
+        Column()
+          .width(0)
+          .height(0)
+          .bindSheet($$this.showCozyFarmEnglishSheet, this.CozyFarmEnglishSheetBuilder(), {
+            height: SheetSize.LARGE,
+            dragBar: true,
+            showClose: true,
+            blurStyle: BlurStyle.Thick,
+            backgroundColor: this.themeBackground,
+            preferType: SheetType.BOTTOM,
+            onDisappear: () => {
+              if (this.showCozyFarmEnglishSheet && !this.cozyFarmEnglishAnswered) {
+                const provider = this.cozyFarmEnglishDismissPayload
+                let resultJson: string = ''
+                if (provider !== null) {
+                  resultJson = provider()
+                }
+                if (resultJson === '') {
+                  const dismissResult: CozyFarmEnglishAnswerPayload = {
+                    completed: false,
+                    explored_count: 0,
+                    words: [],
+                    focus: 'overview',
+                    skill_key: 'english_vocab',
+                    cancelled: false
+                  }
+                  resultJson = JSON.stringify(dismissResult)
+                }
+                this.cozyFarmEnglishAnswered = true
+                this.handleAskUserAnswer(this.cozyFarmEnglishToolCall.id, resultJson)
+              }
+              this.showCozyFarmEnglishSheet = false
             }
           })
 
@@ -3955,6 +4001,27 @@ export struct ChatPage {
       },
       onRegisterDismissPayload: (provider: () => string): void => {
         this.airportEnglishDismissPayload = provider
+      }
+    })
+  }
+
+  @Builder
+  CozyFarmEnglishSheetBuilder() {
+    CozyFarmEnglishCard({
+      toolCall: this.cozyFarmEnglishToolCall,
+      isAnswered: false,
+      answeredPayload: '',
+      largeSize: true,
+      onAnswer: (toolCallId: string, answerJson: string): void => {
+        this.cozyFarmEnglishAnswered = true
+        this.handleAskUserAnswer(toolCallId, answerJson)
+        this.showCozyFarmEnglishSheet = false
+      },
+      onRequestClose: (): void => {
+        this.showCozyFarmEnglishSheet = false
+      },
+      onRegisterDismissPayload: (provider: () => string): void => {
+        this.cozyFarmEnglishDismissPayload = provider
       }
     })
   }
