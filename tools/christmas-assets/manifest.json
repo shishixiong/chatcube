@@ -1,0 +1,274 @@
+[
+  {
+    "assetId": "gingerbread-house-8b9049",
+    "wordId": "gingerbread_house",
+    "title": "Gingerbread House",
+    "previewUrl": "https://polyfork.dev/cdn/gingerbread-house-8b9049-preview.glb",
+    "triangles": 889,
+    "scale": 8.0
+  },
+  {
+    "assetId": "candy-cane-arch-c17ce3",
+    "wordId": "candy_cane_arch",
+    "title": "Candy Cane Arch",
+    "previewUrl": "https://polyfork.dev/cdn/candy-cane-arch-c17ce3-preview.glb",
+    "triangles": 928,
+    "scale": 1.0
+  },
+  {
+    "assetId": "hot-cocoa-stand-884f36",
+    "wordId": "hot_cocoa_stand",
+    "title": "Hot Cocoa Stand",
+    "previewUrl": "https://polyfork.dev/cdn/hot-cocoa-stand-884f36-preview.glb",
+    "triangles": 2012,
+    "scale": 1.0
+  },
+  {
+    "assetId": "north-pole-sign-post-a91f4d",
+    "wordId": "north_pole_sign",
+    "title": "North Pole Sign Post",
+    "previewUrl": "https://polyfork.dev/cdn/north-pole-sign-post-a91f4d-preview.glb",
+    "triangles": 808,
+    "scale": 1.5
+  },
+  {
+    "assetId": "north-pole-treat-table-91a6e4",
+    "wordId": "treat_table",
+    "title": "North Pole Treat Table",
+    "previewUrl": "https://polyfork.dev/cdn/north-pole-treat-table-91a6e4-preview.glb",
+    "triangles": 730,
+    "scale": 1.5
+  },
+  {
+    "assetId": "elf-wrapping-table-96c704",
+    "wordId": "wrapping_table",
+    "title": "Elf Wrapping Table",
+    "previewUrl": "https://polyfork.dev/cdn/elf-wrapping-table-96c704-preview.glb",
+    "triangles": 814,
+    "scale": 1.5
+  },
+  {
+    "assetId": "kids-snow-fort-c31153",
+    "wordId": "snow_fort",
+    "title": "Kids' Snow Fort",
+    "previewUrl": "https://polyfork.dev/cdn/kids-snow-fort-c31153-preview.glb",
+    "triangles": 803,
+    "scale": 2.0
+  },
+  {
+    "assetId": "santa-0e0332",
+    "wordId": "santa",
+    "title": "Santa",
+    "previewUrl": "https://polyfork.dev/cdn/santa-0e0332-preview.glb",
+    "triangles": 3766,
+    "scale": 1.0
+  },
+  {
+    "assetId": "mrs-claus-e8be40",
+    "wordId": "mrs_claus",
+    "title": "Mrs Claus",
+    "previewUrl": "https://polyfork.dev/cdn/mrs-claus-e8be40-preview.glb",
+    "triangles": 3911,
+    "scale": 1.0
+  },
+  {
+    "assetId": "elf-toymaker-6f2ad7",
+    "wordId": "elf_toymaker",
+    "title": "Elf Toymaker",
+    "previewUrl": "https://polyfork.dev/cdn/elf-toymaker-6f2ad7-preview.glb",
+    "triangles": 4006,
+    "scale": 1.0
+  },
+  {
+    "assetId": "elf-carrying-presents-d2dda9",
+    "wordId": "elf_with_presents",
+    "title": "Elf Carrying Presents",
+    "previewUrl": "https://polyfork.dev/cdn/elf-carrying-presents-d2dda9-preview.glb",
+    "triangles": 3904,
+    "scale": 1.0
+  },
+  {
+    "assetId": "caroler-e0234a",
+    "wordId": "caroler",
+    "title": "Caroler",
+    "previewUrl": "https://polyfork.dev/cdn/caroler-e0234a-preview.glb",
+    "triangles": 3895,
+    "scale": 1.0
+  },
+  {
+    "assetId": "kid-in-a-puffy-c6164a",
+    "wordId": "kid",
+    "title": "Kid in a Puffy Coat",
+    "previewUrl": "https://polyfork.dev/cdn/kid-in-a-puffy-c6164a-preview.glb",
+    "triangles": 4130,
+    "scale": 1.0
+  },
+  {
+    "assetId": "parent-carrying-a-cut-b77909",
+    "wordId": "parent",
+    "title": "Parent Carrying a Cut Tree",
+    "previewUrl": "https://polyfork.dev/cdn/parent-carrying-a-cut-b77909-preview.glb",
+    "triangles": 3986,
+    "scale": 1.0
+  },
+  {
+    "assetId": "reindeer-20ef93",
+    "wordId": "reindeer",
+    "title": "Reindeer",
+    "previewUrl": "https://polyfork.dev/cdn/reindeer-20ef93-preview.glb",
+    "triangles": 2998,
+    "scale": 1.0
+  },
+  {
+    "assetId": "light-up-wireframe-reindeer-8627df",
+    "wordId": "light_reindeer",
+    "title": "Light-Up Wireframe Reindeer",
+    "previewUrl": "https://polyfork.dev/cdn/light-up-wireframe-reindeer-8627df-preview.glb",
+    "triangles": 920,
+    "scale": 2.0
+  },
+  {
+    "assetId": "big-wrapped-present-57b639",
+    "wordId": "present",
+    "title": "Big Wrapped Present",
+    "previewUrl": "https://polyfork.dev/cdn/big-wrapped-present-57b639-preview.glb",
+    "triangles": 848,
+    "scale": 1.6
+  },
+  {
+    "assetId": "wrapped-present-pile-b2ddd9",
+    "wordId": "present_pile",
+    "title": "Wrapped Present Pile",
+    "previewUrl": "https://polyfork.dev/cdn/wrapped-present-pile-b2ddd9-preview.glb",
+    "triangles": 788,
+    "scale": 1.4
+  },
+  {
+    "assetId": "sack-of-toys-c53e9e",
+    "wordId": "sack_of_toys",
+    "title": "Sack of Toys",
+    "previewUrl": "https://polyfork.dev/cdn/sack-of-toys-c53e9e-preview.glb",
+    "triangles": 849,
+    "scale": 1.4
+  },
+  {
+    "assetId": "santa-s-sleigh-f1a047",
+    "wordId": "sleigh",
+    "title": "Santa's Sleigh",
+    "previewUrl": "https://polyfork.dev/cdn/santa-s-sleigh-f1a047-preview.glb",
+    "triangles": 2858,
+    "scale": 1.0
+  },
+  {
+    "assetId": "two-seat-toboggan-09392b",
+    "wordId": "toboggan",
+    "title": "Two-Seat Toboggan",
+    "previewUrl": "https://polyfork.dev/cdn/two-seat-toboggan-09392b-preview.glb",
+    "triangles": 2940,
+    "scale": 1.0
+  },
+  {
+    "assetId": "wooden-runner-sled-30bcc1",
+    "wordId": "sled",
+    "title": "Wooden Runner Sled",
+    "previewUrl": "https://polyfork.dev/cdn/wooden-runner-sled-30bcc1-preview.glb",
+    "triangles": 2067,
+    "scale": 1.4
+  },
+  {
+    "assetId": "snowman-18c02d",
+    "wordId": "snowman",
+    "title": "Snowman",
+    "previewUrl": "https://polyfork.dev/cdn/snowman-18c02d-preview.glb",
+    "triangles": 727,
+    "scale": 1.2
+  },
+  {
+    "assetId": "snow-shovel-4196ff",
+    "wordId": "snow_shovel",
+    "title": "Snow Shovel",
+    "previewUrl": "https://polyfork.dev/cdn/snow-shovel-4196ff-preview.glb",
+    "triangles": 546,
+    "scale": 1.3
+  },
+  {
+    "assetId": "front-yard-fir-tree-0a278d",
+    "wordId": "christmas_tree",
+    "title": "Front-Yard Fir Tree",
+    "previewUrl": "https://polyfork.dev/cdn/front-yard-fir-tree-0a278d-preview.glb",
+    "triangles": 896,
+    "scale": 1.0
+  },
+  {
+    "assetId": "cut-fir-in-a-21d18a",
+    "wordId": "potted_tree",
+    "title": "Cut Fir in a Bucket",
+    "previewUrl": "https://polyfork.dev/cdn/cut-fir-in-a-21d18a-preview.glb",
+    "triangles": 744,
+    "scale": 1.0
+  },
+  {
+    "assetId": "a-frame-cut-tree-7bb743",
+    "wordId": "tree_rack",
+    "title": "A-Frame Cut Tree Rack",
+    "previewUrl": "https://polyfork.dev/cdn/a-frame-cut-tree-7bb743-preview.glb",
+    "triangles": 742,
+    "scale": 1.0
+  },
+  {
+    "assetId": "netted-tree-bundle-1bd759",
+    "wordId": "tree_bundle",
+    "title": "Netted Tree Bundle",
+    "previewUrl": "https://polyfork.dev/cdn/netted-tree-bundle-1bd759-preview.glb",
+    "triangles": 598,
+    "scale": 1.6
+  },
+  {
+    "assetId": "garland-lamp-post-af02f0",
+    "wordId": "lamp_post",
+    "title": "Garland Lamp Post",
+    "previewUrl": "https://polyfork.dev/cdn/garland-lamp-post-af02f0-preview.glb",
+    "triangles": 796,
+    "scale": 1.1
+  },
+  {
+    "assetId": "roofline-string-light-run-fa1160",
+    "wordId": "string_lights",
+    "title": "Roofline String Light Run",
+    "previewUrl": "https://polyfork.dev/cdn/roofline-string-light-run-fa1160-preview.glb",
+    "triangles": 732,
+    "scale": 1.0
+  },
+  {
+    "assetId": "letters-to-santa-mailbox-f223e5",
+    "wordId": "mailbox",
+    "title": "Letters-to-Santa Mailbox",
+    "previewUrl": "https://polyfork.dev/cdn/letters-to-santa-mailbox-f223e5-preview.glb",
+    "triangles": 648,
+    "scale": 1.4
+  },
+  {
+    "assetId": "giant-lawn-ornament-ball-a92ef6",
+    "wordId": "ornament_ball",
+    "title": "Giant Lawn Ornament Ball",
+    "previewUrl": "https://polyfork.dev/cdn/giant-lawn-ornament-ball-a92ef6-preview.glb",
+    "triangles": 732,
+    "scale": 1.6
+  },
+  {
+    "assetId": "candy-cane-path-markers-2310e4",
+    "wordId": "candy_cane_markers",
+    "title": "Candy Cane Path Markers",
+    "previewUrl": "https://polyfork.dev/cdn/candy-cane-path-markers-2310e4-preview.glb",
+    "triangles": 736,
+    "scale": 1.4
+  },
+  {
+    "assetId": "christmas-village-terrain-662c58",
+    "wordId": "",
+    "title": "Christmas Village Terrain",
+    "previewUrl": "https://polyfork.dev/cdn/christmas-village-terrain-662c58-preview.glb",
+    "triangles": 25328,
+    "scale": 1.0
+  }
+]

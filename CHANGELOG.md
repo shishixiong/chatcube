@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased · 3D 圣诞村英语探索（christmas_english）
+
+小星英语老师和默认助手多了一个能逛的 3D 圣诞村：33 个可点实体、6 组近义词、点一下先中文后英文朗读。
+
+### 新增
+
+- `christmas_english` 工具（讲解型，不授星）：参数 `words`（≤8 个词 id）、`focus`（overview / plaza_zone / tree_lot_zone / snow_play_zone / lights_zone）、`skill_key`（固定 `english_vocab`）
+- Web 场景 `rawfile/christmas3d/`：polyfork Christmas Village kit 的 34 个资产（33 词 + 地形），three r128 + GLTFLoader 离线渲染；雪村地形、姜饼屋、圣诞广场、圣诞树集市、雪地乐园、灯光小径
+- 单词卡：英文 / 音标 / 中文 / 儿童解释 / 例句 + 原生 TTS（先中文后英文，语速 0.8）；单词卡底部近义词组（sled / toboggan / sleigh、reindeer / light-up reindeer、精灵、树、拐杖糖、礼物）可一键切换
+- 开场词走 `utils/SceneWordPicker`：按学习台账熟悉度分层随机，避开上次打开的圣诞村词；AI 只给 1 个词时尊重老师
+- 收集护照 33 格、英文标签、按 7 类分组的词汇表、下拉收起即完成回执
+- 构建期动画重采样（Idle/Walk/tick 15 fps，丢弃 Run），base64 包体约 13.6MB；CC BY 4.0 署名见 `docs/christmas-3d-credits.md`
+- 锁给小星老师与英语老师（`DEFAULT_ASSISTANT_LOCKED_TOOL_IDS` / `KIDS_ENGLISH_LOCKED_TOOL_IDS`），各配一段提示词
+
 ## Unreleased · 认数字 Numberblocks（number_blocks）
 
 小星老师和数学老师多了一张「把数字摆出来给孩子看」的卡：20 个方块小人排成长廊，孩子自己点，点开就能转、能听。

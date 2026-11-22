@@ -47,6 +47,7 @@ import pinyinCardValidationTest from './utils/PinyinCardValidation.test';
 import readAloudMatcherTest from './utils/ReadAloudMatcher.test';
 import readAloudScorerTest from './utils/ReadAloudScorer.test';
 import sceneWordPickerTest from './utils/SceneWordPicker.test';
+import christmasEnglishValidationTest from './utils/ChristmasEnglishValidation.test';
 
 export default function testsuite() {
   abilityTest();
@@ -98,4 +99,5 @@ export default function testsuite() {
   readAloudMatcherTest();
   readAloudScorerTest();
   sceneWordPickerTest();
+  christmasEnglishValidationTest();
 }

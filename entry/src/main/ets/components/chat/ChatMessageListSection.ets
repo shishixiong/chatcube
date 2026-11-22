@@ -62,6 +62,7 @@ export struct ChatMessageListSection {
   @Event onOpenCityEnglishSheet: (toolCall: ToolCall) => void = (_toolCall: ToolCall): void => {}
   @Event onOpenFarmEnglishSheet: (toolCall: ToolCall) => void = (_toolCall: ToolCall): void => {}
   @Event onOpenAirportEnglishSheet: (toolCall: ToolCall) => void = (_toolCall: ToolCall): void => {}
+  @Event onOpenChristmasEnglishSheet: (toolCall: ToolCall) => void = (_toolCall: ToolCall): void => {}
   @Event onOpenCozyFarmEnglishSheet: (toolCall: ToolCall) => void = (_toolCall: ToolCall): void => {}
   @Event onOpenNumberBlocksSheet: (toolCall: ToolCall) => void = (_toolCall: ToolCall): void => {}
   @Event onOpenMusicEarSheet: (toolCall: ToolCall) => void = (_toolCall: ToolCall): void => {}
@@ -527,6 +528,9 @@ export struct ChatMessageListSection {
                     },
                     onOpenAirportEnglishSheet: (toolCall: ToolCall): void => {
                       this.onOpenAirportEnglishSheet(toolCall)
+                    },
+                    onOpenChristmasEnglishSheet: (toolCall: ToolCall): void => {
+                      this.onOpenChristmasEnglishSheet(toolCall)
                     },
                     onOpenCozyFarmEnglishSheet: (toolCall: ToolCall): void => {
                       this.onOpenCozyFarmEnglishSheet(toolCall)

@@ -54,6 +54,9 @@ export const FARM_ENGLISH_TOOL_ID: string = 'farm_english'
 // 3D 机场英语探索（2026-11-20）：讲解型机场工具。50 个可点击单词（地点/飞机/车辆/人物/设施）
 // + 5 个分区镜头 + 单词卡 + TTS 发音，模型取自 polyfork Airport kit。
 export const AIRPORT_ENGLISH_TOOL_ID: string = 'airport_english'
+// 3D 圣诞村英语探索（2026-11-21）：讲解型圣诞村工具。33 个可点击单词（地点/人物/动物/礼物/
+// 雪地玩乐/圣诞树/装饰）+ 5 个分区镜头 + 6 组近义词，模型取自 polyfork Christmas Village kit。
+export const CHRISTMAS_ENGLISH_TOOL_ID: string = 'christmas_english'
 // 暖阳农场 3D 英语探索（2026-11-20）：讲解型农场工具。55 个可点击单词（地点 16 / 动物 7 / 作物 8 / 工具 12 / 自然 11 / 人物 1）
 // + 5 个分区镜头 + 单词卡 + TTS 发音，场景取自 polyfork Cozy Farm kit 官方 617 位布局。
 export const COZY_FARM_ENGLISH_TOOL_ID: string = 'cozy_farm_english'
@@ -236,6 +239,10 @@ export function isAirportEnglishFunctionName(functionName: string): boolean {
   return normalizeToolFunctionName(functionName) === AIRPORT_ENGLISH_TOOL_ID
 }
 
+export function isChristmasEnglishFunctionName(functionName: string): boolean {
+  return normalizeToolFunctionName(functionName) === CHRISTMAS_ENGLISH_TOOL_ID
+}
+
 export function isCozyFarmEnglishFunctionName(functionName: string): boolean {
   return normalizeToolFunctionName(functionName) === COZY_FARM_ENGLISH_TOOL_ID
 }
@@ -329,6 +336,7 @@ export function isInteractiveQuizFunctionName(functionName: string): boolean {
     isCityEnglishFunctionName(functionName) ||
     isFarmEnglishFunctionName(functionName) ||
     isAirportEnglishFunctionName(functionName) ||
+    isChristmasEnglishFunctionName(functionName) ||
     isCozyFarmEnglishFunctionName(functionName) ||
     isNumberBlocksFunctionName(functionName)
 }

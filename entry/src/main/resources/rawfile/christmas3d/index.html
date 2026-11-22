@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#DFEEFC" />
+  <meta name="color-scheme" content="light" />
+  <title>3D 圣诞村 Christmas Village</title>
+  <link rel="stylesheet" href="./assets/christmas.css" />
+  <link rel="stylesheet" href="./assets/christmas-panel.css" />
+  <link rel="stylesheet" href="./assets/christmas-host.css" />
+</head>
+<body>
+  <div class="app" id="app">
+    <header class="topbar" id="webTopbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 13h4l-3 5h12l-3-5h4L12 3Z"/><path d="M12 18v3"/></svg>
+        </span>
+        <span class="brand-text">
+          <strong>3D 圣诞村</strong>
+          <span>Christmas Village</span>
+        </span>
+      </div>
+      <div class="topbar-meta">
+        <span class="meta-pill" id="metaPill">5 个区域 · 33 个单词</span>
+        <button class="btn" id="labelsBtn" type="button" aria-pressed="false" aria-label="英文标签">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.4"/></svg>
+          <span>英文标签</span>
+        </button>
+        <button class="btn" id="vocabBtn" type="button" aria-label="词汇表">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5V5.5Z"/><path d="M4 20.5A2.5 2.5 0 0 1 6.5 18H20v3H6.5"/></svg>
+          <span>词汇表</span>
+        </button>
+        <button class="btn" id="resetBtn" type="button" aria-label="重置视角">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3.5 4.5V10H9"/></svg>
+          <span>重置视角</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <main class="stage" id="stage">
+        <canvas id="stageCanvas" aria-label="3D 圣诞村场景，可单指拖动旋转、双指缩放；点击村庄里的房子、人物或礼物可打开单词卡"></canvas>
+        <div class="snow-layer" id="snowLayer" aria-hidden="true"></div>
+
+        <div class="stage-ui">
+          <div class="zone-tabs" id="zoneTabs" role="tablist" aria-label="圣诞村分区"></div>
+          <span class="gesture-hint">拖动旋转 · 双指缩放 · 点一点看单词</span>
+        </div>
+
+        <div class="label-layer" id="labelLayer" aria-hidden="true" hidden></div>
+        <div class="bubble-layer" id="bubbleLayer" role="status" aria-live="polite"></div>
+        <div class="scene-toast" id="sceneToast" role="status" aria-live="polite"></div>
+
+        <div class="load-screen" id="loadScreen">
+          <div class="load-art" aria-hidden="true">
+            <svg viewBox="0 0 240 120">
+              <ellipse cx="120" cy="108" rx="100" ry="8" fill="#9FB3C4" opacity=".22"/>
+              <path d="M40 104h160" stroke="#E8F0F6" stroke-width="6" stroke-linecap="round"/>
+              <path d="M120 18 84 70h20l-14 24h60l-14-24h20L120 18Z" fill="#2F6B4F" stroke="#1F4A37" stroke-width="3"/>
+              <path d="M120 30v46" stroke="#C0392B" stroke-width="4" stroke-linecap="round"/>
+              <circle cx="120" cy="30" r="5" fill="#C0392B"/>
+              <path d="M62 96c0-10 8-18 18-18s18 8 18 18" fill="#FFFFFF" stroke="#B9CBD8" stroke-width="3"/>
+              <circle cx="80" cy="72" r="9" fill="#FFFFFF" stroke="#B9CBD8" stroke-width="3"/>
+              <path d="M150 96h34v-18h-34Z" fill="#E9C46A" stroke="#B8860B" stroke-width="3"/>
+              <path d="M150 78h34M167 78v18" stroke="#C0392B" stroke-width="3"/>
+            </svg>
+          </div>
+          <p class="load-text" id="loadText">正在装配圣诞村…</p>
+          <div class="load-bar"><span id="loadBar"></span></div>
+        </div>
+
+        <div class="fail-card" id="failCard" hidden>
+          <h2>3D 圣诞村没能打开</h2>
+          <p>当前 WebView 可能不支持 WebGL，或可用显存不足。词汇表、发音和收集进度仍然可以正常使用。</p>
+          <div class="fail-actions">
+            <button class="primary-btn" id="failVocabBtn" type="button">打开词汇表</button>
+            <button class="ghost-btn" id="failRetryBtn" type="button">重试</button>
+          </div>
+          <pre id="failReason" class="fail-reason"></pre>
+        </div>
+      </main>
+
+      <aside class="panel" id="panel" data-state="collapsed" aria-label="学习面板">
+        <div class="panel-grab" id="panelGrab" aria-hidden="true"><span></span></div>
+        <div class="panel-head">
+          <div class="panel-head-main">
+            <span class="panel-zone" id="panelZone">全村庄</span>
+            <span class="panel-count" id="panelCount">0 / 33</span>
+          </div>
+          <button class="panel-toggle" id="panelToggle" type="button" aria-expanded="false" aria-controls="panelBody">
+            <span class="sr-only">展开或收起学习面板</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+        </div>
+        <p class="panel-peek" id="panelPeek">点一点村庄里的房子、人物或礼物，听一听它的英文。</p>
+        <div class="panel-body" id="panelBody">
+          <div class="empty-state" id="emptyState">
+            <h2>还没有选中单词</h2>
+            <p>在场景里点一点，单词卡会出现在这里。也可以打开词汇表，从 33 个单词里挑一个。</p>
+          </div>
+
+          <article class="word-card" id="wordCard" hidden>
+            <header class="card-top">
+              <span class="cat-chip" id="cardCat"></span>
+              <span class="card-index" id="cardIndex">1 / 33</span>
+              <button class="card-close" id="cardClose" type="button" aria-label="关闭单词卡">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l14 14M19 5 5 19"/></svg>
+              </button>
+            </header>
+            <h2 class="card-word" id="cardWord">Santa</h2>
+            <div class="card-phon" id="cardPhon">/ˈsæntə/</div>
+            <div class="card-zh" id="cardZh">圣诞老人</div>
+            <p class="card-def" id="cardDef">夜里送礼物的人</p>
+            <button class="example" id="cardExample" type="button" aria-label="朗读例句">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1Z"/><path d="M16 8.8a4.5 4.5 0 0 1 0 6.4"/><path d="M18.8 6.2a8 8 0 0 1 0 11.6"/></svg>
+              <span class="example-text" id="cardExampleText">Santa carries a big sack.</span>
+            </button>
+            <div class="card-group" id="cardGroup" hidden></div>
+            <div class="card-actions">
+              <button class="primary-btn" id="cardSpeak" type="button" aria-label="听发音">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1Z"/><path d="M16 8.8a4.5 4.5 0 0 1 0 6.4"/><path d="M18.8 6.2a8 8 0 0 1 0 11.6"/></svg>
+                <span>听发音</span>
+              </button>
+              <div class="card-nav">
+                <button class="nav-btn" id="cardPrev" type="button" aria-label="上一个单词">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m14 6-6 6 6 6"/></svg>
+                </button>
+                <button class="nav-btn" id="cardNext" type="button" aria-label="下一个单词">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m10 6 6 6-6 6"/></svg>
+                </button>
+              </div>
+            </div>
+          </article>
+
+          <section class="passport" id="passport" aria-label="收集护照">
+            <div class="passport-head">
+              <h3>收集护照</h3>
+              <span id="passportCount">0 / 33</span>
+            </div>
+            <div class="passport-grid" id="passportGrid"></div>
+          </section>
+
+          <section class="vocab" id="vocabPanel" hidden aria-label="词汇表">
+            <div class="vocab-head">
+              <h3>词汇表</h3>
+              <button class="nav-btn" id="vocabClose" type="button" aria-label="关闭词汇表">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l14 14M19 5 5 19"/></svg>
+              </button>
+            </div>
+            <div class="vocab-list" id="vocabList"></div>
+            <p class="credits">
+              3D 模型来自 <a href="https://polyfork.dev/kit/christmas-village-fbc27a" target="_blank" rel="noreferrer">Polyfork Christmas Village Kit</a>，CC BY 4.0。
+            </p>
+          </section>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <div id="selftestResult" hidden></div>
+
+  <script src="./assets/vendor/three.min.js"></script>
+  <script src="./assets/vendor/GLTFLoader.js"></script>
+  <script src="./assets/christmas-data.js"></script>
+  <script src="./assets/models-manifest.js"></script>
+  <script src="./assets/christmas-scene.js"></script>
+  <script src="./assets/christmas-app.js"></script>
+</body>
+</html>

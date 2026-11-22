@@ -54,6 +54,7 @@ import {
   CITY_ENGLISH_TOOL_ID,
   FARM_ENGLISH_TOOL_ID,
   AIRPORT_ENGLISH_TOOL_ID,
+  CHRISTMAS_ENGLISH_TOOL_ID,
   COZY_FARM_ENGLISH_TOOL_ID,
   NUMBER_BLOCKS_TOOL_ID
 } from '../utils/SearchToolIdentityUtils'
@@ -4464,6 +4465,90 @@ function createAirportEnglishToolConfig(): ToolConfig {
 
 
 
+// ===== christmas_english 工具 =====
+// 3D 圣诞村英语探索（讲解型）：polyfork Christmas Village kit 的 33 个可点击实体
+// （地点 7 / 人物 7 / 动物 2 / 礼物 5 / 雪地玩乐 3 / 圣诞树 4 / 装饰 5），5 个分区镜头
+// （全村庄 / 圣诞广场 / 圣诞树集市 / 雪地乐园 / 灯光小径），点实体开单词卡并朗读
+// （先中文后英文），6 组近义词可在卡内切换。交互由前端 ChristmasEnglishCard（Web 容器）处理，
+// 后台 ToolExecutionService.handleChristmasEnglish 拦截。讲解型工具不授星。
+
+interface ChristmasEnglishArgs {
+  focus?: string
+  words?: string[]
+  skill_key: string
+}
+
+class ChristmasEnglishExecutor implements ToolExecutor {
+  async execute(_args: string): Promise<string> {
+    // christmas_english 的交互由前端 ChristmasEnglishCard 组件处理。
+    // 后台由 ToolExecutionService.handleChristmasEnglish 拦截处理。
+    try {
+      const params = JSON.parse(_args) as ChristmasEnglishArgs
+      return JSON.stringify({
+        opened: true,
+        focus: params.focus ?? 'overview',
+        words: params.words ?? [],
+        skill_key: 'english_vocab'
+      })
+    } catch (error) {
+      return JSON.stringify(new ErrorOutput(`christmas_english error: ${JSON.stringify(error)}`))
+    }
+  }
+}
+
+function createChristmasEnglishToolDefinition(): ToolDefinition {
+  const rawSchemaJson: string = `{
+    "type": "object",
+    "properties": {
+      "focus": {
+        "type": "string",
+        "enum": ["overview", "plaza_zone", "tree_lot_zone", "snow_play_zone", "lights_zone"],
+        "description": "可选。本次重点探索的区域：overview=全村庄（默认），plaza_zone=圣诞广场（姜饼屋 / 拐杖糖拱门 / 圣诞老人 / 热可可摊 / 礼物），tree_lot_zone=圣诞树集市（圣诞树 / 树架 / 抱树的家长），snow_play_zone=雪地乐园（雪堡 / 雪人 / 雪橇 / 雪铲），lights_zone=灯光小径（花环路灯 / 灯串 / 信箱 / 发光驯鹿灯）。"
+      },
+      "words": {
+        "type": "array",
+        "items": { "type": "string" },
+        "description": "可选。本次想重点教的单词 id，最多 8 个。合法 id：地点 gingerbread_house candy_cane_arch hot_cocoa_stand north_pole_sign treat_table wrapping_table snow_fort；人物 santa mrs_claus elf_toymaker elf_with_presents caroler kid parent；动物 reindeer light_reindeer；礼物 present present_pile sack_of_toys sleigh toboggan；雪地玩乐 sled snowman snow_shovel；圣诞树 christmas_tree potted_tree tree_rack tree_bundle；装饰 lamp_post string_lights mailbox ornament_ball candy_cane_markers。"
+      },
+      "skill_key": {
+        "type": "string",
+        "enum": ["english_vocab"],
+        "description": "固定传 english_vocab（英语词汇）。"
+      }
+    },
+    "required": ["skill_key"]
+  }`
+
+  const parameters = new ToolParameters()
+  parameters.setRawSchema(JSON.parse(rawSchemaJson) as Object)
+
+  const func = new ToolFunction(
+    CHRISTMAS_ENGLISH_TOOL_ID,
+    'Open the 3D Christmas village (3D 圣诞村英语探索): a rotatable snowy low-poly village with five camera zones (overview, plaza_zone, tree_lot_zone, snow_play_zone, lights_zone) and 33 tappable objects — places (gingerbread house, candy cane arch, hot cocoa stand, North Pole sign, treat table, wrapping table, snow fort), people (Santa, Mrs Claus, elf toymaker, elf carrying presents, caroler, kid, parent), animals (reindeer, light-up reindeer), gifts (present, present pile, sack of toys, sleigh, toboggan), snow play (sled, snowman, snow shovel), trees (Christmas tree, potted tree, tree rack, tree bundle) and decorations (lamp post, string lights, mailbox, ornament ball, candy cane markers). Tapping an object opens a kid-friendly word card with the English word, phonetic, Chinese meaning, a one-line kid definition, an example sentence and a TTS pronunciation button; synonym groups (sled / toboggan / sleigh, reindeer / light-up reindeer, and others) can be switched inside the card. Use this INSTEAD of describing Christmas village vocabulary in plain text when teaching Christmas, Santa, reindeer, present, snowman or sled words. Pass words (max 8 ids) to open a specific word card; pass focus (overview, plaza_zone, tree_lot_zone, snow_play_zone or lights_zone) to fly to a zone. After the receipt, follow up with english_quiz read_aloud to check 2-3 target words and award stars — christmas_english itself awards no stars.',
+    parameters
+  )
+
+  return new ToolDefinition(func)
+}
+
+function createChristmasEnglishToolConfig(): ToolConfig {
+  return new ToolConfig(
+    CHRISTMAS_ENGLISH_TOOL_ID,
+    '3D 圣诞村英语探索',
+    '走进 3D 圣诞村：姜饼屋、圣诞广场、圣诞树集市、雪地乐园和灯光小径，点房子、人物和礼物听英文发音、看单词卡，认识 33 个圣诞单词。',
+    null,
+    true,
+    false,
+    ToolSourceType.BUILTIN,
+    'builtin',
+    CHRISTMAS_ENGLISH_TOOL_ID,
+    '内置工具',
+    ToolPermissionLevel.READ
+  )
+}
+
+
+
 // ===== cozy_farm_english 工具 =====
 // 暖阳农场 3D 英语探索（讲解型）：polyfork Cozy Farm kit 官方 617 位布局 + 55 个可点击单词
 // （地点 16 / 动物 7 / 作物 8 / 工具 12 / 自然 11 / 人物 1），5 个分区镜头
@@ -5047,6 +5132,17 @@ export function registerBuiltinTools(): void {
     registeredNow += 1
   }
 
+  if (!registry.isToolRegistered(CHRISTMAS_ENGLISH_TOOL_ID)) {
+    const christmasEnglishTool = new RegisteredTool(
+      CHRISTMAS_ENGLISH_TOOL_ID,
+      createChristmasEnglishToolConfig(),
+      createChristmasEnglishToolDefinition(),
+      new ChristmasEnglishExecutor()
+    )
+    registry.registerTool(christmasEnglishTool)
+    registeredNow += 1
+  }
+
   if (!registry.isToolRegistered(COZY_FARM_ENGLISH_TOOL_ID)) {
     const cozyFarmEnglishTool = new RegisteredTool(
       COZY_FARM_ENGLISH_TOOL_ID,
@@ -5077,5 +5173,5 @@ export function registerBuiltinTools(): void {
 
 // 获取所有内置工具 ID
 export function getBuiltinToolIds(): string[] {
-  return [LEGACY_WEB_SEARCH_TOOL_ID, SEARCH_WEB_TOOL_ID, SCRAPE_WEB_TOOL_ID, ASK_USER_TOOL_ID, GET_TIME_INFO_TOOL_ID, IMAGE_GENERATION_TOOL_ID, CHILD_PROFILE_TOOL_ID, MATH_VERIFY_TOOL_ID, MATH_QUIZ_TOOL_ID, MATH_TEACH_TOOL_ID, ENGLISH_QUIZ_TOOL_ID, NUMBER_PUZZLE_TOOL_ID, HANDWRITING_PRACTICE_TOOL_ID, CATEGORIZATION_TOOL_ID, VERTICAL_MATH_TOOL_ID, MAZE_TOOL_ID, SUDOKU_TOOL_ID, PICTURE_VOCAB_TOOL_ID, LISTENING_QUIZ_TOOL_ID, PINYIN_QUIZ_TOOL_ID, MATCHING_PAIRS_TOOL_ID, MEMORY_MATCH_TOOL_ID, SNAKE_GAME_TOOL_ID, MUSIC_EAR_TOOL_ID, GRANT_STAR_TOOL_ID, HANZI_CARD_TOOL_ID, PINYIN_CARD_TOOL_ID, PICTURE_TALK_TOOL_ID, CHINESE_QUIZ_TOOL_ID, MAP_CARD_TOOL_ID, MAP_QUIZ_TOOL_ID, MAP_PUZZLE_TOOL_ID, ROOM_ENGLISH_TOOL_ID, CITY_ENGLISH_TOOL_ID, FARM_ENGLISH_TOOL_ID, AIRPORT_ENGLISH_TOOL_ID, COZY_FARM_ENGLISH_TOOL_ID, NUMBER_BLOCKS_TOOL_ID, PLAY_CARTOON_TOOL_ID]
+  return [LEGACY_WEB_SEARCH_TOOL_ID, SEARCH_WEB_TOOL_ID, SCRAPE_WEB_TOOL_ID, ASK_USER_TOOL_ID, GET_TIME_INFO_TOOL_ID, IMAGE_GENERATION_TOOL_ID, CHILD_PROFILE_TOOL_ID, MATH_VERIFY_TOOL_ID, MATH_QUIZ_TOOL_ID, MATH_TEACH_TOOL_ID, ENGLISH_QUIZ_TOOL_ID, NUMBER_PUZZLE_TOOL_ID, HANDWRITING_PRACTICE_TOOL_ID, CATEGORIZATION_TOOL_ID, VERTICAL_MATH_TOOL_ID, MAZE_TOOL_ID, SUDOKU_TOOL_ID, PICTURE_VOCAB_TOOL_ID, LISTENING_QUIZ_TOOL_ID, PINYIN_QUIZ_TOOL_ID, MATCHING_PAIRS_TOOL_ID, MEMORY_MATCH_TOOL_ID, SNAKE_GAME_TOOL_ID, MUSIC_EAR_TOOL_ID, GRANT_STAR_TOOL_ID, HANZI_CARD_TOOL_ID, PINYIN_CARD_TOOL_ID, PICTURE_TALK_TOOL_ID, CHINESE_QUIZ_TOOL_ID, MAP_CARD_TOOL_ID, MAP_QUIZ_TOOL_ID, MAP_PUZZLE_TOOL_ID, ROOM_ENGLISH_TOOL_ID, CITY_ENGLISH_TOOL_ID, FARM_ENGLISH_TOOL_ID, AIRPORT_ENGLISH_TOOL_ID, CHRISTMAS_ENGLISH_TOOL_ID, COZY_FARM_ENGLISH_TOOL_ID, NUMBER_BLOCKS_TOOL_ID, PLAY_CARTOON_TOOL_ID]
 }

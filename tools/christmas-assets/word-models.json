@@ -1,0 +1,41 @@
+[
+  { "wordId": "gingerbread_house",  "assets": ["gingerbread-house-8b9049"],        "scale": 8.0 },
+  { "wordId": "candy_cane_arch",    "assets": ["candy-cane-arch-c17ce3"],          "scale": 1.0 },
+  { "wordId": "hot_cocoa_stand",    "assets": ["hot-cocoa-stand-884f36"],          "scale": 1.0 },
+  { "wordId": "north_pole_sign",    "assets": ["north-pole-sign-post-a91f4d"],     "scale": 1.5 },
+  { "wordId": "treat_table",        "assets": ["north-pole-treat-table-91a6e4"],   "scale": 1.5 },
+  { "wordId": "wrapping_table",     "assets": ["elf-wrapping-table-96c704"],       "scale": 1.5 },
+  { "wordId": "snow_fort",          "assets": ["kids-snow-fort-c31153"],           "scale": 2.0 },
+
+  { "wordId": "santa",              "assets": ["santa-0e0332"],                    "scale": 1.0 },
+  { "wordId": "mrs_claus",          "assets": ["mrs-claus-e8be40"],                "scale": 1.0 },
+  { "wordId": "elf_toymaker",       "assets": ["elf-toymaker-6f2ad7"],             "scale": 1.0 },
+  { "wordId": "elf_with_presents",  "assets": ["elf-carrying-presents-d2dda9"],    "scale": 1.0 },
+  { "wordId": "caroler",            "assets": ["caroler-e0234a"],                  "scale": 1.0 },
+  { "wordId": "kid",                "assets": ["kid-in-a-puffy-c6164a"],           "scale": 1.0 },
+  { "wordId": "parent",             "assets": ["parent-carrying-a-cut-b77909"],    "scale": 1.0 },
+
+  { "wordId": "reindeer",           "assets": ["reindeer-20ef93"],                 "scale": 1.0 },
+  { "wordId": "light_reindeer",     "assets": ["light-up-wireframe-reindeer-8627df"], "scale": 2.0 },
+
+  { "wordId": "present",            "assets": ["big-wrapped-present-57b639"],      "scale": 1.6 },
+  { "wordId": "present_pile",       "assets": ["wrapped-present-pile-b2ddd9"],     "scale": 1.4 },
+  { "wordId": "sack_of_toys",       "assets": ["sack-of-toys-c53e9e"],             "scale": 1.4 },
+  { "wordId": "sleigh",             "assets": ["santa-s-sleigh-f1a047"],           "scale": 1.0 },
+  { "wordId": "toboggan",           "assets": ["two-seat-toboggan-09392b"],        "scale": 1.0 },
+
+  { "wordId": "sled",               "assets": ["wooden-runner-sled-30bcc1"],       "scale": 1.4 },
+  { "wordId": "snowman",            "assets": ["snowman-18c02d"],                  "scale": 1.2 },
+  { "wordId": "snow_shovel",        "assets": ["snow-shovel-4196ff"],              "scale": 1.3 },
+
+  { "wordId": "christmas_tree",     "assets": ["front-yard-fir-tree-0a278d"],      "scale": 1.0 },
+  { "wordId": "potted_tree",        "assets": ["cut-fir-in-a-21d18a"],             "scale": 1.0 },
+  { "wordId": "tree_rack",          "assets": ["a-frame-cut-tree-7bb743"],         "scale": 1.0 },
+  { "wordId": "tree_bundle",        "assets": ["netted-tree-bundle-1bd759"],       "scale": 1.6 },
+
+  { "wordId": "lamp_post",          "assets": ["garland-lamp-post-af02f0"],        "scale": 1.1 },
+  { "wordId": "string_lights",      "assets": ["roofline-string-light-run-fa1160"], "scale": 1.0 },
+  { "wordId": "mailbox",            "assets": ["letters-to-santa-mailbox-f223e5"],  "scale": 1.4 },
+  { "wordId": "ornament_ball",      "assets": ["giant-lawn-ornament-ball-a92ef6"],  "scale": 1.6 },
+  { "wordId": "candy_cane_markers", "assets": ["candy-cane-path-markers-2310e4"],   "scale": 1.4 }
+]
