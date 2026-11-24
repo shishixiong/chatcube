@@ -4081,8 +4081,8 @@ function createMapPuzzleToolConfig(): ToolConfig {
 
 
 // ===== room_english 工具 =====
-// 3D 英语探索（讲解型）：可 360° 旋转的低多边形全屋——客餐厅 + 开放厨房、儿童房、主卧、生活阳台，
-// 默认打开全屋户型，76 件家具/物品可点开单词卡（英文 / 音标 / 中文 / 儿童解释 / 例句 / TTS 发音）。
+// 3D 英语探索（讲解型）：可 360° 旋转的两层 Open Plan 全屋——厨房、餐厅、客厅、楼梯、主卧、浴室、书房，
+// 默认打开全屋户型，55 件家具/物品可点开单词卡（英文 / 音标 / 中文 / 儿童解释 / 例句 / TTS 发音）。
 // 参考 open-design 原型 kid-room-3d-english 与 kids-3d-bedrooms-wing。
 // 交互由前端 RoomEnglishCard（Web 容器）处理，后台 ToolExecutionService.handleRoomEnglish 拦截。
 
@@ -4116,13 +4116,13 @@ function createRoomEnglishToolDefinition(): ToolDefinition {
     "properties": {
       "focus": {
         "type": "string",
-        "enum": ["living", "dining", "kitchen", "child", "master", "balcony", "all"],
-        "description": "可选。本次重点探索的区域：living=客厅（15 件物品），dining=餐厅（10 件物品），kitchen=开放厨房（12 件物品），child=儿童房（12 件物品），master=主卧（12 件物品），balcony=阳台（15 件物品），all=全屋都能逛。传 living / dining / kitchen 时卡片会切到客餐厅并把镜头对准对应区域；传 child / master / balcony 时卡片会直接切到那间房；传 all 或缺省时打开全屋户型。默认 all。"
+        "enum": ["kitchen", "dining", "living", "stairs", "master", "bath", "study", "all"],
+        "description": "可选。本次重点探索的区域：kitchen=厨房（13 件物品），dining=餐厅（4 件），living=客厅（14 件），stairs=楼梯与过道（4 件），master=主卧（9 件），bath=浴室（7 件），study=书房（4 件），all=全屋都能逛。传具体分区时卡片会把镜头对准该房间；传 all 或缺省时打开全屋户型。默认 all。"
       },
       "words": {
         "type": "array",
         "items": { "type": "string" },
-        "description": "可选。自由探索时本次想重点教的单词 id，最多 8 个，传了会在房间里自动高亮并打开第一个词的单词卡；传 lesson 时必须省略，或与 steps[].id 的集合完全一致（顺序可不同）。合法 id：客厅 sofa coffee_table tv tv_stand remote_control rug cushion floor_lamp bookshelf book plant curtain window picture clock air_conditioner trash_can；餐厅 dining_table dining_chair plate bowl cup spoon fork kettle；厨房 fridge stove oven sink pot pan toaster microwave dishwasher cabinet knife stool；儿童房 bed desk chair wardrobe toy_box round_rug bookcase shelf basket poster blanket toy_car；主卧 double_bed nightstand lamp pillow closet dresser mirror stool_master bench rug_master heater photo_frame；阳台 washing_machine dryer laundry_basket drying_rack clothespin laundry_sink storage_cabinet broom mop bucket balcony_plant flower_pot watering_can railing folding_stool。"
+        "description": "可选。自由探索时本次想重点教的单词 id，最多 8 个（共 55 个），传了会在房间里自动高亮并打开第一个词的单词卡；传 lesson 时必须省略，或与 steps[].id 的集合完全一致（顺序可不同）。合法 id：厨房 bin counter cupboard dishwasher fridge hob hood kitchen_island oven shelf sink stool wall_cabinet；餐厅 dining_chair dining_table plates sideboard；客厅 armchair basket blanket bookcase coffee_table curtain cushion floor_lamp plant rug side_table sofa tv tv_stand；楼梯 pendant_light picture railing stairs；主卧 bed carpet door drawers laundry_basket mirror nightstand table_lamp wardrobe；浴室 bathtub mirror_cabinet radiator shower toilet towel_rail washbasin；书房 cabinet chair computer desk。"
       },
       "lesson": {
         "type": "object",
@@ -4136,7 +4136,7 @@ function createRoomEnglishToolDefinition(): ToolDefinition {
             "items": {
               "type": "object",
               "properties": {
-                "id": { "type": "string", "description": "房间物品 id，必须与 words 使用同一套 76 个 id。" },
+                "id": { "type": "string", "description": "房间物品 id，必须与 words 使用同一套 55 个 id。" },
                 "word": { "type": "string", "description": "英文词，非空，最多 32 字，如 sofa / coffee table。" },
                 "zh": { "type": "string", "description": "中文，非空，最多 16 字，如 沙发。" },
                 "say": { "type": "string", "description": "英文引导句，最多 120 字；缺省用 Look! This is a/an {word}." },
@@ -4177,7 +4177,7 @@ function createRoomEnglishToolDefinition(): ToolDefinition {
 
   const func = new ToolFunction(
     ROOM_ENGLISH_TOOL_ID,
-    'Open the 3D word home (3D 全屋英语探索): four rotatable low-poly rooms with 76 tappable objects in total — the living room + dining room + open kitchen (37), the kids bedroom (12), the master bedroom (12) and the utility balcony (15), with an all-home overview tab that opens by default and one tab per room. Tapping an object opens a kid-friendly word card with the English word, phonetic, Chinese meaning, a one-line kid definition, an example sentence and a TTS pronunciation button. Use this INSTEAD of describing furniture in plain text when teaching home/room/bedroom/balcony vocabulary. Pass words (max 8 ids) for free exploration; when using lesson, omit words or make them exactly the step ids. Pass focus (living, dining, kitchen, child, master, balcony or all) to choose which room or area the scene opens on, or to teach one single room. Use lesson for a guided mini-lesson (3-5 words + listen_find task); after the receipt, follow up with english_quiz read_aloud to check and award stars.',
+    'Open the 3D word home (3D Open Plan 全屋英语探索): one rotatable two-storey low-poly house with 55 tappable objects — kitchen (13), dining room (4), living room (14), stairs & hall (4), master bedroom (9), bathroom (7) and study (4), with an all-home overview tab that opens by default and one tab per zone. Tapping an object opens a kid-friendly word card with the English word, phonetic, Chinese meaning, a one-line kid definition, an example sentence and a TTS pronunciation button. Use this INSTEAD of describing furniture in plain text when teaching home/room/furniture vocabulary. Pass words (max 8 ids) for free exploration; when using lesson, omit words or make them exactly the step ids. Pass focus (kitchen, dining, living, stairs, master, bath, study or all) to choose which zone the scene opens on, or to teach one single room. The master bedroom and bathroom are on the second floor; the other rooms are on the ground floor. Pass focus master/bath to open the upper floor. Use lesson for a guided mini-lesson (3-5 words + listen_find task); after the receipt, follow up with english_quiz read_aloud to check and award stars.',
     parameters
   )
 
@@ -4188,7 +4188,7 @@ function createRoomEnglishToolConfig(): ToolConfig {
   return new ToolConfig(
     ROOM_ENGLISH_TOOL_ID,
     '3D 房间英语探索',
-    '走进全屋、客餐厅、厨房、两间卧室和阳台，点家具听英文发音、看单词卡，认识 76 个家居单词。',
+    '走进 Open Plan 两层全屋——厨房、餐厅、客厅、楼梯、主卧、浴室和书房，点家具听英文发音、看单词卡，认识 55 个家居单词。',
     null,
     true,
     false,

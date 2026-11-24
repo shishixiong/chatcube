@@ -3,9 +3,9 @@
  * RoomEnglishCard - 全屋 3D 英语探索（room_english 工具，讲解型）
  *
  * 渲染层：Web 容器加载 rawfile/room3d/index.html（three.js 0.185 本地内置，离线可用）。
- * 原型来自 open-design 的 kids-room-3d-english + kids-3d-bedrooms-wing：四间低多边形房间
- * （11.8m × 6m 客餐厅 + 开放厨房、4.4m × 3.6m 儿童房、4.6m × 3.6m 主卧、6.6m × 2.4m 生活阳台）、
- * 76 件可点击物品，默认打开全屋户型，房卡顶部切换「全屋 / 四间房」；单词卡（英文 / 音标 / 中文 / 儿童解释 / 例句）、
+ * 场景按 polyfork Open Plan kit 的公开平面图复刻：两层 12m × 10m，厨房 / 餐厅 / 客厅 /
+ * 楼梯 / 主卧 / 浴室 / 书房七个分区、55 件可点击家具（CC BY 单件模型 + 自建外壳），
+ * 默认打开全屋户型，房卡顶部切换「全屋 / 七个分区」；单词卡（英文 / 音标 / 中文 / 儿童解释 / 例句）、
  * 英文标签、词汇表与进度点阵。
  *
  * 原生职责：
@@ -48,8 +48,8 @@ import {
 // 页面内相对路径（assets/three.min.js 等）由 ArkWeb 按同源解析。
 const ROOM_ENGLISH_PAGE_URL: string = 'resource://rawfile/room3d/index.html'
 // 与 rawfile/room3d/assets/scene-data.js 的物品总数保持一致
-// （客厅 15 + 餐厅 10 + 厨房 12 + 儿童房 12 + 主卧 12 + 阳台 15）
-const ROOM_OBJECT_TOTAL: number = 76
+// （厨房 13 + 餐厅 4 + 客厅 14 + 楼梯 4 + 主卧 9 + 浴室 7 + 书房 4）
+const ROOM_OBJECT_TOTAL: number = 55
 
 /** 单词朗读语速：三个引擎（system/minimax/stepfun）通用范围 [0.5, 2]，0.8 略慢便于孩子跟读 */
 const ROOM_WORD_TTS_SPEED: number = 0.8
@@ -188,6 +188,8 @@ export struct RoomEnglishCard {
   @Local exploredIds: string[] = []
   @Local exploredWords: string[] = []
   @Local pageReady: boolean = false
+  /** 模型脚本全部加载完成（Web 侧 onReady）后才允许套用 focus / 开课，避免被 build() 的 overview 覆盖。 */
+  @Local sceneReady: boolean = false
   // 视角：false = 上帝视角（默认），true = 走进去的第一人称。
   // Web 是唯一的状态源，切换入口也在 Web 顶部卡片里；onMode 只把状态同步回原生
   // （标题栏的提示语随之变化），两边不留第二份状态。
@@ -238,6 +240,12 @@ export struct RoomEnglishCard {
     this.bridge.readyHandler = (): void => {
       this.runOnUi((): void => {
         this.pageReady = true
+        this.sceneReady = true
+        if (this.lesson !== null && !this.isAnswered) {
+          this.startOrResumeLesson()
+        } else {
+          this.applyFocusWords()
+        }
       })
     }
     this.bridge.selectHandler = (id: string, word: string): void => {
@@ -475,7 +483,7 @@ export struct RoomEnglishCard {
    *  最后把本次重点单词的第一件物品高亮出来（选中即自动朗读）。
    *  英文标签默认不显示，由孩子点场景里的「显示英文标签」开关手动打开。 */
   private applyFocusWords(): void {
-    if (this.focusApplied || !this.pageReady) {
+    if (this.focusApplied || !this.sceneReady) {
       return
     }
     const room = this.focusRoom()
@@ -493,6 +501,8 @@ export struct RoomEnglishCard {
   private retryLoad(): void {
     this.sceneFailed = false
     this.pageReady = false
+    this.sceneReady = false
+    this.focusApplied = false
     try {
       this.controller.refresh()
     } catch (e) {
@@ -541,7 +551,7 @@ export struct RoomEnglishCard {
     if (this.lesson === null) {
       return
     }
-    this.runWeb('(function(){try{var app=window.WordRoomApp;if(app){app.setAutoSpeak(false);app.setLessonMode(true);}}catch(e){}})();')
+    this.runWeb('(function(){try{var app=window.WordRoomApp;if(app){app.setAutoSpeak(false);}}catch(e){}})();')
       .catch((e: Error): void => {
         console.error('RoomEnglishCard', 'set auto speak failed: ' + e.message)
       })
@@ -841,7 +851,7 @@ export struct RoomEnglishCard {
     }
     return this.exploredCount > 0
       ? `已收集 ${this.exploredCount} / ${ROOM_OBJECT_TOTAL} 个单词`
-      : '全屋、客餐厅、儿童房、主卧、阳台，点一点就知道它叫什么'
+      : '全屋、厨房、餐厅、客厅、楼梯、主卧、浴室、书房，点一点就知道它叫什么'
   }
 
   private get headerActionLabel(): string {
@@ -1128,13 +1138,11 @@ export struct RoomEnglishCard {
               controller: this.controller
             })
             .onPageEnd(() => {
+              // 页面骨架已到，但 55 个模型是异步加载的；focus / 开课等 onReady 再做。
               this.pageReady = true
+              this.sceneReady = false
+              this.focusApplied = false
               this.sceneFailed = false
-              if (this.lesson !== null && !this.isAnswered) {
-                this.startOrResumeLesson()
-              } else {
-                this.applyFocusWords()
-              }
             })
             .onErrorReceive(() => {
               this.sceneFailed = true

@@ -1,1337 +1,840 @@
-/* Three.js 场景控制器：渲染、受限轨道相机、Raycast 拾取、悬停/选中高亮。 */
-(function () {
+// 小词屋 2.0 —— 3D 场景内核
+// 加载 polyfork Open Plan 部件 → 合并几何 → 按布局实例化 → 相机 / 拾取 / 标签 / 高亮
+// 用法：window.WordRoomScene.create({...})
+(function (global) {
   'use strict';
 
-  const THREE = window.THREE;
-  // 每间房一份取景参数（全屋 16.8m × 8.9m；主屋 11.8m × 6m 含开放厨房，
-  // 东翼两间卧室各约 4.5m × 3.6m，南侧生活阳台 6.6m × 2.4m）。
-  // 四间房摆在同一套世界坐标里，overview 全部显示，单间模式只显示当前房间。
-  const FALLBACK_FRAME = {
-    bounds: { minX: -4.35, maxX: 4.35, minZ: -3.2, maxZ: 3.2, centerX: 0, halfWidth: 4.35, halfDepth: 3.2 },
-    target: { x: 0.12, y: 0.86, z: 0.05 },
-    fitMin: 12.3,
-    fitMax: 34,
-    zoomMin: 2.2,
-    panInsetX: 1.7,
-    panInsetZ: 1.3
-  };
-  const FRAMES = (window.WordRoomModels && window.WordRoomModels.rooms) || { main: FALLBACK_FRAME };
-  const DEFAULT_ROOM = 'overview';
-  const PHI_MIN = 0.38;
-  const PHI_MAX = 1.22;
-  // 第一人称「走进去」：只在单间房里用，全屋视图保持上帝视角。
-  // 视线高度 1.25m（小朋友站姿；蹲下 0.8m 在 walk-camera.js 里），比轨道相机更自然的广角。
-  const MODES = { orbit: 'orbit', walk: 'walk' };
-  const WALK_FOV_LANDSCAPE = 68;
-  const WALK_FOV_PORTRAIT = 76;
-  // 方位提示要等脚步和转头都停下来：走两步就念一次，小朋友听不清也嫌吵
-  const WALK_SETTLE = 0.45;
+  var doc = global.document;
+  var noop = function () {};
 
-  function wrapAngle(angle) {
-    return Math.atan2(Math.sin(angle), Math.cos(angle));
+  function b64ToBuffer(b64) {
+    var bin = global.atob(b64);
+    var n = bin.length;
+    var bytes = new Uint8Array(n);
+    for (var i = 0; i < n; i++) bytes[i] = bin.charCodeAt(i);
+    return bytes.buffer;
   }
 
-  // 焦点在输入控件里：按键属于控件自己（滑块调值、输入框打字），别抢
-  function isFormControl(node) {
-    if (!node || !node.tagName) return false;
-    const tag = node.tagName;
-    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || node.isContentEditable === true;
-  }
-
-  function shortestAngle(delta) {
-    return Math.atan2(Math.sin(delta), Math.cos(delta));
-  }
-
-  function frameOf(roomId) {
-    return FRAMES[roomId] || FRAMES[DEFAULT_ROOM] || FALLBACK_FRAME;
-  }
-  const ACCENT = new THREE.Color('#2f9d80');
-  const WARM = new THREE.Color('#f3b56a');
-
-  function clamp(value, min, max) {
-    return Math.min(max, Math.max(min, value));
-  }
-
-  function computeVisualBox(group) {
-    const box = new THREE.Box3();
-    group.updateWorldMatrix(true, true);
-    group.traverse((node) => {
-      if (!node.isMesh || node.userData.isHitbox || !node.visible || !node.geometry) return;
-      if (!node.geometry.boundingBox) node.geometry.computeBoundingBox();
-      if (!node.geometry.boundingBox) return;
-      const temp = node.geometry.boundingBox.clone().applyMatrix4(node.matrixWorld);
-      box.union(temp);
+  function loadScript(src) {
+    return new Promise(function (resolve, reject) {
+      var s = doc.createElement('script');
+      s.src = src;
+      s.async = true;
+      s.onload = function () { resolve(); };
+      s.onerror = function () { reject(new Error('script ' + src)); };
+      doc.head.appendChild(s);
     });
-    return box;
   }
 
-  class RoomExperience {
-    constructor(canvas, options) {
-      this.canvas = canvas;
-      this.options = options || {};
-      this.stage = canvas.parentElement;
-      this.objects = [];
-      this.hitboxes = [];
-      this.byId = new Map();
-      this.selected = null;
-      this.hovered = null;
-      this.outline = null;
-      this.outlineMeshes = [];
-      this.outlineRing = null;
-      this.destroyed = false;
-      this.autoFit = true;
-      this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      this.pointers = new Map();
-      this.drag = null;
-      this.pinch = null;
-      this.gestureMoved = false;
-      this.raycaster = new THREE.Raycaster();
-      this.pointerNdc = new THREE.Vector2();
-      this.lastFrame = performance.now();
-      this.tmpVec = new THREE.Vector3();
+  /**
+   * 家具材质。kit 的顶点色本身偏米白，若直接乘光照会和墙面糊在一起，
+   * 这里把顶点色整体向饱和方向推一点，并给一点自发光托底，让家具读得出来。
+   */
+  function partMaterial(T) {
+    return new T.MeshPhongMaterial({
+      vertexColors: true,
+      shininess: 14,
+      specular: new T.Color(0x3a352e),
+      emissive: new T.Color(0x1a1712),
+      emissiveIntensity: 0.10,
+      side: T.FrontSide
+    });
+  }
 
-      this.activeRoom = DEFAULT_ROOM;
-      this.activeArea = null;
-      this.mode = MODES.orbit;
-      this.walker = null;
-      this.walkSettle = 0;
-      this.frame = frameOf(DEFAULT_ROOM);
-      this.roomGroups = {};
-      this.roomObjects = {};
-      this.roomHitboxes = {};
-      const start = this.frame.target;
-      this.orbit = {
-        theta: 0.79,
-        phi: 0.85,
-        radius: 15.5,
-        target: new THREE.Vector3(start.x, start.y, start.z)
-      };
-      this.desired = {
-        theta: this.orbit.theta,
-        phi: this.orbit.phi,
-        radius: this.orbit.radius,
-        target: this.orbit.target.clone()
-      };
-      this.spinTheta = 0;
-      this.spinPhi = 0;
-      this.lastLabelFrame = 0;
+  /** 淋浴间的玻璃：同一个 model 的框和玻璃靠顶点色区分不了，整体半透明更像玻璃房。 */
+  function showerMaterial(T) {
+    return new T.MeshPhongMaterial({
+      vertexColors: true, transparent: true, opacity: 0.55,
+      shininess: 80, specular: 0xffffff, depthWrite: false
+    });
+  }
 
-      this.init();
+  /** 把一棵 GLTF 场景的静态网格合并成一个几何（世界坐标，带法线与顶点色）。 */
+  function mergeStatic(T, root) {
+    root.updateMatrixWorld(true);
+    var meshes = [];
+    root.traverse(function (n) { if (n.isMesh && !n.isSkinnedMesh) meshes.push(n); });
+    if (!meshes.length) return null;
+
+    var totalV = 0, totalI = 0, i;
+    for (i = 0; i < meshes.length; i++) {
+      var g0 = meshes[i].geometry;
+      if (!g0 || !g0.attributes.position) return null;
+      totalV += g0.attributes.position.count;
+      totalI += g0.index ? g0.index.count : g0.attributes.position.count;
     }
 
-    init() {
-      const canvas = this.canvas;
-      this.renderer = new THREE.WebGLRenderer({
-        canvas,
-        antialias: true,
-        alpha: true,
-        powerPreference: 'high-performance'
-      });
-      this.renderer.setClearColor(0x000000, 0);
-      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, window.innerWidth < 760 ? 1.4 : 2));
-      this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-      // ACES 会把这种高亮柔和的场景压成灰白，Neutral 保留彩度。
-      this.renderer.toneMapping = THREE.NeutralToneMapping;
-      this.renderer.toneMappingExposure = 1.05;
-      this.renderer.shadowMap.enabled = true;
-      this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    var P = new Float32Array(totalV * 3);
+    var N = new Float32Array(totalV * 3);
+    var C = new Float32Array(totalV * 3);
+    var I = new Uint32Array(totalI);
+    var vOff = 0, iOff = 0;
+    var v = new T.Vector3();
+    var nm = new T.Matrix3();
 
-      this.scene = new THREE.Scene();
-      // near 从 0.1 收到 0.05：走进去以后会贴着桌面、杯口看单词，0.1 会切掉近处
-      this.camera = new THREE.PerspectiveCamera(38, 1, 0.05, 120);
-
-      this.addLights();
-
-      const root = new THREE.Group();
-      root.name = 'ROOM_ROOT';
-      this.scene.add(root);
-      this.root = root;
-
-      const models = window.WordRoomModels;
-      const createRoomGroup = (roomId, name) => {
-        const group = new THREE.Group();
-        group.name = name;
-        group.userData.room = roomId;
-        group.visible = true;
-        root.add(group);
-        this.roomGroups[roomId] = group;
-        return group;
-      };
-
-      const mainGroup = createRoomGroup('main', 'ROOM_MAIN');
-      const childGroup = createRoomGroup('child', 'ROOM_CHILD');
-      const masterGroup = createRoomGroup('master', 'ROOM_MASTER');
-      const balconyGroup = createRoomGroup('balcony', 'ROOM_BALCONY');
-
-      const builtMain = models.buildRoom(mainGroup);
-      const builtBeds = models.buildBedrooms(childGroup, masterGroup);
-      const builtBalcony = models.buildBalcony(balconyGroup);
-
-      Object.keys(models.offsets).forEach((id) => {
-        const off = models.offsets[id];
-        this.roomGroups[id].position.set(off.x, 0, off.z);
-      });
-
-      this.roomObjects.main = builtMain.objects;
-      this.roomObjects.child = builtBeds.objects.filter((group) => group.userData.room === 'child');
-      this.roomObjects.master = builtBeds.objects.filter((group) => group.userData.room === 'master');
-      this.roomObjects.balcony = builtBalcony.objects;
-      this.roomObjects.overview = this.roomObjects.main
-        .concat(this.roomObjects.child, this.roomObjects.master, this.roomObjects.balcony);
-      // 拾取盒都挂在各自物品 Group 下，房间归属直接读 Group 的 userData.room
-      this.roomHitboxes.main = builtMain.hitboxes;
-      this.roomHitboxes.child = builtBeds.hitboxes.filter((mesh) => mesh.parent.userData.room === 'child');
-      this.roomHitboxes.master = builtBeds.hitboxes.filter((mesh) => mesh.parent.userData.room === 'master');
-      this.roomHitboxes.balcony = builtBalcony.hitboxes;
-      this.roomHitboxes.overview = this.roomHitboxes.main
-        .concat(this.roomHitboxes.child, this.roomHitboxes.master, this.roomHitboxes.balcony);
-
-      this.objects = this.roomObjects.overview;
-      this.hitboxes = this.roomHitboxes.overview;
-
-      this.prepareObjects();
-      this.collectWalls();
-      this.resize();
-      this.snapCamera();
-      this.updateShadowFrustum();
-      this.bindEvents();
-      this.startAnimation();
-      this.options.onReady?.();
-    }
-
-    addLights() {
-      const hemi = new THREE.HemisphereLight(
-        new THREE.Color().setRGB(1.0, 0.96, 0.87, THREE.LinearSRGBColorSpace),
-        new THREE.Color().setRGB(0.63, 0.72, 0.68, THREE.LinearSRGBColorSpace),
-        0.85
-      );
-      this.scene.add(hemi);
-
-      const key = new THREE.DirectionalLight(
-        new THREE.Color().setRGB(1.0, 0.91, 0.77, THREE.LinearSRGBColorSpace),
-        1.45
-      );
-      key.position.set(6.5, 9.5, 7.5);
-      key.castShadow = true;
-      key.shadow.mapSize.set(window.innerWidth < 760 ? 1024 : 2048, window.innerWidth < 760 ? 1024 : 2048);
-      key.shadow.camera.left = -7;
-      key.shadow.camera.right = 7;
-      key.shadow.camera.top = 7;
-      key.shadow.camera.bottom = -7;
-      key.shadow.camera.near = 0.5;
-      key.shadow.camera.far = 28;
-      key.shadow.bias = -0.0004;
-      key.shadow.normalBias = 0.022;
-      key.target.position.set(0, 0.8, 0);
-      this.scene.add(key);
-      this.scene.add(key.target);
-      this.keyLight = key;
-
-      const fill = new THREE.DirectionalLight(
-        new THREE.Color().setRGB(0.78, 0.9, 1.0, THREE.LinearSRGBColorSpace),
-        0.38
-      );
-      fill.position.set(-6, 6, 6);
-      this.scene.add(fill);
-
-      const backFill = new THREE.DirectionalLight(
-        new THREE.Color().setRGB(1.0, 0.83, 0.7, THREE.LinearSRGBColorSpace),
-        0.20
-      );
-      backFill.position.set(1.5, 5, -5);
-      this.scene.add(backFill);
-    }
-
-    prepareObjects() {
-      this.root.updateMatrixWorld(true);
-      this.objects.forEach((group) => {
-        const clones = new Map();
-        group.traverse((node) => {
-          if (!node.isMesh || node.userData.isHitbox) return;
-          if (Array.isArray(node.material)) {
-            node.material = node.material.map((mat) => this.cloneObjectMaterial(mat, clones));
-          } else {
-            node.material = this.cloneObjectMaterial(node.material, clones);
-          }
-        });
-
-        group.userData.materials = Array.from(clones.values());
-        group.userData.visualBox = computeVisualBox(group);
-        const box = group.userData.visualBox;
-        const center = box.getCenter(new THREE.Vector3());
-        let anchor;
-        if (group.userData.labelAnchorLocal) {
-          anchor = group.localToWorld(group.userData.labelAnchorLocal.clone());
+    for (i = 0; i < meshes.length; i++) {
+      var mesh = meshes[i];
+      var geo = mesh.geometry;
+      var pos = geo.attributes.position;
+      var nor = geo.attributes.normal;
+      var col = geo.attributes.color;
+      var m = mesh.matrixWorld;
+      nm.getNormalMatrix(m);
+      var ne = nm.elements;
+      for (var k = 0; k < pos.count; k++) {
+        v.set(pos.getX(k), pos.getY(k), pos.getZ(k)).applyMatrix4(m);
+        P[(vOff + k) * 3] = v.x;
+        P[(vOff + k) * 3 + 1] = v.y;
+        P[(vOff + k) * 3 + 2] = v.z;
+        if (nor) {
+          var nx = nor.getX(k), ny = nor.getY(k), nz = nor.getZ(k);
+          var tx = ne[0] * nx + ne[3] * ny + ne[6] * nz;
+          var ty = ne[1] * nx + ne[4] * ny + ne[7] * nz;
+          var tz = ne[2] * nx + ne[5] * ny + ne[8] * nz;
+          var len = Math.sqrt(tx * tx + ty * ty + tz * tz) || 1;
+          N[(vOff + k) * 3] = tx / len;
+          N[(vOff + k) * 3 + 1] = ty / len;
+          N[(vOff + k) * 3 + 2] = tz / len;
         } else {
-          anchor = new THREE.Vector3(center.x, box.max.y + 0.13, center.z);
+          N[(vOff + k) * 3 + 1] = 1;
         }
-        group.userData.labelAnchor = anchor;
-        this.byId.set(group.userData.objectId, group);
+        if (col) {
+          C[(vOff + k) * 3] = col.getX(k);
+          C[(vOff + k) * 3 + 1] = col.getY(k);
+          C[(vOff + k) * 3 + 2] = col.getZ(k);
+        } else {
+          C[(vOff + k) * 3] = C[(vOff + k) * 3 + 1] = C[(vOff + k) * 3 + 2] = 1;
+        }
+      }
+      if (geo.index) {
+        for (var j = 0; j < geo.index.count; j++) I[iOff + j] = geo.index.getX(j) + vOff;
+        iOff += geo.index.count;
+      } else {
+        for (var q = 0; q < pos.count; q++) I[iOff + q] = q + vOff;
+        iOff += pos.count;
+      }
+      vOff += pos.count;
+    }
+
+    // 官方顶点色就是最终色：不做整体提饱和/压亮（spec §7）。
+
+    var out = new T.BufferGeometry();
+    out.setAttribute('position', new T.BufferAttribute(P, 3));
+    out.setAttribute('normal', new T.BufferAttribute(N, 3));
+    out.setAttribute('color', new T.BufferAttribute(C, 3));
+    out.setIndex(new T.BufferAttribute(I, 1));
+    out.computeBoundingBox();
+    out.computeBoundingSphere();
+    return out;
+  }
+
+  /** 软接触阴影贴图（径向渐变），给每件家具脚下压一块，比实时阴影便宜也更柔和。 */
+  function blobTexture(T) {
+    if (!doc || !doc.createElement) return null;
+    var s = 128;
+    var cv = doc.createElement('canvas');
+    cv.width = cv.height = s;
+    var ctx = cv.getContext('2d');
+    if (!ctx) return null;
+    var g = ctx.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+    g.addColorStop(0, 'rgba(70,56,40,0.40)');
+    g.addColorStop(0.42, 'rgba(70,56,40,0.17)');
+    g.addColorStop(1, 'rgba(70,56,40,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, s, s);
+    var tex = new T.CanvasTexture(cv);
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  function create(opts) {
+    var T = global.THREE;
+    var canvas = opts.canvas;
+    var data = opts.data;
+    var layout = opts.layout;
+    var manifest = opts.manifest;
+    var onProgress = opts.onProgress || noop;
+    var onReady = opts.onReady || noop;
+    var onError = opts.onError || noop;
+    var onPick = opts.onPick || noop;
+    var onTapEmpty = opts.onTapEmpty || noop;
+
+    // ---------- 渲染器 ----------
+    var renderer = new T.WebGLRenderer({
+      canvas: canvas, antialias: true, alpha: false, powerPreference: 'high-performance'
+    });
+    renderer.setPixelRatio(Math.min(global.devicePixelRatio || 1, 2));
+    if (T.sRGBEncoding !== undefined) renderer.outputEncoding = T.sRGBEncoding;
+    // KIT.md: these colours are authored for no tone mapping under a
+    // hemisphere, a warm key and a cool rim. ACES turns them muddy.
+    renderer.toneMapping = T.NoToneMapping;
+    renderer.shadowMap.enabled = false;
+
+    var scene = new T.Scene();
+    scene.background = new T.Color('#E7DFCF');
+    // 室内场景不需要雾，雾只会把家具有明暗的地方糊平
+
+    var camera = new T.PerspectiveCamera(36, 1, 0.05, 300);
+
+    // ---------- 光照 ----------
+    scene.add(new T.HemisphereLight(0xfff8ea, 0x9a9180, 0.38));
+    // 主光是唯一投影灯：从西南上方打进来，让家具在地板/墙上留下清楚的影子。
+    var key = new T.DirectionalLight(0xfff2dc, 0.78);
+    key.position.set(-13, 19, 13);
+    key.castShadow = false;
+    key.shadow.mapSize.set(2048, 2048);
+    key.shadow.camera.left = -12;
+    key.shadow.camera.right = 12;
+    key.shadow.camera.top = 12;
+    key.shadow.camera.bottom = -12;
+    key.shadow.camera.near = 1;
+    key.shadow.camera.far = 60;
+    key.shadow.bias = -0.0012;
+    key.shadow.normalBias = 0.02;
+    scene.add(key);
+    scene.add(key.target);
+    var fill = new T.DirectionalLight(0xd2e2ff, 0.16);
+    fill.position.set(9, 6, 17);
+    scene.add(fill);
+    var rim = new T.DirectionalLight(0xffffff, 0.08);
+    rim.position.set(2, 5, -15);
+    scene.add(rim);
+    var fill2 = new T.DirectionalLight(0xfff4e6, 0.10);
+    fill2.position.set(12, 7, 6);
+    scene.add(fill2);
+    scene.add(new T.AmbientLight(0xfff4e4, 0.03));
+
+    // ---------- 状态 ----------
+    var view = { target: new T.Vector3(0, 2.3, 0), radius: 21, theta: 0.72, phi: 1.06 };
+    var goal = { target: view.target.clone(), radius: 21, theta: 0.72, phi: 1.06 };
+    var cfg = data.camera || { minRadius: 4, maxRadius: 40, minPhi: 0.2, maxPhi: 1.4 };
+    var clock = new T.Clock();
+    var raf = 0;
+    var disposed = false;
+
+    var pickables = [];
+    var itemAnchors = {};
+    var placementsByWord = {};
+    var parsedGeo = {};
+    var loadFailed = [];
+    var labelEls = {};
+    var labelsOn = false;
+    var wordIndex = {};
+    var extraGroups = [];
+
+    // ---------- 建筑外壳 ----------
+    var shell = global.WordRoomShell.build(T, layout);
+    window.__shellRoot = shell;
+    scene.add(shell.root);
+    var itemFloor1 = new T.Group();
+    var itemFloor2 = new T.Group();
+    shell.floor1.add(itemFloor1);
+    shell.floor2.add(itemFloor2);
+    var floorGroups = { 1: itemFloor1, 2: itemFloor2 };
+    // 2F slab occluder: clicks aimed at the opaque 2F floor must not pass through to 1F furniture.
+    var occluderMat = new T.MeshBasicMaterial({ color: 0x000000, colorWrite: false, depthWrite: false });
+    function makeOccluder(x0, x1, z0, z1) {
+      var m = new T.Mesh(new T.BoxGeometry(x1 - x0, 0.02, z1 - z0), occluderMat);
+      m.position.set((x0 + x1) / 2, 2.6, (z0 + z1) / 2);
+      itemFloor2.add(m);
+      pickables.push({ object: m, kind: 'occluder', entries: [{ wordId: '', floor: 2 }] });
+    }
+    makeOccluder(2, 6, -5, 3);
+    makeOccluder(-1, 2, -1, 2);
+
+    // ---------- 软阴影 ----------
+    var blobTex = blobTexture(T);
+    var blobMat = blobTex ? new T.MeshBasicMaterial({
+      map: blobTex, transparent: true, depthWrite: false, opacity: 0.95
+    }) : null;
+    var blobGeo = new T.PlaneGeometry(1, 1);
+    var blobSpecs = [];
+    function addBlob(x, y, z, radius, floor) {
+      if (!blobMat) return;
+      blobSpecs.push({ x: x, y: y, z: z, r: Math.max(0.2, radius), floor: floor || 1 });
+    }
+    function buildBlobs() {
+      if (!blobMat || !blobSpecs.length) return;
+      [1, 2].forEach(function (floor) {
+        var list = blobSpecs.filter(function (b) { return b.floor === floor; });
+        if (!list.length) return;
+        var inst = new T.InstancedMesh(blobGeo, blobMat, list.length);
+        var mtx = new T.Matrix4();
+        var quat = new T.Quaternion().setFromEuler(new T.Euler(-Math.PI / 2, 0, 0));
+        var pos = new T.Vector3();
+        var scl = new T.Vector3();
+        for (var i = 0; i < list.length; i++) {
+          var b = list[i];
+          pos.set(b.x, b.y + 0.006, b.z);
+          scl.set(b.r * 2.2, b.r * 2.2, 1);
+          mtx.compose(pos, quat, scl);
+          inst.setMatrixAt(i, mtx);
+        }
+        inst.instanceMatrix.needsUpdate = true;
+        inst.frustumCulled = false;
+        inst.renderOrder = 1;
+        floorGroups[floor].add(inst);
       });
     }
 
-    cloneObjectMaterial(source, clones) {
-      if (!source) return source;
-      if (clones.has(source)) return clones.get(source);
-      const mat = source.clone();
-      mat.userData = { ...source.userData };
-      if (mat.emissive) {
-        mat.userData.baseEmissive = mat.emissive.clone();
-        mat.userData.baseEmissiveIntensity = mat.emissiveIntensity || 0;
-      }
-      mat.userData.baseColor = mat.color ? mat.color.clone() : null;
-      clones.set(source, mat);
-      return mat;
-    }
+    // ---------- 模型 ----------
+    var grouped = (function () {
+      var map = {}, order = [];
+      layout.items.forEach(function (it) {
+        var key = it.part + '|' + (it.floor || 1);
+        if (!map[key]) { map[key] = []; order.push(key); }
+        map[key].push(it);
+      });
+      return { map: map, order: order };
+    })();
 
-    bindEvents() {
-      this.onPointerDown = this.handlePointerDown.bind(this);
-      this.onPointerMove = this.handlePointerMove.bind(this);
-      this.onPointerUp = this.handlePointerUp.bind(this);
-      this.onPointerCancel = this.handlePointerCancel.bind(this);
-      this.onWheel = this.handleWheel.bind(this);
-      this.onPointerLeave = this.handlePointerLeave.bind(this);
-      this.onKeyDown = this.handleKeyDown.bind(this);
-      // 键盘监听挂在 document 上：画布一旦失焦时钟/词汇表里按 WASD 也要能走
-      this.onKeyUp = this.handleKeyUp.bind(this);
-      this.onContextMenu = (event) => event.preventDefault();
+    function placePart(part, geo, entries) {
+      var box = geo.boundingBox;
+      var baseY = box ? box.min.y : 0;
+      var host = floorGroups[entries[0].floor || 1] || scene;
 
-      this.canvas.addEventListener('pointerdown', this.onPointerDown);
-      this.canvas.addEventListener('pointermove', this.onPointerMove);
-      this.canvas.addEventListener('pointerup', this.onPointerUp);
-      this.canvas.addEventListener('pointercancel', this.onPointerCancel);
-      this.canvas.addEventListener('pointerleave', this.onPointerLeave);
-      this.canvas.addEventListener('wheel', this.onWheel, { passive: false });
-      // 键盘走路只听 document，不重复绑在画布上：同一次 keydown 会被画布冒泡到 document 触发两次
-      document.addEventListener('keydown', this.onKeyDown);
-      document.addEventListener('keyup', this.onKeyUp);
-      this.canvas.addEventListener('contextmenu', this.onContextMenu);
-
-      if ('ResizeObserver' in window) {
-        this.resizeObserver = new ResizeObserver(() => this.resize());
-        this.resizeObserver.observe(this.stage);
-      }
-      this.onWindowResize = () => this.resize();
-      window.addEventListener('resize', this.onWindowResize);
-      this.visibilityHandler = () => {
-        if (document.hidden) {
-          this.renderer.setAnimationLoop(null);
-        } else if (!this.destroyed) {
-          this.lastFrame = performance.now();
-          this.startAnimation();
-        }
-      };
-      document.addEventListener('visibilitychange', this.visibilityHandler);
-    }
-
-    startAnimation() {
-      this.renderer.setAnimationLoop(() => this.animate());
-    }
-
-    snapCamera() {
-      this.orbit.radius = this.desired.radius;
-      this.orbit.theta = this.desired.theta;
-      this.orbit.phi = this.desired.phi;
-      const sinPhi = Math.sin(this.orbit.phi);
-      this.camera.position.set(
-        this.orbit.target.x + this.orbit.radius * sinPhi * Math.sin(this.orbit.theta),
-        this.orbit.target.y + this.orbit.radius * Math.cos(this.orbit.phi),
-        this.orbit.target.z + this.orbit.radius * sinPhi * Math.cos(this.orbit.theta)
-      );
-      this.camera.lookAt(this.orbit.target);
-    }
-
-    resize() {
-      if (this.destroyed || !this.stage) return;
-      const rect = this.stage.getBoundingClientRect();
-      const width = Math.max(1, Math.floor(rect.width));
-      const height = Math.max(1, Math.floor(rect.height));
-      this.renderer.setSize(width, height, false);
-      const aspect = width / height;
-      this.camera.aspect = aspect;
-      this.camera.fov = this.mode === MODES.walk
-        ? (aspect < 0.8 ? WALK_FOV_PORTRAIT : WALK_FOV_LANDSCAPE)
-        : (aspect < 0.92 ? 44 : 38);
-      this.camera.updateProjectionMatrix();
-      if (this.autoFit) {
-        this.desired.radius = this.fitRadius();
-        if (this.orbit.radius > this.desired.radius * 1.16) this.orbit.radius = this.desired.radius;
-      }
-    }
-
-    zoomRange() {
-      const fit = this.fitRadius();
-      // 0.36 只够看整间房，小物件（杯子、遥控器）要能看到桌面，允许再拉近到全屋取景的约 1/8。
-      return { min: Math.max(this.frame.zoomMin, fit * 0.12), max: fit * 1.14 };
-    }
-
-    fitRadius() {
-      const fov = (this.camera.fov * Math.PI) / 180;
-      const tan = Math.tan(fov / 2);
-      const aspect = Math.max(0.5, this.camera.aspect || 1);
-      const halfWidth = this.frame.bounds.halfWidth || 4.35;
-      const halfDepth = this.frame.bounds.halfDepth || 3.2;
-      const widthFit = halfWidth / (tan * aspect);
-      const heightFit = (halfDepth * 1.2) / tan;
-      const scale = this.frame.fitScale || 1;
-      return clamp(
-        Math.max(this.frame.fitMin, widthFit * 1.13 * scale, heightFit * scale),
-        this.frame.fitMin,
-        this.frame.fitMax
-      );
-    }
-
-    // 阴影相机跟着当前取景走：全屋比单间大很多，固定 14m 的盒子会裁掉东翼和阳台。
-    updateShadowFrustum() {
-      const key = this.keyLight;
-      if (!key) return;
-      const b = this.frame.bounds;
-      // 第一人称时阴影盒子跟着脚底走（人走不出单间），否则走到房间另一头会掉进阴影外
-      const walker = this.mode === MODES.walk ? this.walker : null;
-      const target = walker
-        ? { x: walker.walk.x, z: walker.walk.z }
-        : { x: this.frame.target.x, z: this.frame.target.z };
-      key.position.set(target.x + 6.5, 0.8 + 8.7, target.z + 7.5);
-      key.target.position.set(target.x, 0.8, target.z);
-      key.target.updateMatrixWorld();
-      const half = walker ? 6 : Math.max(b.maxX - b.minX, b.maxZ - b.minZ) / 2 + 2;
-      key.shadow.camera.left = -half;
-      key.shadow.camera.right = half;
-      key.shadow.camera.top = half;
-      key.shadow.camera.bottom = -half;
-      key.shadow.camera.near = 0.5;
-      key.shadow.camera.far = half * 2 + 30;
-      key.shadow.camera.updateProjectionMatrix();
-    }
-
-    // 每帧按世界中心 + 迟滞更新显隐
-    updateWalls() {
-      const cam = this.camera.position;
-      if (this.mode === MODES.walk) {
-        // 走进去以后相机在屋里，两面墙都不该藏：北墙是"边际"，west 是门所在的共享墙——
-        // 藏了会看到模型外侧的空洞，而门洞本来就在墙上开口，挡不住视线
-        Object.keys(this.roomGroups).forEach((roomId) => {
-          const state = this.wallHidden[roomId];
-          if (!state) return;
-          state.north = false;
-          state.west = false;
-          this.roomWalls[roomId].north.forEach((mesh) => { mesh.visible = true; });
-          this.roomWalls[roomId].west.forEach((mesh) => { mesh.visible = true; });
-          this.wallObjects[roomId].forEach((entry) => { entry.group.visible = true; });
-        });
+      if (entries.length === 1) {
+        var e = entries[0];
+        var s = e.s || 1;
+        var sy = e.sy === undefined ? s : e.sy;
+        var mesh = new T.Mesh(geo, e.wordId === 'shower' ? showerMaterial(T) : partMaterial(T));
+        mesh.position.set(e.x, layout.resolveY(e) - baseY * sy, e.z);
+        mesh.rotation.y = e.ry || 0;
+        mesh.scale.set(s, sy, s);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        host.add(mesh);
+        pickables.push({ object: mesh, kind: 'mesh', entries: entries });
         return;
       }
-      Object.keys(this.roomGroups).forEach((roomId) => {
-        const b = frameOf(roomId).bounds;
-        const state = this.wallHidden[roomId];
-        if (!state) return;
-        const centerZ = b.centerZ ?? (b.minZ + b.maxZ) / 2;
-        const centerX = b.centerX ?? (b.minX + b.maxX) / 2;
-        state.north = window.WordRoomWalls.nextWallHidden(cam.z, centerZ, state.north);
-        state.west = window.WordRoomWalls.nextWallHidden(cam.x, centerX, state.west);
 
-        const selected = this.selected;
-        const forceNorth =
-          Boolean(selected) && selected.userData.wallSide === 'north' && selected.userData.room === roomId;
-        const forceWest =
-          Boolean(selected) && selected.userData.wallSide === 'west' && selected.userData.room === roomId;
-
-        this.roomWalls[roomId].north.forEach((mesh) => {
-          mesh.visible = !state.north || forceNorth;
-        });
-        this.roomWalls[roomId].west.forEach((mesh) => {
-          mesh.visible = !state.west || forceWest;
-        });
-        this.wallObjects[roomId].forEach((entry) => {
-          entry.group.visible =
-            entry.side === 'north' ? !state.north || forceNorth : !state.west || forceWest;
-        });
-      });
-    }
-
-    collectWalls() {
-      this.roomWalls = {};
-      this.wallObjects = {};
-      this.wallHidden = {};
-      Object.keys(this.roomGroups).forEach((roomId) => {
-        const walls = { north: new Set(), west: new Set() };
-        const objects = [];
-        this.roomGroups[roomId].traverse((node) => {
-          const side = node.userData && node.userData.wallSide;
-          if (!side || !walls[side]) return;
-          if (node.userData.interactive && node.userData.objectId) {
-            objects.push({ group: node, side });
-          } else if (node.isMesh) {
-            walls[side].add(node);
-          }
-        });
-        this.roomWalls[roomId] = { north: Array.from(walls.north), west: Array.from(walls.west) };
-        this.wallObjects[roomId] = objects;
-        this.wallHidden[roomId] = { north: false, west: false };
-      });
-    }
-
-    // 换房间：只切可见性 + 重新取景，几何早就建好了，切换是瞬时的。
-    // mode 可选：不传就沿用当前模式。全屋视图没有「走进去」——四间房之间要走的是外面的地，
-    // 原型里没建模，所以 overview 强制轨道相机。
-    setRoom(roomId, mode) {
-      const next = roomId === 'overview' || this.roomGroups[roomId] ? roomId : 'overview';
-      if (mode === MODES.walk && next !== 'overview') this.setMode(MODES.walk);
-      if (next === this.activeRoom) {
-        this.resetView();
-        return this.activeRoom;
+      var inst = new T.InstancedMesh(geo, entries[0].wordId === 'shower' ? showerMaterial(T) : partMaterial(T), entries.length);
+      var mtx = new T.Matrix4(), quat = new T.Quaternion(), pos = new T.Vector3();
+      var scl = new T.Vector3(), eul = new T.Euler();
+      for (var i = 0; i < entries.length; i++) {
+        var it = entries[i];
+        var si = it.s || 1;
+        var syi = it.sy === undefined ? si : it.sy;
+        eul.set(0, it.ry || 0, 0, 'XYZ');
+        quat.setFromEuler(eul);
+        pos.set(it.x, layout.resolveY(it) - baseY * syi, it.z);
+        scl.set(si, syi, si);
+        mtx.compose(pos, quat, scl);
+        inst.setMatrixAt(i, mtx);
       }
-      this.activeRoom = next;
-      this.activeArea = null;
-      this.frame = frameOf(next);
-      Object.keys(this.roomGroups).forEach((id) => {
-        this.roomGroups[id].visible = next === 'overview' || id === next;
-      });
-      this.hitboxes = this.roomHitboxes[next] || [];
-      this.desired.theta = 0.79;
-      this.desired.phi = 0.85;
-      this.desired.radius = this.fitRadius();
-      this.desired.target.set(this.frame.target.x, this.frame.target.y, this.frame.target.z);
-      this.autoFit = true;
-      this.spinTheta = 0;
-      this.spinPhi = 0;
-      this.updateShadowFrustum();
-      this.clearOutline();
-      this.selected = null;
-      this.updateWalls();
-      this.hovered = null;
-      if (this.mode === MODES.walk) {
-        if (next === 'overview') {
-          this.setMode(MODES.orbit);
+      inst.instanceMatrix.needsUpdate = true;
+      inst.frustumCulled = false;
+      inst.castShadow = true;
+      inst.receiveShadow = true;
+      host.add(inst);
+      pickables.push({ object: inst, kind: 'instanced', entries: entries });
+    }
+
+    function loadModels() {
+      var queue = manifest.slice();
+      var active = 0, done = 0, total = queue.length;
+
+      function finish(part, geo, err) {
+        active -= 1;
+        done += 1;
+        if (err) loadFailed.push(part + ': ' + err);
+        else parsedGeo[part] = geo;
+        onProgress(done, total);
+        if (done >= total) {
+          if (Object.keys(parsedGeo).length === 0) onError(loadFailed.join('; '));
+          else build();
         } else {
-          this.placeWalker(next);
-          this.updateShadowFrustum();
+          pump();
         }
       }
-      return this.activeRoom;
-    }
 
-    getRoomObjects(roomId) {
-      return this.roomObjects[roomId || this.activeRoom] || [];
-    }
-
-    // ---------- 第一人称「走进去」 ----------
-
-    // 只在单间房里可用：全屋视图没有房间之间的地面，走进去只会看到一片空白。
-    canWalk() {
-      return this.activeRoom !== 'overview';
-    }
-
-    setMode(mode) {
-      const next = mode === MODES.walk && this.canWalk() ? MODES.walk : MODES.orbit;
-      if (next === this.mode) {
-        if (next === MODES.walk && this.walker) this.placeWalker(this.activeRoom);
-        this.options.onModeChange?.(this.mode);
-        return this.mode;
-      }
-      if (next === MODES.walk) {
-        if (!window.WordRoomWalk) return this.mode;
-        if (!this.walker) {
-          this.walker = new window.WordRoomWalk.WalkCamera(this, {
-            spawns: (window.WordRoomLayout && window.WordRoomLayout.spawns) || {}
+      function parseOne(entry) {
+        var raw = global.OPEN_PLAN_MODELS && global.OPEN_PLAN_MODELS[entry.id];
+        if (!raw) { finish(entry.id, null, 'missing base64'); return; }
+        try {
+          new T.GLTFLoader().parse(b64ToBuffer(raw), '', function (gltf) {
+            var geo = mergeStatic(T, gltf.scene);
+            // 解析完就丢掉 base64，别让 ~4MB 字符串在页面生命周期里常驻。
+            try { delete global.OPEN_PLAN_MODELS[entry.id]; } catch (e) {}
+            finish(entry.id, geo, geo ? null : 'merge failed');
+          }, function (err) {
+            finish(entry.id, null, err && err.message ? err.message : 'parse error');
           });
-          // 跟随系统的「减少动态效果」：不做走路晃动，环顾也不缓动
-          this.walker.reducedMotion = this.reducedMotion;
+        } catch (e) {
+          finish(entry.id, null, e.message);
         }
-        this.mode = MODES.walk;
-        this.placeWalker(this.activeRoom);
-        // 进门这一下要瞬移到位，不能从上一间房的机位滑过来；走起来再恢复正常平滑
-        this.walker.snap();
-        this.walkSettle = WALK_SETTLE;
-        this.canvas.focus?.({ preventScroll: true });
-      } else {
-        this.mode = MODES.orbit;
-        if (this.walker) this.walker.reducedMotion = this.reducedMotion;
-        // 退出时把轨道相机的取景复位到当前房间，避免停在上一间房的机位上
-        this.resetView();
-        this.snapCamera();
       }
-      this.resize();
-      this.updateShadowFrustum();
-      this.clearOutline();
-      this.hovered = null;
-      this.canvas.classList.remove('is-dragging');
-      this.pointers.clear();
-      this.walkGesture = null;
-      // 切模式时把按住/键盘的走路状态清干净：否则「按着 W 点回到全景」再进来会自己走
-      if (this.walker) this.walker.stopInput();
-      this.options.onModeChange?.(this.mode);
-      return this.mode;
-    }
 
-    // 站在哪：WALK_SPAWNS 里存的是房间局部坐标，加上 ROOM_OFFSETS 换成世界坐标。
-    // 碰撞盒一次取「所有房间」的：门洞在共享墙上，只取当前房间会漏掉挡门的家具。
-    placeWalker(roomId) {
-      if (!this.walker) return null;
-      const spawns = (window.WordRoomLayout && window.WordRoomLayout.spawns) || {};
-      const offsets = (window.WordRoomModels && window.WordRoomModels.offsets) || {};
-      const local = spawns[roomId];
-      let point = local ? { x: local.x, z: local.z, yaw: local.yaw, room: roomId } : null;
-      const off = offsets[roomId];
-      if (point && off) {
-        point.x += off.x;
-        point.z += off.z;
+      function pump() {
+        while (active < 5 && queue.length) {
+          (function (entry) {
+            active += 1;
+            if (global.OPEN_PLAN_MODELS && global.OPEN_PLAN_MODELS[entry.id]) parseOne(entry);
+            else loadScript(entry.file).then(function () { parseOne(entry); },
+              function () { finish(entry.id, null, 'script load failed'); });
+          })(queue.shift());
+        }
       }
-      const all = this.roomHitboxes.overview || [];
-      // 碰撞盒只在第一次进房间时算（遍历所有物品的包围盒不便宜），之后复用
-      if (!this.walker.obstaclesReady) this.walker.setColliders(all.length ? all : this.hitboxes);
-      this.walker.place(point);
-      return this.walker;
+
+      if (!total) { build(); return; }
+      pump();
     }
 
-    // 回到出生点：只挪脚底，模式和朝向都重来一次
-    setWalkSpawn(roomId) {
-      if (!this.walker) return null;
-      this.placeWalker(roomId);
-      this.walker.snap();
-      this.updateShadowFrustum();
-      return this.getWalkState();
+    // ---------- 组装 ----------
+    function build() {
+      var missing = [];
+      for (var i = 0; i < grouped.order.length; i++) {
+        var key = grouped.order[i];
+        var part = key.split('|')[0];
+        var geo = parsedGeo[part];
+        if (!geo) { if (missing.indexOf(part) < 0) missing.push(part); continue; }
+        var entries = grouped.map[key];
+        for (var k = 0; k < entries.length; k++) {
+          var e = entries[k];
+          if (!placementsByWord[e.wordId]) placementsByWord[e.wordId] = [];
+          placementsByWord[e.wordId].push(e);
+        }
+        placePart(part, geo, entries);
+      }
+
+      buildStair();
+      buildAnchorsAndBlobs();
+      buildBlobs();
+
+      buildLabels();
+      applyView('overview');
+      tick();
+      onReady(missing);
     }
 
-    getWalkState() {
-      if (!this.walker) return null;
-      return {
-        eye: this.walker.eyeMode,
-        height: this.walker.eyeHeight(),
-        range: this.walker.targetRange,
-        x: this.walker.walk.x,
-        z: this.walker.walk.z
+    function wordSize(part) {
+      var table = (layout && layout.PART_SIZE) || {};
+      return table[part] || { w: 0.6, h: 0.6, d: 0.6 };
+    }
+
+    function buildAnchorsAndBlobs() {
+      var seen = {};
+      for (var w in placementsByWord) {
+        if (!Object.prototype.hasOwnProperty.call(placementsByWord, w)) continue;
+        var list = placementsByWord[w];
+        var anchors = [];
+        for (var i = 0; i < list.length; i++) {
+          var it = list[i];
+          var size = wordSize(it.part);
+          anchors.push({ x: it.x, y: layout.resolveY(it) + (size.h || 1) + 0.14, z: it.z, floor: it.floor || 1 });
+          var key = it.part + '|' + it.x.toFixed(2) + '|' + it.z.toFixed(2);
+          if (!seen[key]) {
+            seen[key] = 1;
+            var fl = it.floor || 1;
+            addBlob(it.x, (layout.FLOOR_Y[fl] || 0) + (fl === 2 ? 0.012 : 0), it.z, Math.max(size.w || 0.5, size.d || 0.5) * 0.46, fl);
+          }
+        }
+        itemAnchors[w] = anchors;
+      }
+    }
+
+    function buildStair() {
+      var stair = layout.stair;
+      var geo = parsedGeo[stair.part];
+      if (!geo) return;
+      var box = geo.boundingBox;
+      var mesh = new T.Mesh(geo, partMaterial(T));
+      mesh.position.set(stair.x, -box.min.y * stair.scale, stair.z);
+      mesh.rotation.y = stair.ry;
+      mesh.scale.set(1, stair.scale, 1);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      itemFloor1.add(mesh);
+      pickables.push({
+        object: mesh, kind: 'mesh',
+        entries: [{ wordId: 'stairs', part: stair.part, x: stair.x, y: 0, z: stair.z, floor: 1 }]
+      });
+      placementsByWord['stairs'] = [{ wordId: 'stairs', part: stair.part, x: stair.x, y: 0, z: stair.z }];
+      addBlob(stair.x, 0, stair.z, 1.35, 1);
+    }
+
+    // ---------- 拾取 ----------
+    var raycaster = new T.Raycaster();
+    var pointer = { down: false, id: -1, x: 0, y: 0, moved: 0 };
+
+    function pickAt(cx, cy) {
+      var rect = canvas.getBoundingClientRect();
+      var ndc = {
+        x: ((cx - rect.left) / rect.width) * 2 - 1,
+        y: -((cy - rect.top) / rect.height) * 2 + 1
       };
-    }
-
-    setWalkEye(mode) {
-      if (!this.walker) return 'stand';
-      return this.walker.setEyeMode(mode);
-    }
-
-    setWalkRange(meters) {
-      if (!this.walker) return null;
-      return this.walker.setRange(meters);
-    }
-
-    // 词汇表弹层打开时停掉键盘走路：document 级的 WASD 不该在当前被遮住的场景里生效，
-    // 也避免「按住 W 打开词汇表」后脚一直在走。松开状态一并清掉，关掉弹层不会自己动。
-    setInputBlocked(blocked) {
-      this.inputBlocked = Boolean(blocked);
-      this.pointers.clear();
-      this.drag = null;
-      this.pinch = null;
-      this.walkGesture = null;
-      this.releaseWalkInput();
-    }
-
-    // 松开所有走路输入（键盘 / 按住前进 / 正在拖的那根手指）
-    releaseWalkInput() {
-      this.walkGesture = null;
-      if (this.walker) this.walker.stopInput();
-    }
-
-    setPointer(event) {
-      const rect = this.canvas.getBoundingClientRect();
-      this.pointerNdc.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
-      this.pointerNdc.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
-    }
-
-    pickAt(clientX, clientY) {
-      const rect = this.canvas.getBoundingClientRect();
-      this.pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
-      this.pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
-      this.raycaster.setFromCamera(this.pointerNdc, this.camera);
-      const intersects = this.raycaster.intersectObjects(this.hitboxes, false);
-      for (let i = 0; i < intersects.length; i += 1) {
-        if (!intersects[i].object.parent || intersects[i].object.parent.visible === false) continue;
-        const id = intersects[i].object.userData.objectId;
-        if (id && this.byId.has(id)) return id;
+      raycaster.setFromCamera(ndc, camera);
+      var show1 = shell.floor1.visible;
+      var show2 = shell.floor2.visible;
+      var objs = [];
+      for (var i = 0; i < pickables.length; i++) {
+        var p0 = pickables[i];
+        if (!p0.object.visible) continue;
+        var fl = (p0.entries[0] && p0.entries[0].floor) || 1;
+        if (fl === 2 ? !show2 : !show1) continue;
+        objs.push(p0.object);
+      }
+      var hits = raycaster.intersectObjects(objs, false);
+      if (!hits.length) return null;
+      var hit = hits[0];
+      for (var k = 0; k < pickables.length; k++) {
+        var p = pickables[k];
+        if (p.object !== hit.object) continue;
+        if (p.kind === 'occluder') return null;
+        if (p.kind === 'instanced') {
+          if (hit.instanceId === undefined || hit.instanceId === null) return null;
+          return p.entries[hit.instanceId] || null;
+        }
+        return p.entries[0] || null;
       }
       return null;
     }
 
-    handlePointerDown(event) {
-      const isMouse = event.pointerType === 'mouse';
-      if (isMouse && event.button !== 0 && event.button !== 2) return;
-      const panIntent = isMouse && (event.button === 2 || (event.button === 0 && event.shiftKey));
-      this.pointers.set(event.pointerId, {
-        x: event.clientX,
-        y: event.clientY,
-        startX: event.clientX,
-        startY: event.clientY
-      });
-      this.canvas.setPointerCapture?.(event.pointerId);
-      this.gestureMoved = false;
-      this.spinTheta = 0;
-      this.spinPhi = 0;
-      this.canvas.classList.add('is-dragging');
+    // ---------- 高亮环 ----------
+    var ringGroup = new T.Group();
+    scene.add(ringGroup);
+    var ringMat = new T.MeshBasicMaterial({ color: 0xDE8A46, transparent: true, opacity: 0.9, side: T.DoubleSide, depthWrite: false });
+    var haloMat = new T.MeshBasicMaterial({ color: 0xDE8A46, transparent: true, opacity: 0.14, side: T.DoubleSide, depthWrite: false });
+    var ring = new T.Mesh(new T.RingGeometry(0.62, 0.74, 48), ringMat);
+    ring.rotation.x = -Math.PI / 2;
+    ringGroup.add(ring);
+    var halo = new T.Mesh(new T.RingGeometry(0.74, 1.0, 48), haloMat);
+    halo.rotation.x = -Math.PI / 2;
+    ringGroup.add(halo);
+    ringGroup.visible = false;
+    var ringBase = 1;
 
-      if (this.mode === MODES.walk) {
-        this.handleWalkDown(event);
-        return;
+    function placeRing(wordId) {
+      var anchors = itemAnchors[wordId];
+      if (!anchors || !anchors.length) { ringGroup.visible = false; return false; }
+      var best = null, bd = Infinity;
+      for (var i = 0; i < anchors.length; i++) {
+        var a = anchors[i];
+        if (a.floor === 2 ? !shell.floor2.visible : !shell.floor1.visible) continue;
+        var dx = a.x - camera.position.x, dy = a.y - camera.position.y, dz = a.z - camera.position.z;
+        var dd = dx * dx + dy * dy + dz * dz;
+        if (dd < bd) { bd = dd; best = a; }
       }
-
-      if (this.pointers.size === 1) {
-        this.drag = {
-          id: event.pointerId,
-          lastX: event.clientX,
-          lastY: event.clientY,
-          lastMoveTime: performance.now(),
-          startX: event.clientX,
-          startY: event.clientY,
-          startTime: performance.now(),
-          moved: 0,
-          // 左键/单指旋转；右键或 Shift+左键/双指平移
-          pan: panIntent
-        };
-        this.pinch = null;
-      } else if (this.pointers.size === 2) {
-        const points = Array.from(this.pointers.values());
-        this.pinch = {
-          distance: Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y),
-          radius: this.desired.radius,
-          midX: (points[0].x + points[1].x) / 2,
-          midY: (points[0].y + points[1].y) / 2
-        };
-        this.drag = null;
-        this.gestureMoved = true;
-      }
-    }
-
-    handlePointerMove(event) {
-      if (this.pointers.has(event.pointerId)) {
-        const pointer = this.pointers.get(event.pointerId);
-        pointer.x = event.clientX;
-        pointer.y = event.clientY;
-      }
-
-      if (this.mode === MODES.walk) {
-        this.handleWalkMove(event);
-        return;
-      }
-
-      if (this.pointers.size === 2) {
-        const points = Array.from(this.pointers.values());
-        const distance = Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y);
-        if (this.pinch && this.pinch.distance > 10) {
-          const zoom = this.zoomRange();
-          this.desired.radius = clamp(this.pinch.radius * (this.pinch.distance / Math.max(10, distance)), zoom.min, zoom.max);
-          this.autoFit = false;
-          this.gestureMoved = true;
-        }
-        if (this.pinch) {
-          const midX = (points[0].x + points[1].x) / 2;
-          const midY = (points[0].y + points[1].y) / 2;
-          const panX = midX - (this.pinch.midX ?? midX);
-          const panY = midY - (this.pinch.midY ?? midY);
-          this.pinch.midX = midX;
-          this.pinch.midY = midY;
-          if (Math.abs(panX) + Math.abs(panY) > 1.5) {
-            this.panByPixels(panX, panY);
-            this.gestureMoved = true;
-          }
-        }
-        return;
-      }
-
-      if (this.drag && this.drag.id === event.pointerId) {
-        const dx = event.clientX - this.drag.lastX;
-        const dy = event.clientY - this.drag.lastY;
-        this.drag.lastX = event.clientX;
-        this.drag.lastY = event.clientY;
-        this.drag.moved += Math.abs(dx) + Math.abs(dy);
-        if (this.drag.moved > 4) this.gestureMoved = true;
-
-        if (this.drag.pan) {
-          this.panByPixels(dx, dy);
-          this.setHovered(null);
-          return;
-        }
-        const now = performance.now();
-        const moveDt = Math.max(0.008, (now - this.drag.lastMoveTime) / 1000);
-        this.drag.lastMoveTime = now;
-        this.desired.theta = wrapAngle(this.desired.theta - dx * 0.005);
-        // 手指上滑 = 视角抬高（原来写反了：上滑会俯视下去）
-        this.desired.phi = clamp(this.desired.phi - dy * 0.0028, PHI_MIN, PHI_MAX);
-        this.spinTheta = clamp((-dx * 0.005) / moveDt, -3.5, 3.5);
-        this.spinPhi = clamp((-dy * 0.0028) / moveDt, -2, 2);
-        this.canvas.classList.add('is-dragging');
-        this.setHovered(null);
-        return;
-      }
-
-      if (event.pointerType === 'mouse' || event.pointerType === 'pen') {
-        const id = this.pickAt(event.clientX, event.clientY);
-        this.setHovered(id, event.clientX, event.clientY);
-      }
-    }
-
-    handlePointerUp(event) {
-      if (this.mode === MODES.walk) {
-        this.handleWalkUp(event);
-        return;
-      }
-      const pointer = this.pointers.get(event.pointerId);
-      const wasDragging = this.drag && this.drag.id === event.pointerId;
-      const canTap =
-        wasDragging &&
-        this.drag.moved < 7 &&
-        performance.now() - this.drag.startTime < 800 &&
-        !this.gestureMoved;
-
-      if (wasDragging) {
-        const recent = performance.now() - this.drag.lastMoveTime < 80;
-        if (this.drag.moved > 4 && recent) {
-          this.spinTheta *= 0.55;
-          this.spinPhi *= 0.55;
-        } else {
-          this.spinTheta = 0;
-          this.spinPhi = 0;
-        }
-      }
-
-      if (pointer) {
-        this.canvas.releasePointerCapture?.(event.pointerId);
-        this.pointers.delete(event.pointerId);
-      }
-
-      if (canTap) {
-        const id = this.pickAt(event.clientX, event.clientY);
-        this.options.onTap?.(id || null);
-      }
-
-      if (this.pointers.size === 1) {
-        const remaining = Array.from(this.pointers.entries())[0];
-        this.drag = {
-          id: remaining[0],
-          lastX: remaining[1].x,
-          lastY: remaining[1].y,
-          lastMoveTime: performance.now(),
-          startX: remaining[1].startX,
-          startY: remaining[1].startY,
-          startTime: performance.now(),
-          moved: 99,
-          pan: false
-        };
-        this.pinch = null;
-      } else if (this.pointers.size === 0) {
-        this.drag = null;
-        this.pinch = null;
-        this.canvas.classList.remove('is-dragging');
-      }
-    }
-
-    handlePointerCancel(event) {
-      if (this.mode === MODES.walk && this.walkGesture) {
-        this.endWalkGesture(event);
-        return;
-      }
-      this.pointers.delete(event.pointerId);
-      this.drag = null;
-      this.pinch = null;
-      this.spinTheta = 0;
-      this.spinPhi = 0;
-      this.canvas.classList.remove('is-dragging');
-    }
-
-    handlePointerLeave() {
-      if (!this.pointers.size) {
-        this.setHovered(null);
-        this.canvas.classList.remove('is-dragging');
-      }
-    }
-
-    handleWheel(event) {
-      event.preventDefault();
-      // 走进去以后滚轮/双指调节「看见多远」，不能改相机位置
-      if (this.mode === MODES.walk && this.walker) {
-        const next = this.walker.setRange(this.walker.targetRange - Math.sign(event.deltaY) * 0.4);
-        this.options.onWalkRange?.(next);
-        this.options.onFrame?.(true);
-        return;
-      }
-      const direction = Math.sign(event.deltaY);
-      if (!direction) return;
-      const zoom = this.zoomRange();
-      this.desired.radius = clamp(this.desired.radius * (1 + direction * 0.07), zoom.min, zoom.max);
-      this.autoFit = false;
-    }
-
-    // 第一人称手势：单指拖动 = 环顾，双指张合 = 调「看见多远」，轻点 = 选中物品（和轨道模式一样）
-    handleWalkDown(event) {
-      if (this.pointers.size > 2) return;
-      if (this.pointers.size === 1) {
-        this.walkGesture = {
-          id: event.pointerId,
-          lastX: event.clientX,
-          lastY: event.clientY,
-          startTime: performance.now(),
-          moved: 0
-        };
-        this.pinch = null;
-      } else if (this.pointers.size === 2) {
-        const points = Array.from(this.pointers.values());
-        this.pinch = {
-          distance: Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y),
-          range: this.walker ? this.walker.targetRange : 5
-        };
-        this.walkGesture = null;
-        this.gestureMoved = true;
-        this.setHovered(null);
-      }
-    }
-
-    handleWalkMove(event) {
-      if (!this.walker) return;
-      if (this.pointers.size === 2) {
-        const points = Array.from(this.pointers.values());
-        const distance = Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y);
-        if (this.pinch && this.pinch.distance > 10) {
-          // 张开 = 看得更远，捏合 = 收近一点
-          const next = this.walker.setRange(this.pinch.range * (distance / Math.max(10, this.pinch.distance)));
-          this.options.onWalkRange?.(next);
-        }
-        return;
-      }
-      const gesture = this.walkGesture;
-      if (!gesture || gesture.id !== event.pointerId) {
-        if (event.pointerType === 'mouse' || event.pointerType === 'pen') {
-          this.setHovered(this.pickAt(event.clientX, event.clientY), event.clientX, event.clientY);
-        }
-        return;
-      }
-      const dx = event.clientX - gesture.lastX;
-      const dy = event.clientY - gesture.lastY;
-      gesture.lastX = event.clientX;
-      gesture.lastY = event.clientY;
-      gesture.moved += Math.abs(dx) + Math.abs(dy);
-      if (gesture.moved > 4) this.gestureMoved = true;
-      this.walker.look(dx, dy);
-      this.setHovered(null);
-    }
-
-    handleWalkUp(event) {
-      const gesture = this.walkGesture;
-      const pointer = this.pointers.get(event.pointerId);
-      if (pointer) {
-        this.canvas.releasePointerCapture?.(event.pointerId);
-        this.pointers.delete(event.pointerId);
-      }
-      if (gesture && gesture.id === event.pointerId) {
-        const canTap = gesture.moved < 7 && performance.now() - gesture.startTime < 800 && !this.gestureMoved;
-        if (canTap) this.options.onTap?.(this.pickAt(event.clientX, event.clientY) || null);
-        this.walkGesture = null;
-      }
-      if (this.pointers.size === 1) {
-        // 双指松开剩下一根手指：接着当拖动用，不触发点击
-        const remaining = Array.from(this.pointers.entries())[0];
-        this.walkGesture = {
-          id: remaining[0],
-          lastX: remaining[1].x,
-          lastY: remaining[1].y,
-          startTime: performance.now(),
-          moved: 99
-        };
-        this.pinch = null;
-      } else if (this.pointers.size === 0) {
-        this.pinch = null;
-        this.canvas.classList.remove('is-dragging');
-      }
-    }
-
-    endWalkGesture(event) {
-      this.pointers.delete(event.pointerId);
-      this.walkGesture = null;
-      this.pinch = null;
-      this.canvas.classList.remove('is-dragging');
-    }
-
-    handleKeyUp(event) {
-      if (this.inputBlocked) return;
-      if (this.mode !== MODES.walk || !this.walker) return;
-      const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
-      if ('wsad'.indexOf(key) < 0) return;
-      event.preventDefault();
-      this.walker.keyRelease(key);
-    }
-
-    handleKeyDown(event) {
-      // 词汇表打开时键盘交给弹层（Esc 关窗、Tab 走焦点），WASD 不能带着人走
-      if (this.inputBlocked) return;
-      // 「看见多远」滑块用方向键调值时，方向键是滑块的，不是相机的
-      if (isFormControl(event.target)) return;
-      // 第一人称：WASD / 方向键走路，不用按住按钮（键盘孩子也能玩）
-      if (this.mode === MODES.walk && this.walker) {
-        const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
-        const dirs = { w: [0, 1], s: [0, -1], a: [-1, 0], d: [1, 0] };
-        if (dirs[key]) {
-          this.walker.keyMove(dirs[key][0], dirs[key][1]);
-          event.preventDefault();
-          return;
-        }
-        if (key === 'ArrowUp' || key === 'ArrowDown' || key === 'ArrowLeft' || key === 'ArrowRight') {
-          if (key === 'ArrowLeft') this.walker.turn(-1, 0);
-          else if (key === 'ArrowRight') this.walker.turn(1, 0);
-          else if (key === 'ArrowUp') this.walker.turn(0, 1);
-          else this.walker.turn(0, -1);
-          event.preventDefault();
-          return;
-        }
-      }
-      const step = 0.07;
-      let handled = true;
-      if (event.key === 'ArrowLeft') this.desired.theta = wrapAngle(this.desired.theta - step);
-      else if (event.key === 'ArrowRight') this.desired.theta = wrapAngle(this.desired.theta + step);
-      else if (event.key === 'ArrowUp') this.desired.phi = clamp(this.desired.phi - step, PHI_MIN, PHI_MAX);
-      else if (event.key === 'ArrowDown') this.desired.phi = clamp(this.desired.phi + step, PHI_MIN, PHI_MAX);
-      else if (event.key === '+' || event.key === '=') {
-        const zoom = this.zoomRange();
-        this.desired.radius = clamp(this.desired.radius * 0.94, zoom.min, zoom.max);
-        this.autoFit = false;
-      } else if (event.key === '-' || event.key === '_') {
-        const zoom = this.zoomRange();
-        this.desired.radius = clamp(this.desired.radius * 1.06, zoom.min, zoom.max);
-        this.autoFit = false;
-      } else if (event.key === 'r' || event.key === 'R') {
-        this.resetView();
-      } else {
-        handled = false;
-      }
-      if (handled) event.preventDefault();
-    }
-
-    setHovered(id, clientX, clientY) {
-      const next = id && this.byId.has(id) ? this.byId.get(id) : null;
-      if (next === this.hovered) {
-        if (next) this.options.onHover?.(next.userData.objectId, clientX, clientY);
-        return;
-      }
-      if (this.hovered && this.hovered !== this.selected) this.applyGlow(this.hovered, 'base');
-      this.hovered = next;
-      if (next && next !== this.selected) this.applyGlow(next, 'hover');
-      this.canvas.classList.toggle('is-hovering', Boolean(next));
-      this.options.onHover?.(next ? next.userData.objectId : null, clientX, clientY);
-    }
-
-    applyGlow(group, mode) {
-      const mats = group.userData.materials || [];
-      mats.forEach((mat) => {
-        if (!mat.emissive) return;
-        if (mode === 'base') {
-          mat.emissive.copy(mat.userData.baseEmissive || new THREE.Color(0x000000));
-          mat.emissiveIntensity = mat.userData.baseEmissiveIntensity || 0;
-        } else if (mode === 'hover') {
-          mat.emissive.copy(WARM);
-          mat.emissiveIntensity = 0.13;
-        } else {
-          mat.emissive.copy(ACCENT);
-          mat.emissiveIntensity = 0.34;
-        }
-      });
-    }
-
-    select(id) {
-      const group = id ? this.byId.get(id) : null;
-      if (this.selected === group) return;
-      if (this.selected) this.applyGlow(this.selected, 'base');
-      this.clearOutline();
-      this.selected = group || null;
-      this.updateWalls();
-
-      if (this.selected) {
-        this.applyGlow(this.selected, 'selected');
-        this.buildOutline(this.selected);
-        if (this.hovered && this.hovered !== this.selected) this.applyGlow(this.hovered, 'hover');
-        this.options.onSelectionChange?.(this.selected.userData.objectId);
-      } else {
-        if (this.hovered) this.applyGlow(this.hovered, 'hover');
-        this.options.onSelectionChange?.(null);
-      }
-    }
-
-    buildOutline(group) {
-      const outlineGroup = new THREE.Group();
-      outlineGroup.name = 'SELECTION_OUTLINE';
-      outlineGroup.renderOrder = 2;
-      const box = group.userData.visualBox;
-      const size = box.getSize(new THREE.Vector3());
-      const center = box.getCenter(new THREE.Vector3());
-
-      group.traverse((mesh) => {
-        if (!mesh.isMesh || mesh.userData.isHitbox || !mesh.visible) return;
-        const mat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
-        if (!mat || (mat.transparent && mat.opacity < 0.55)) return;
-        if (mat.isMeshBasicMaterial && mat.map) return;
-        if (!mesh.geometry) return;
-        const geo = mesh.geometry.clone();
-        if (!geo.boundingBox) geo.computeBoundingBox();
-        if (!geo.boundingBox) return;
-        const c = geo.boundingBox.getCenter(new THREE.Vector3());
-        geo.translate(-c.x, -c.y, -c.z);
-        geo.scale(1.026, 1.026, 1.026);
-        geo.translate(c.x, c.y, c.z);
-        const outlineMat = new THREE.MeshBasicMaterial({
-          color: ACCENT,
-          side: THREE.BackSide,
-          transparent: true,
-          opacity: 0.76,
-          depthWrite: false,
-          toneMapped: false
-        });
-        const outlineMesh = new THREE.Mesh(geo, outlineMat);
-        outlineMesh.matrixAutoUpdate = false;
-        outlineMesh.matrix.copy(mesh.matrixWorld);
-        outlineMesh.renderOrder = 2;
-        outlineGroup.add(outlineMesh);
-        this.outlineMeshes.push(outlineMesh);
-      });
-
-      if (box.min.y <= 1.2 && Math.max(size.x, size.z) < 4.2) {
-        // 圆环要贴着物品所在的台面：桌面/床面小物不能画到地板（会被桌子挡住，看起来像选中了桌子）。
-        // 高处挂件（空调、海报、镜子等）没有可贴的台面，只保留网格描边。
-        let ringY = 0.062;
-        if (box.max.y < 0.18) {
-          ringY = box.max.y + 0.012;
-        } else if (box.min.y > 0.18) {
-          ringY = box.min.y + 0.012;
-        }
-        const radius = Math.max(0.32, Math.max(size.x, size.z) * 0.6);
-        const ringGeo = new THREE.RingGeometry(Math.max(0.2, radius - 0.035), radius, 48);
-        const ringMat = new THREE.MeshBasicMaterial({
-          color: ACCENT,
-          transparent: true,
-          opacity: 0.75,
-          side: THREE.DoubleSide,
-          depthWrite: false,
-          toneMapped: false
-        });
-        const ring = new THREE.Mesh(ringGeo, ringMat);
-        ring.rotation.x = -Math.PI / 2;
-        ring.position.set(center.x, ringY, center.z);
-        ring.renderOrder = 2;
-        outlineGroup.add(ring);
-        this.outlineRing = ring;
-      }
-
-      this.outline = outlineGroup;
-      this.scene.add(outlineGroup);
-    }
-
-    clearOutline() {
-      if (!this.outline) return;
-      this.scene.remove(this.outline);
-      this.outline.traverse((node) => {
-        if (node.isMesh) {
-          node.geometry.dispose();
-          node.material.dispose();
-        }
-      });
-      this.outline = null;
-      this.outlineMeshes = [];
-      this.outlineRing = null;
-    }
-
-    // 把手指位移换算成 target 在房间平面上的位移：1px ≈ 1px（按当前距离和 fov 换算）
-    panByPixels(dx, dy) {
-      if (!dx && !dy) return;
-      const height = this.canvas.clientHeight || 1;
-      const fov = (this.camera.fov * Math.PI) / 180;
-      const worldPerPixel = (2 * this.orbit.radius * Math.tan(fov / 2)) / height;
-      const theta = this.desired.theta;
-      const rightX = Math.cos(theta);
-      const rightZ = -Math.sin(theta);
-      const upX = -Math.sin(theta);
-      const upZ = -Math.cos(theta);
-      const nextX = this.desired.target.x - rightX * dx * worldPerPixel + upX * dy * worldPerPixel;
-      const nextZ = this.desired.target.z - rightZ * dx * worldPerPixel + upZ * dy * worldPerPixel;
-      // 留出一点内缩量，别让画面中心跑到墙外变成大片空白
-      const b = this.frame.bounds;
-      this.desired.target.x = clamp(nextX, b.minX + this.frame.panInsetX, b.maxX - this.frame.panInsetX);
-      this.desired.target.z = clamp(nextZ, b.minZ + this.frame.panInsetZ, b.maxZ - this.frame.panInsetZ);
-      this.autoFit = false;
-    }
-
-    resetView() {
-      this.autoFit = true;
-      this.spinTheta = 0;
-      this.spinPhi = 0;
-      this.desired.theta = 0.79;
-      this.desired.phi = 0.85;
-      this.desired.radius = this.fitRadius();
-      this.desired.target.set(this.frame.target.x, this.frame.target.y, this.frame.target.z);
-      this.activeArea = null;
-    }
-
-    // 客餐厅分区取景（客厅 / 餐厅 / 厨房）：只换环绕中心与距离，保留当前旋转角度。
-    // 半径会被 zoomRange() 夹紧，避免和缩放边界打架；autoFit 置 false，窗口 resize 不再抢回全屋取景。
-    focusArea(areaId) {
-      const areas = this.frame.areas;
-      if (!areas || typeof areas !== 'object' || !areas[areaId]) return false;
-      const area = areas[areaId];
-      if (!area.target) return false;
-      const zoom = this.zoomRange();
-      this.desired.target.set(area.target.x, area.target.y, area.target.z);
-      this.desired.radius = clamp(area.radius, zoom.min, zoom.max);
-      this.autoFit = false;
-      this.activeArea = areaId;
+      if (!best) { ringGroup.visible = false; return false; }
+      var size = wordSize((placementsByWord[wordId] || [{}])[0].part);
+      ringBase = Math.max(0.85, Math.max(size.w || 0.6, size.d || 0.6) * 0.52);
+      var floorY = best.y - (size.h || 0.6) - 0.13;
+      ringGroup.position.set(best.x, floorY + 0.014, best.z);
+      ringGroup.scale.set(ringBase, 1, ringBase);
+      ringGroup.visible = true;
       return true;
     }
 
-    getLabelAnchors() {
-      const rect = this.canvas.getBoundingClientRect();
-      const width = rect.width;
-      const height = rect.height;
-      const anchors = [];
-      this.getRoomObjects().forEach((group) => {
-        if (!group.visible) return;
-        const world = group.userData.labelAnchor;
-        if (!world) return;
-        const projected = this.tmpVec.copy(world).project(this.camera);
-        const visible =
-          projected.z > -1 &&
-          projected.z < 1 &&
-          projected.x > -1.2 &&
-          projected.x < 1.2 &&
-          projected.y > -1.2 &&
-          projected.y < 1.2;
-        anchors.push({
-          id: group.userData.objectId,
-          x: (projected.x * 0.5 + 0.5) * width,
-          y: (-projected.y * 0.5 + 0.5) * height,
-          depth: projected.z,
-          // 走进去时带上水平距离：标签按「看见多远」分档，轨道模式下为 null（保持原样）
-          distance: this.walker ? this.walker.distanceTo(world) : null,
-          // 方位提示要知道物品比眼睛高还是低（空调、吊灯 vs 地毯）
-          lift: this.walker ? world.y - this.walker.walk.y : null,
-          // 方位必须用世界坐标算：屏幕投影会把身后的东西翻到画面另一侧（world 是 RoomScene 里
-          // 预算好的 labelAnchor，不要再 clone，每帧都取会白造 76 个向量）
-          world: this.walker ? world : null,
-          visible
-        });
-      });
-      return anchors;
-    }
-
-    animate() {
-      if (this.destroyed) return;
-      const now = performance.now();
-      const dt = Math.min(0.05, Math.max(0, (now - this.lastFrame) / 1000));
-      this.lastFrame = now;
-
-      if (this.mode === MODES.walk && this.walker) {
-        this.animateWalk(dt);
-        return;
-      }
-
-      if (!this.pointers.size && (this.spinTheta || this.spinPhi) && !this.reducedMotion) {
-        this.desired.theta = wrapAngle(this.desired.theta + this.spinTheta * dt);
-        this.desired.phi = clamp(this.desired.phi + this.spinPhi * dt, PHI_MIN, PHI_MAX);
-        const decay = Math.exp(-dt * 3.2);
-        this.spinTheta *= decay;
-        this.spinPhi *= decay;
-        if (Math.abs(this.spinTheta) < 0.01 && Math.abs(this.spinPhi) < 0.01) {
-          this.spinTheta = 0;
-          this.spinPhi = 0;
-        }
-      }
-
-      const dragging = Boolean(this.drag || this.pinch);
-      const rate = this.reducedMotion ? 1 : 1 - Math.exp(-dt * (dragging ? 18 : 6));
-      this.orbit.theta = wrapAngle(this.orbit.theta + shortestAngle(this.desired.theta - this.orbit.theta) * rate);
-      this.orbit.phi += (this.desired.phi - this.orbit.phi) * rate;
-      this.orbit.radius += (this.desired.radius - this.orbit.radius) * rate;
-      this.orbit.target.lerp(this.desired.target, rate);
-
-      const sinPhi = Math.sin(this.orbit.phi);
-      this.camera.position.set(
-        this.orbit.target.x + this.orbit.radius * sinPhi * Math.sin(this.orbit.theta),
-        this.orbit.target.y + this.orbit.radius * Math.cos(this.orbit.phi),
-        this.orbit.target.z + this.orbit.radius * sinPhi * Math.cos(this.orbit.theta)
+    // ---------- 相机 ----------
+    function applyCamera() {
+      var sp = Math.sin(view.phi);
+      camera.position.set(
+        view.target.x + view.radius * sp * Math.cos(view.theta),
+        view.target.y + view.radius * Math.cos(view.phi),
+        view.target.z + view.radius * sp * Math.sin(view.theta)
       );
-      this.camera.lookAt(this.orbit.target);
-
-      if (this.outlineRing) {
-        if (this.reducedMotion) {
-          this.outlineRing.material.opacity = 0.68;
-          this.outlineRing.scale.set(1, 1, 1);
-        } else {
-          const time = performance.now() * 0.001;
-          this.outlineRing.material.opacity = 0.58 + Math.sin(time * 2.6) * 0.14;
-          const scale = 1 + Math.sin(time * 2.6) * 0.003;
-          this.outlineRing.scale.set(scale, scale, scale);
-        }
-      }
-
-      const moving =
-        Math.abs(shortestAngle(this.desired.theta - this.orbit.theta)) > 1e-4 ||
-        Math.abs(this.desired.phi - this.orbit.phi) > 1e-4 ||
-        Math.abs(this.desired.radius - this.orbit.radius) > 1e-4 ||
-        this.orbit.target.distanceToSquared(this.desired.target) > 1e-6 ||
-        Boolean(this.spinTheta || this.spinPhi);
-
-      this.updateWalls();
-      this.renderer.render(this.scene, this.camera);
-      this.options.onFrame?.(moving);
+      camera.lookAt(view.target);
     }
 
-    // 第一人称每帧：相机姿态 → 阴影盒子 → 墙 → 渲染；标签由 APP 层按距离摆放
-    animateWalk(dt) {
-      const moved = this.walker.update(dt);
-      const moving = moved > 1e-4 || this.walker.isMoving();
-      if (moving) this.updateShadowFrustum();
-      // 从「在动」变成「停稳」的这一刻通知一次：方位提示只在这时念，不在每一帧念
-      if (moving) {
-        this.walkSettle = WALK_SETTLE;
-      } else if (this.walkSettle > 0) {
-        this.walkSettle -= dt;
-        if (this.walkSettle <= 0) {
-          this.walkSettle = 0;
-          this.options.onWalkSettled?.();
-        }
-      }
-      if (this.outlineRing) {
-        if (this.reducedMotion) {
-          this.outlineRing.material.opacity = 0.68;
-          this.outlineRing.scale.set(1, 1, 1);
-        } else {
-          const time = performance.now() * 0.001;
-          this.outlineRing.material.opacity = 0.58 + Math.sin(time * 2.6) * 0.14;
-          const scale = 1 + Math.sin(time * 2.6) * 0.003;
-          this.outlineRing.scale.set(scale, scale, scale);
-        }
-      }
-      this.renderer.render(this.scene, this.camera);
-      this.options.onFrame?.(moving);
+    function clampGoal() {
+      goal.radius = Math.max(cfg.minRadius, Math.min(cfg.maxRadius, goal.radius));
+      goal.phi = Math.max(cfg.minPhi, Math.min(cfg.maxPhi, goal.phi));
     }
 
-    destroy() {
-      this.destroyed = true;
-      this.renderer.setAnimationLoop(null);
-      this.resizeObserver?.disconnect();
-      window.removeEventListener('resize', this.onWindowResize);
-      document.removeEventListener('visibilitychange', this.visibilityHandler);
-      this.canvas.removeEventListener('pointerdown', this.onPointerDown);
-      this.canvas.removeEventListener('pointermove', this.onPointerMove);
-      this.canvas.removeEventListener('pointerup', this.onPointerUp);
-      this.canvas.removeEventListener('pointercancel', this.onPointerCancel);
-      this.canvas.removeEventListener('pointerleave', this.onPointerLeave);
-      this.canvas.removeEventListener('wheel', this.onWheel);
-      document.removeEventListener('keydown', this.onKeyDown);
-      document.removeEventListener('keyup', this.onKeyUp);
-      this.canvas.removeEventListener('contextmenu', this.onContextMenu);
-      this.canvas.classList.remove('is-dragging', 'is-hovering');
-      this.clearOutline();
-      this.scene.traverse((node) => {
-        if (node.isMesh) {
-          node.geometry?.dispose();
-          if (Array.isArray(node.material)) node.material.forEach((mat) => mat.dispose());
-          else node.material?.dispose();
-        }
+    function setFloors(f1, f2) {
+      shell.setFloors(f1, f2);
+    }
+
+    function applyView(name, instant) {
+      var v = (data.views && data.views[name]) || (data.views && data.views.overview);
+      if (!v) return;
+      if (name === 'floor1') setFloors(true, false);
+      else if (name === 'floor2') setFloors(false, true);
+      else if (name === 'overview') setFloors(true, true);
+      else if (data.rooms && data.rooms[name]) {
+        var fl = data.rooms[name].floor || 1;
+        setFloors(fl === 1, fl === 2);
+      }
+      goal.target.set(v.target[0], v.target[1], v.target[2]);
+      goal.radius = v.radius;
+      goal.theta = v.theta;
+      goal.phi = v.phi;
+      clampGoal();
+      if (instant) {
+        view.target.copy(goal.target);
+        view.radius = goal.radius;
+        view.theta = goal.theta;
+        view.phi = goal.phi;
+        applyCamera();
+      }
+    }
+
+    function focusWord(wordId, radius) {
+      var anchors = itemAnchors[wordId];
+      if (!anchors || !anchors.length) return false;
+      var best = null, bd = Infinity;
+      for (var i = 0; i < anchors.length; i++) {
+        var a = anchors[i];
+        if (a.floor === 2 ? !shell.floor2.visible : !shell.floor1.visible) continue;
+        var dx = a.x - camera.position.x, dy = a.y - camera.position.y, dz = a.z - camera.position.z;
+        var dd = dx * dx + dy * dy + dz * dz;
+        if (dd < bd) { bd = dd; best = a; }
+      }
+      if (!best) return false;
+      goal.target.set(best.x, Math.max(best.y - 0.75, 0.4), best.z);
+      goal.radius = radius || 4.4;
+      clampGoal();
+      return true;
+    }
+
+    // ---------- 输入 ----------
+    function onDown(ev) {
+      pointer.down = true;
+      pointer.id = ev.pointerId;
+      pointer.x = ev.clientX;
+      pointer.y = ev.clientY;
+      pointer.moved = 0;
+      if (canvas.setPointerCapture) { try { canvas.setPointerCapture(ev.pointerId); } catch (e) {} }
+    }
+    function onMove(ev) {
+      if (!pointer.down || pointer.id !== ev.pointerId) return;
+      var dx = ev.clientX - pointer.x;
+      var dy = ev.clientY - pointer.y;
+      pointer.moved += Math.abs(dx) + Math.abs(dy);
+      pointer.x = ev.clientX;
+      pointer.y = ev.clientY;
+      // 水平：手指/鼠标往右拖，房子跟着往右转（之前用相机反向绕行的写法，孩子会觉得"反着来"）。
+      goal.theta += dx * 0.006;
+      // 垂直：往下拖 = 把近侧压下去 = 从更上面看，所以 phi 减小（相机抬高）。
+      goal.phi = Math.max(cfg.minPhi, Math.min(cfg.maxPhi, goal.phi - dy * 0.005));
+    }
+    function onUp(ev) {
+      if (!pointer.down) return;
+      pointer.down = false;
+      if (pointer.moved > 12) return;
+      var hit = pickAt(ev.clientX, ev.clientY);
+      if (hit) onPick(hit.wordId, hit);
+      else onTapEmpty();
+    }
+    function onWheel(ev) {
+      ev.preventDefault();
+      goal.radius = Math.max(cfg.minRadius, Math.min(cfg.maxRadius, goal.radius * (1 + ev.deltaY * 0.0011)));
+    }
+    var pinch = null;
+    function onTouchStart(ev) {
+      if (ev.touches.length === 2) {
+        pinch = Math.hypot(ev.touches[0].clientX - ev.touches[1].clientX, ev.touches[0].clientY - ev.touches[1].clientY);
+        pointer.moved = 999;
+      }
+    }
+    function onTouchMove(ev) {
+      if (ev.touches.length === 2 && pinch) {
+        var d = Math.hypot(ev.touches[0].clientX - ev.touches[1].clientX, ev.touches[0].clientY - ev.touches[1].clientY);
+        if (d > 0) goal.radius = Math.max(cfg.minRadius, Math.min(cfg.maxRadius, goal.radius * (pinch / d)));
+        pinch = d;
+        ev.preventDefault();
+      }
+    }
+    function onTouchEnd() { pinch = null; }
+
+    // ---------- 标签 ----------
+    function buildLabels() {
+      if (!opts.labelLayer) return;
+      data.words.forEach(function (w) {
+        if (!itemAnchors[w.id] && !placementsByWord[w.id]) return;
+        var el = doc.createElement('button');
+        el.type = 'button';
+        el.className = 'label-chip';
+        el.innerHTML = '<b></b><i></i>';
+        el.querySelector('b').textContent = w.word;
+        el.querySelector('i').textContent = w.zh;
+        el.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          onPick(w.id, { wordId: w.id });
+        });
+        opts.labelLayer.appendChild(el);
+        labelEls[w.id] = el;
       });
-      this.renderer.dispose();
     }
+
+    function setLabels(on) {
+      labelsOn = !!on;
+      for (var w in labelEls) {
+        if (Object.prototype.hasOwnProperty.call(labelEls, w)) labelEls[w].classList.toggle('is-on', labelsOn);
+      }
+    }
+
+    var projV = new T.Vector3();
+    var labelCand = [];
+
+    /**
+     * 标签按「当前视野 + 由近到远」排序，只显示前 N 个：
+     * 全屋视角一次显示 14 个（够读，不乱），单间房视角显示 12 个。
+     * 重叠太多时（同一个投影点附近已有标签）直接跳过，避免叠字。
+     */
+    function updateLabels() {
+      if (!labelsOn || !opts.labelLayer) return;
+      var rect = canvas.getBoundingClientRect();
+      var cp = camera.position;
+      var wide = goal.radius > 11;
+      var limit = wide ? 14 : 12;
+      var maxDist = goal.radius * 1.75 + 5;
+
+      labelCand.length = 0;
+      for (var w in labelEls) {
+        if (!Object.prototype.hasOwnProperty.call(labelEls, w)) continue;
+        var anchors = itemAnchors[w];
+        var el = labelEls[w];
+        if (!anchors || !anchors.length) { el.style.display = 'none'; continue; }
+
+        var best = null, bd = Infinity;
+        for (var i = 0; i < anchors.length; i++) {
+          var a = anchors[i];
+          if (a.floor === 2 ? !shell.floor2.visible : !shell.floor1.visible) continue;
+          var dx = a.x - cp.x, dy = a.y - cp.y, dz = a.z - cp.z;
+          var dd = dx * dx + dy * dy + dz * dz;
+          if (dd < bd) { bd = dd; best = a; }
+        }
+        if (bd > maxDist * maxDist) { el.style.display = 'none'; continue; }
+
+        projV.set(best.x, best.y, best.z).project(camera);
+        if (projV.z > 1 || projV.x < -1.05 || projV.x > 1.05 || projV.y < -1.05 || projV.y > 1.05) {
+          el.style.display = 'none';
+          continue;
+        }
+        labelCand.push({
+          el: el,
+          dist: bd,
+          px: (projV.x + 1) / 2 * rect.width,
+          py: (1 - projV.y) / 2 * rect.height
+        });
+      }
+
+      labelCand.sort(function (a, b) { return a.dist - b.dist; });
+
+      var shown = 0;
+      var placed = [];
+      for (var k = 0; k < labelCand.length && shown < limit; k++) {
+        var c = labelCand[k];
+        // 与已放标签的屏幕距离小于 46px 就当重叠，跳过
+        var clash = false;
+        for (var q = 0; q < placed.length; q++) {
+          if (Math.abs(placed[q].px - c.px) < 52 && Math.abs(placed[q].py - c.py) < 26) { clash = true; break; }
+        }
+        if (clash) { c.el.style.display = 'none'; continue; }
+        placed.push(c);
+        c.el.style.display = 'flex';
+        c.el.style.transform = 'translate(-50%,-100%) translate(' +
+          c.px.toFixed(1) + 'px,' + c.py.toFixed(1) + 'px)';
+        c.el.style.opacity = '1';
+        shown++;
+      }
+      for (; k < labelCand.length; k++) labelCand[k].el.style.display = 'none';
+    }
+
+    // ---------- 主循环 ----------
+    function tick() {
+      if (disposed) return;
+      raf = global.requestAnimationFrame(tick);
+      clock.getDelta();
+      var t = clock.elapsedTime;
+
+      view.target.lerp(goal.target, 0.14);
+      view.radius += (goal.radius - view.radius) * 0.14;
+      view.theta += (goal.theta - view.theta) * 0.14;
+      view.phi += (goal.phi - view.phi) * 0.14;
+      applyCamera();
+
+      if (ringGroup.visible) {
+        var pulse = 0.5 + Math.sin(t * 3.0) * 0.5;
+        ringMat.opacity = 0.60 + pulse * 0.34;
+        haloMat.opacity = 0.09 + pulse * 0.11;
+        var s = ringBase * (1 + pulse * 0.03);
+        ringGroup.scale.set(s, 1, s);
+      }
+
+      shell.updateForCamera(camera, view.target);
+      window.__cam3d = camera; window.__goal = goal;
+      updateLabels();
+      renderer.render(scene, camera);
+    }
+
+    function resize() {
+      var w = canvas.clientWidth || (canvas.parentElement && canvas.parentElement.clientWidth) || 1;
+      var h = canvas.clientHeight || (canvas.parentElement && canvas.parentElement.clientHeight) || 1;
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+    }
+
+    // ---------- 启动 ----------
+    data.words.forEach(function (w) { wordIndex[w.id] = w; });
+
+    canvas.addEventListener('pointerdown', onDown);
+    canvas.addEventListener('pointermove', onMove);
+    canvas.addEventListener('pointerup', onUp);
+    canvas.addEventListener('pointercancel', onUp);
+    canvas.addEventListener('wheel', onWheel, { passive: false });
+    canvas.addEventListener('touchstart', onTouchStart, { passive: true });
+    canvas.addEventListener('touchmove', onTouchMove, { passive: false });
+    canvas.addEventListener('touchend', onTouchEnd, { passive: true });
+
+    resize();
+    applyCamera();
+    tick();
+    loadModels();
+
+    return {
+      resize: resize,
+      applyView: applyView,
+      setFloors: setFloors,
+      renderNow: function () { renderer.render(scene, camera); },
+      pause: function () { if (raf) { global.cancelAnimationFrame(raf); raf = 0; } },
+      resume: function () { if (!disposed && !raf) tick(); },
+      focusWord: focusWord,
+      setLabels: setLabels,
+      marked: function (wordId) { return placeRing(wordId); },
+      unmark: function () { ringGroup.visible = false; },
+      placementsByWord: placementsByWord,
+      itemAnchors: itemAnchors,
+      buildLabelsAfterLoad: buildLabels,
+      onLoaded: function (fn) { extraGroups.push(fn); },
+      pickWord: function (wordId) {
+        var anchors = placementsByWord[wordId];
+        if (!anchors || !anchors.length) return '';
+        var a = anchors[0];
+        var size = wordSize(a.part);
+        var v = new T.Vector3(a.x, layout.resolveY(a) + (size.h || 0.5) / 2, a.z).project(camera);
+        var rect = canvas.getBoundingClientRect();
+        var hit = pickAt(rect.left + (v.x + 1) / 2 * rect.width, rect.top + (1 - v.y) / 2 * rect.height);
+        return hit ? hit.wordId : '';
+      },
+      stats: function () {
+        return {
+          draws: renderer.info.render.calls,
+          triangles: renderer.info.render.triangles,
+          words: data.words.length,
+          floors: 2,
+          visibleFloors: (shell.floor1.visible ? 1 : 0) + (shell.floor2.visible ? 1 : 0),
+          pickables: pickables.length,
+          failed: loadFailed.length
+        };
+      },
+      dispose: function () {
+        disposed = true;
+        if (raf) global.cancelAnimationFrame(raf);
+        canvas.removeEventListener('pointerdown', onDown);
+        canvas.removeEventListener('pointermove', onMove);
+        canvas.removeEventListener('pointerup', onUp);
+        canvas.removeEventListener('pointercancel', onUp);
+        canvas.removeEventListener('wheel', onWheel);
+        canvas.removeEventListener('touchstart', onTouchStart);
+        canvas.removeEventListener('touchmove', onTouchMove);
+        canvas.removeEventListener('touchend', onTouchEnd);
+        if (renderer.dispose) renderer.dispose();
+      }
+    };
   }
 
-  window.RoomExperience = RoomExperience;
-})();
+  global.WordRoomScene = { create: create };
+})(typeof window !== 'undefined' ? window : globalThis);

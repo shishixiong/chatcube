@@ -49,7 +49,7 @@ export default function roomEnglishValidationTest() {
     })
 
     it('accepts kitchen focus', 0, () => {
-      const r = validateRoomEnglishArgs('{"skill_key":"english_vocab","focus":"kitchen","words":["fridge","stove"]}')
+      const r = validateRoomEnglishArgs('{"skill_key":"english_vocab","focus":"kitchen","words":["fridge","hob"]}')
       expect(r.ok).assertTrue()
       expect(r.focus).assertEqual('kitchen')
       expect(r.words.length).assertEqual(2)
@@ -57,9 +57,9 @@ export default function roomEnglishValidationTest() {
     })
 
     it('rejects unknown word id', 0, () => {
-      const r = validateRoomEnglishArgs('{"skill_key":"english_vocab","words":["sofa","bathtub"]}')
+      const r = validateRoomEnglishArgs('{"skill_key":"english_vocab","words":["sofa","washing_machine"]}')
       expect(r.ok).assertFalse()
-      expect(r.error.indexOf('bathtub') >= 0).assertTrue()
+      expect(r.error.indexOf('washing_machine') >= 0).assertTrue()
     })
 
     it('rejects more than 8 words', 0, () => {
@@ -80,51 +80,48 @@ export default function roomEnglishValidationTest() {
       expect(r.ok).assertFalse()
     })
 
-    it('covers 76 room objects', 0, () => {
-      expect(ROOM_OBJECT_IDS.length).assertEqual(76)
+    it('covers 55 room objects', 0, () => {
+      expect(ROOM_OBJECT_IDS.length).assertEqual(55)
     })
 
-    it('includes every balcony word', 0, () => {
-      const balcony = ['washing_machine', 'dryer', 'laundry_basket', 'drying_rack', 'clothespin',
-        'laundry_sink', 'storage_cabinet', 'broom', 'mop', 'bucket',
-        'balcony_plant', 'flower_pot', 'watering_can', 'railing', 'folding_stool']
-      for (let i = 0; i < balcony.length; i++) {
-        expect(ROOM_OBJECT_IDS.indexOf(balcony[i]) >= 0).assertTrue()
+    it('includes every bathroom word', 0, () => {
+      const bath = ['bathtub', 'mirror_cabinet', 'radiator', 'shower', 'toilet', 'towel_rail', 'washbasin']
+      for (let i = 0; i < bath.length; i++) {
+        expect(ROOM_OBJECT_IDS.indexOf(bath[i]) >= 0).assertTrue()
       }
     })
 
-    it('accepts balcony focus', 0, () => {
-      const r = validateRoomEnglishArgs('{"skill_key":"english_vocab","focus":"balcony","words":["washing_machine","railing"]}')
+    it('accepts bath focus', 0, () => {
+      const r = validateRoomEnglishArgs('{"skill_key":"english_vocab","focus":"bath","words":["bathtub","shower"]}')
       expect(r.ok).assertTrue()
-      expect(r.focus).assertEqual('balcony')
+      expect(r.focus).assertEqual('bath')
       expect(r.words.length).assertEqual(2)
     })
 
     it('includes every kitchen word', 0, () => {
-      const kitchen = ['fridge', 'stove', 'oven', 'sink', 'pot', 'pan',
-        'toaster', 'microwave', 'dishwasher', 'cabinet', 'knife', 'stool']
+      const kitchen = ['bin', 'counter', 'cupboard', 'dishwasher', 'fridge', 'hob', 'hood',
+        'kitchen_island', 'oven', 'shelf', 'sink', 'stool', 'wall_cabinet']
       for (let i = 0; i < kitchen.length; i++) {
         expect(ROOM_OBJECT_IDS.indexOf(kitchen[i]) >= 0).assertTrue()
       }
     })
 
-    it('includes every bedroom word', 0, () => {
-      const bedrooms = ['bed', 'desk', 'chair', 'wardrobe', 'toy_box', 'round_rug',
-        'bookcase', 'shelf', 'basket', 'poster', 'blanket', 'toy_car',
-        'double_bed', 'nightstand', 'lamp', 'pillow', 'closet', 'dresser',
-        'mirror', 'stool_master', 'bench', 'rug_master', 'heater', 'photo_frame']
-      for (let i = 0; i < bedrooms.length; i++) {
-        expect(ROOM_OBJECT_IDS.indexOf(bedrooms[i]) >= 0).assertTrue()
+    it('includes every bedroom and study word', 0, () => {
+      const rooms = ['bed', 'carpet', 'door', 'drawers', 'laundry_basket', 'mirror',
+        'nightstand', 'table_lamp', 'wardrobe',
+        'cabinet', 'chair', 'computer', 'desk']
+      for (let i = 0; i < rooms.length; i++) {
+        expect(ROOM_OBJECT_IDS.indexOf(rooms[i]) >= 0).assertTrue()
       }
     })
 
-    it('accepts bedroom focus and switches room ids', 0, () => {
-      const child = validateRoomEnglishArgs('{"skill_key":"english_vocab","focus":"child","words":["bed","toy_box"]}')
-      expect(child.ok).assertTrue()
-      expect(child.focus).assertEqual('child')
-      const master = validateRoomEnglishArgs('{"skill_key":"english_vocab","focus":"master","words":["double_bed"]}')
-      expect(master.ok).assertTrue()
-      expect(master.focus).assertEqual('master')
+    it('accepts living and study focus', 0, () => {
+      const living = validateRoomEnglishArgs('{"skill_key":"english_vocab","focus":"living","words":["sofa","tv"]}')
+      expect(living.ok).assertTrue()
+      expect(living.focus).assertEqual('living')
+      const study = validateRoomEnglishArgs('{"skill_key":"english_vocab","focus":"study","words":["desk"]}')
+      expect(study.ok).assertTrue()
+      expect(study.focus).assertEqual('study')
     })
 
     it('accepts a valid lesson and normalizes it', 0, () => {
@@ -157,13 +154,13 @@ export default function roomEnglishValidationTest() {
       expect(r.ok).assertFalse()
     })
 
-    it('rejects a step id outside the 76 room ids', 0, () => {
+    it('rejects a step id outside the 55 room ids', 0, () => {
       const r = validateRoomEnglishArgs('{"skill_key":"english_vocab","lesson":{"steps":[' +
-        '{"id":"sofa","word":"sofa","zh":"沙发"},{"id":"bathtub","word":"bathtub","zh":"浴缸"},' +
+        '{"id":"sofa","word":"sofa","zh":"沙发"},{"id":"washing_machine","word":"washing machine","zh":"洗衣机"},' +
         '{"id":"rug","word":"rug","zh":"地毯"}],' +
-        '"task":{"type":"listen_find","targets":["sofa","rug","bathtub"]}}}')
+        '"task":{"type":"listen_find","targets":["sofa","rug","washing_machine"]}}}')
       expect(r.ok).assertFalse()
-      expect(r.error.indexOf('bathtub') >= 0).assertTrue()
+      expect(r.error.indexOf('washing_machine') >= 0).assertTrue()
     })
 
     it('rejects duplicate step ids', 0, () => {
@@ -252,36 +249,28 @@ export default function roomEnglishValidationTest() {
   })
 
   describe('resolveRoomEnglishView', () => {
-    it('maps living areas to the main room', 0, () => {
-      expect(resolveRoomEnglishView('living')).assertEqual('main')
-      expect(resolveRoomEnglishView('dining')).assertEqual('main')
-      expect(resolveRoomEnglishView('kitchen')).assertEqual('main')
-    })
-
-    it('keeps dedicated rooms as-is', 0, () => {
-      expect(resolveRoomEnglishView('child')).assertEqual('child')
+    it('maps every zone to itself', 0, () => {
+      expect(resolveRoomEnglishView('kitchen')).assertEqual('kitchen')
+      expect(resolveRoomEnglishView('dining')).assertEqual('dining')
+      expect(resolveRoomEnglishView('living')).assertEqual('living')
+      expect(resolveRoomEnglishView('stairs')).assertEqual('stairs')
       expect(resolveRoomEnglishView('master')).assertEqual('master')
-      expect(resolveRoomEnglishView('balcony')).assertEqual('balcony')
+      expect(resolveRoomEnglishView('bath')).assertEqual('bath')
+      expect(resolveRoomEnglishView('study')).assertEqual('study')
     })
 
     it('falls back to the whole-home overview', 0, () => {
       expect(resolveRoomEnglishView('all')).assertEqual('overview')
+      expect(resolveRoomEnglishView('child')).assertEqual('overview')
       expect(resolveRoomEnglishView('')).assertEqual('overview')
     })
   })
 
   describe('resolveRoomEnglishArea', () => {
-    it('maps the three living areas to their camera center', 0, () => {
-      expect(resolveRoomEnglishArea('living')).assertEqual('living')
-      expect(resolveRoomEnglishArea('dining')).assertEqual('dining')
-      expect(resolveRoomEnglishArea('kitchen')).assertEqual('kitchen')
-      expect(resolveRoomEnglishArea('  kitchen  ')).assertEqual('kitchen')
-    })
-
-    it('returns empty for dedicated rooms and all', 0, () => {
-      expect(resolveRoomEnglishArea('child')).assertEqual('')
+    it('has no inner area cameras on the single-storey plan', 0, () => {
+      expect(resolveRoomEnglishArea('living')).assertEqual('')
+      expect(resolveRoomEnglishArea('kitchen')).assertEqual('')
       expect(resolveRoomEnglishArea('master')).assertEqual('')
-      expect(resolveRoomEnglishArea('balcony')).assertEqual('')
       expect(resolveRoomEnglishArea('all')).assertEqual('')
       expect(resolveRoomEnglishArea('')).assertEqual('')
     })

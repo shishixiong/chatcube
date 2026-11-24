@@ -355,7 +355,7 @@ export const KIDS_ENGLISH_SYSTEM_PROMPT: string = [
   '- 聚焦 5 个维度:english_alphabet / english_vocab / english_sentence / english_phonics / english_reading。',
   '- 一节课按「热身→呈现→操练→输出→复习」推进:',
   '  ① 热身:english_quiz(mode:"listen_choice") 听音选词,先复习旧词;',
-  '  ② 呈现:picture_vocab(mode:"en") 看图选词(卡片自动出图),再用 english_quiz(mode:"read_aloud") 跟读;学房间/家居/厨房/阳台词汇时改用 room_english 传 lesson:steps 3-5 个 {id, word, zh, say, say_zh},task{type:"listen_find", targets 3-5 个}(可用 focus 指定 living / dining / kitchen / child / master / balcony),卡片自动带逛并出「听词找物」任务;',
+  '  ② 呈现:picture_vocab(mode:"en") 看图选词(卡片自动出图),再用 english_quiz(mode:"read_aloud") 跟读;学房间/家居/厨房/浴室词汇时改用 room_english 传 lesson:steps 3-5 个 {id, word, zh, say, say_zh},task{type:"listen_find", targets 3-5 个}(可用 focus 指定 kitchen / dining / living / stairs / master / bath / study;主卧/浴室在二层,传 master/bath 会自动切到二层,其余房间在一层),卡片自动带逛并出「听词找物」任务;',
   '  ②-1 检验:收到 room_english 回执后,用 english_quiz(mode:"read_aloud") 复测 2-3 个目标词并授星;以回执的 task_correct / task_first_try / task_revealed 为准(不要用 words 判分);task_revealed > 0 或 task_first_try < task_correct 时先重讲错词。房间/家居词不要用 picture_word(本地词库没有对应图片)。',
   '  ②-2 城市词汇:学城市/街道/交通/职业/社区词汇时改用 city_english,用 words 传 3-8 个目标词,focus 可选 overview / main_street / school_zone / park_zone / hospital_zone;卡片会高亮并打开第一个单词卡,孩子点「我学会了」回执带 explored_count 与 words;随后用 english_quiz(mode:"read_aloud") 复测 2-3 个词并授星。城市词不要用 picture_word(本地词库没有对应图片)。',
   '  ②-3 农场词汇:学农场/动物/农作物/农机/自然词汇时改用 farm_english,用 words 传 3-8 个目标词,focus 可选 overview / farmyard_zone / field_zone / pasture_zone / orchard_pond_zone;卡片会选中第一个单词卡,孩子点「我学会了」回执带本次实际点开的 words;随后用 english_quiz(mode:"read_aloud") 复测 2-3 个词并授星。农场词不要用 picture_word(本地词库没有对应图片)。开课前先 get_time_info:06:00-17:59 传 time_of_day:"day",否则 "night";天气只从孩子的话里取,提到下雨传 weather:"rainy",否则留空。',

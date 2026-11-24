@@ -1,0 +1,552 @@
+[
+  {
+    "part": "alcove-bookcase-83894d",
+    "id": "bookcase",
+    "word": "bookcase",
+    "phonetic": "/ˈbʊkkeɪs/",
+    "zh": "书架",
+    "kidDefinition": "放书的架子",
+    "example": "The bookcase is full.",
+    "room": "living"
+  },
+  {
+    "part": "area-rug-5c56e2",
+    "id": "carpet",
+    "word": "carpet",
+    "phonetic": "/ˈkɑːrpɪt/",
+    "zh": "地毯",
+    "kidDefinition": "铺满一块地面的毯",
+    "example": "The carpet is soft.",
+    "room": "master"
+  },
+  {
+    "part": "bar-stool-0de3c8",
+    "id": "stool",
+    "word": "stool",
+    "phonetic": "/stuːl/",
+    "zh": "高脚凳",
+    "kidDefinition": "高高的无靠背凳子",
+    "example": "Sit on the stool.",
+    "room": "kitchen"
+  },
+  {
+    "part": "base-cabinet-run-71d050",
+    "id": "cupboard",
+    "word": "cupboard",
+    "phonetic": "/ˈkʌbərd/",
+    "zh": "橱柜",
+    "kidDefinition": "装锅碗的柜子",
+    "example": "The bowls are in the cupboard.",
+    "room": "kitchen"
+  },
+  {
+    "part": "bath-fad968",
+    "id": "bathtub",
+    "word": "bathtub",
+    "phonetic": "/ˈbæθtʌb/",
+    "zh": "浴缸",
+    "kidDefinition": "泡澡用的大盆",
+    "example": "Fill the bathtub.",
+    "room": "bath"
+  },
+  {
+    "part": "bed-6e10e8",
+    "id": "bed",
+    "word": "bed",
+    "phonetic": "/bed/",
+    "zh": "床",
+    "kidDefinition": "睡觉的大床",
+    "example": "Make your bed.",
+    "room": "master"
+  },
+  {
+    "part": "bedside-table-3f2b80",
+    "id": "nightstand",
+    "word": "nightstand",
+    "phonetic": "/ˈnaɪtstænd/",
+    "zh": "床头柜",
+    "kidDefinition": "床边放灯的小柜",
+    "example": "My clock is on the nightstand.",
+    "room": "master"
+  },
+  {
+    "part": "chest-of-drawers-cbe3e7",
+    "id": "drawers",
+    "word": "drawers",
+    "phonetic": "/drɔːrz/",
+    "zh": "五斗柜",
+    "kidDefinition": "一层层抽屉的柜子",
+    "example": "Socks are in the drawers.",
+    "room": "master"
+  },
+  {
+    "part": "coffee-table-acc698",
+    "id": "coffee_table",
+    "word": "coffee table",
+    "phonetic": "/ˈkɔːfi ˈteɪbl/",
+    "zh": "茶几",
+    "kidDefinition": "放在沙发前面的矮桌",
+    "example": "My cup is on the coffee table.",
+    "room": "living"
+  },
+  {
+    "part": "column-radiator-18af7e",
+    "id": "radiator",
+    "word": "radiator",
+    "phonetic": "/ˈreɪdieɪtər/",
+    "zh": "暖气片",
+    "kidDefinition": "冬天散热的铁片",
+    "example": "The room is warm by the radiator.",
+    "room": "bath"
+  },
+  {
+    "part": "crockery-set-43bd4b",
+    "id": "plates",
+    "word": "plates",
+    "phonetic": "/pleɪts/",
+    "zh": "盘子",
+    "kidDefinition": "装饭装菜的圆盘",
+    "example": "Two plates, please.",
+    "room": "dining"
+  },
+  {
+    "part": "curtain-panel-ee2ed9",
+    "id": "curtain",
+    "word": "curtain",
+    "phonetic": "/ˈkɜːrtn/",
+    "zh": "窗帘",
+    "kidDefinition": "窗户上的布",
+    "example": "Open the curtain, please.",
+    "room": "living"
+  },
+  {
+    "part": "cushion-121479",
+    "id": "cushion",
+    "word": "cushion",
+    "phonetic": "/ˈkʊʃn/",
+    "zh": "靠垫",
+    "kidDefinition": "靠背用的软垫",
+    "example": "Put the cushion here.",
+    "room": "living"
+  },
+  {
+    "part": "desk-monitor-32cfce",
+    "id": "computer",
+    "word": "computer",
+    "phonetic": "/kəmˈpjuːtər/",
+    "zh": "电脑",
+    "kidDefinition": "有屏幕能打字",
+    "example": "I draw on the computer.",
+    "room": "study"
+  },
+  {
+    "part": "dining-chair-530532",
+    "id": "dining_chair",
+    "word": "dining chair",
+    "phonetic": "/ˈdaɪnɪŋ tʃer/",
+    "zh": "餐椅",
+    "kidDefinition": "餐桌边的椅子",
+    "example": "Pull out a dining chair.",
+    "room": "dining"
+  },
+  {
+    "part": "dining-table-7af83a",
+    "id": "dining_table",
+    "word": "dining table",
+    "phonetic": "/ˈdaɪnɪŋ ˈteɪbl/",
+    "zh": "餐桌",
+    "kidDefinition": "一家人吃饭的大桌",
+    "example": "We eat at the dining table.",
+    "room": "dining"
+  },
+  {
+    "part": "dishwasher-977d65",
+    "id": "dishwasher",
+    "word": "dishwasher",
+    "phonetic": "/ˈdɪʃwɔːʃər/",
+    "zh": "洗碗机",
+    "kidDefinition": "自动洗碗的机器",
+    "example": "Put the plates in the dishwasher.",
+    "room": "kitchen"
+  },
+  {
+    "part": "dressing-mirror-7c0871",
+    "id": "mirror",
+    "word": "mirror",
+    "phonetic": "/ˈmɪrər/",
+    "zh": "镜子",
+    "kidDefinition": "照出样子的玻璃",
+    "example": "Look in the mirror.",
+    "room": "master"
+  },
+  {
+    "part": "extractor-hood-04a9b8",
+    "id": "hood",
+    "word": "extractor hood",
+    "phonetic": "/ɪkˈstræktər hʊd/",
+    "zh": "抽油烟机",
+    "kidDefinition": "把烟吸走的罩子",
+    "example": "Turn on the extractor hood.",
+    "room": "kitchen"
+  },
+  {
+    "part": "filing-cabinet-f8a251",
+    "id": "cabinet",
+    "word": "cabinet",
+    "phonetic": "/ˈkæbɪnət/",
+    "zh": "文件柜",
+    "kidDefinition": "放纸张文件的柜",
+    "example": "Paper is in the cabinet.",
+    "room": "study"
+  },
+  {
+    "part": "floor-houseplant-8fad17",
+    "id": "plant",
+    "word": "plant",
+    "phonetic": "/plænt/",
+    "zh": "绿植",
+    "kidDefinition": "盆里种的绿色植物",
+    "example": "Water the plant, please.",
+    "room": "living"
+  },
+  {
+    "part": "arc-floor-lamp-fa0b5f",
+    "id": "floor_lamp",
+    "word": "floor lamp",
+    "phonetic": "/flɔːr læmp/",
+    "zh": "落地灯",
+    "kidDefinition": "站在地上的灯",
+    "example": "Turn on the floor lamp.",
+    "room": "living"
+  },
+  {
+    "part": "framed-wall-art-d2c8a2",
+    "id": "picture",
+    "word": "picture",
+    "phonetic": "/ˈpɪktʃər/",
+    "zh": "挂画",
+    "kidDefinition": "挂在墙上的画",
+    "example": "This picture is pretty.",
+    "room": "stairs"
+  },
+  {
+    "part": "fridge-freezer-fb9b5a",
+    "id": "fridge",
+    "word": "fridge",
+    "phonetic": "/frɪdʒ/",
+    "zh": "冰箱",
+    "kidDefinition": "把食物变冷的柜子",
+    "example": "Milk is in the fridge.",
+    "room": "kitchen"
+  },
+  {
+    "part": "interior-door-leaf-a02f28",
+    "id": "door",
+    "word": "door",
+    "phonetic": "/dɔːr/",
+    "zh": "门",
+    "kidDefinition": "进出房间的门",
+    "example": "Please close the door.",
+    "room": "master"
+  },
+  {
+    "part": "kitchen-bin-ac6752",
+    "id": "bin",
+    "word": "bin",
+    "phonetic": "/bɪn/",
+    "zh": "垃圾桶",
+    "kidDefinition": "装垃圾的桶",
+    "example": "Throw it in the bin.",
+    "room": "kitchen"
+  },
+  {
+    "part": "hob-01fe88",
+    "id": "hob",
+    "word": "hob",
+    "phonetic": "/hɑːb/",
+    "zh": "灶台",
+    "kidDefinition": "冒火做菜的地方",
+    "example": "The pot is on the hob.",
+    "room": "kitchen"
+  },
+  {
+    "part": "kitchen-island-47f4c8",
+    "id": "kitchen_island",
+    "word": "kitchen island",
+    "phonetic": "/ˈkɪtʃɪn ˈaɪlənd/",
+    "zh": "厨房岛台",
+    "kidDefinition": "厨房中间的大台子",
+    "example": "Breakfast is on the island.",
+    "room": "kitchen"
+  },
+  {
+    "part": "kitchen-sink-7ea438",
+    "id": "sink",
+    "word": "sink",
+    "phonetic": "/sɪŋk/",
+    "zh": "水槽",
+    "kidDefinition": "洗菜洗碗的池子",
+    "example": "Wash your hands in the sink.",
+    "room": "kitchen"
+  },
+  {
+    "part": "landing-balustrade-run-d4c498",
+    "id": "railing",
+    "word": "railing",
+    "phonetic": "/ˈreɪlɪŋ/",
+    "zh": "栏杆",
+    "kidDefinition": "楼梯边的扶手",
+    "example": "Hold the railing.",
+    "room": "stairs"
+  },
+  {
+    "part": "laundry-basket-16ed8e",
+    "id": "laundry_basket",
+    "word": "laundry basket",
+    "phonetic": "/ˈlɔːndri ˈbæskɪt/",
+    "zh": "洗衣篮",
+    "kidDefinition": "装脏衣服的篮子",
+    "example": "The shirt is in the laundry basket.",
+    "room": "master"
+  },
+  {
+    "part": "sofa-9c0e7e",
+    "id": "sofa",
+    "word": "sofa",
+    "phonetic": "/ˈsoʊfə/",
+    "zh": "沙发",
+    "kidDefinition": "客厅里软软的长椅子",
+    "example": "I sit on the sofa.",
+    "room": "living"
+  },
+  {
+    "part": "lounge-armchair-5a72ca",
+    "id": "armchair",
+    "word": "armchair",
+    "phonetic": "/ˈɑːrmtʃer/",
+    "zh": "单人沙发",
+    "kidDefinition": "带扶手的一人沙发",
+    "example": "Dad reads in the armchair.",
+    "room": "living"
+  },
+  {
+    "part": "low-media-unit-645e61",
+    "id": "tv_stand",
+    "word": "TV stand",
+    "phonetic": "/ˌtiː ˈviː stænd/",
+    "zh": "电视柜",
+    "kidDefinition": "放电机的矮柜",
+    "example": "The TV is on the TV stand.",
+    "room": "living"
+  },
+  {
+    "part": "mirror-cabinet-3cb9fd",
+    "id": "mirror_cabinet",
+    "word": "mirror cabinet",
+    "phonetic": "/ˈmɪrər ˈkæbɪnət/",
+    "zh": "镜柜",
+    "kidDefinition": "带镜子的柜子",
+    "example": "The towel is in the mirror cabinet.",
+    "room": "bath"
+  },
+  {
+    "part": "office-chair-7c9874",
+    "id": "chair",
+    "word": "chair",
+    "phonetic": "/tʃer/",
+    "zh": "椅子",
+    "kidDefinition": "有轮子能转的椅子",
+    "example": "Sit on the chair.",
+    "room": "study"
+  },
+  {
+    "part": "office-desk-021eb3",
+    "id": "desk",
+    "word": "desk",
+    "phonetic": "/desk/",
+    "zh": "书桌",
+    "kidDefinition": "写字看书的大桌",
+    "example": "My books are on the desk.",
+    "room": "study"
+  },
+  {
+    "part": "open-kitchen-shelf-f751de",
+    "id": "shelf",
+    "word": "shelf",
+    "phonetic": "/ʃelf/",
+    "zh": "置物架",
+    "kidDefinition": "靠墙放东西的板",
+    "example": "Jars are on the shelf.",
+    "room": "kitchen"
+  },
+  {
+    "part": "built-in-oven-housing-d292c6",
+    "id": "oven",
+    "word": "oven",
+    "phonetic": "/ˈʌvn/",
+    "zh": "烤箱",
+    "kidDefinition": "烤蛋糕的箱子",
+    "example": "The cake is in the oven.",
+    "room": "kitchen"
+  },
+  {
+    "part": "ceiling-pendant-d21307",
+    "id": "pendant_light",
+    "word": "pendant light",
+    "phonetic": "/ˈpendənt laɪt/",
+    "zh": "吊灯",
+    "kidDefinition": "从顶上垂下来的灯",
+    "example": "The pendant light is on.",
+    "room": "stairs"
+  },
+  {
+    "part": "shower-enclosure-a50c16",
+    "id": "shower",
+    "word": "shower",
+    "phonetic": "/ˈʃaʊər/",
+    "zh": "淋浴间",
+    "kidDefinition": "站着冲澡的玻璃间",
+    "example": "I take a shower every day.",
+    "room": "bath"
+  },
+  {
+    "part": "side-table-2ea5c0",
+    "id": "side_table",
+    "word": "side table",
+    "phonetic": "/saɪd ˈteɪbl/",
+    "zh": "边几",
+    "kidDefinition": "沙发旁边的小桌",
+    "example": "The lamp is on the side table.",
+    "room": "living"
+  },
+  {
+    "part": "sideboard-dd343b",
+    "id": "sideboard",
+    "word": "sideboard",
+    "phonetic": "/ˈsaɪdbɔːrd/",
+    "zh": "餐边柜",
+    "kidDefinition": "放碗碟的矮柜",
+    "example": "The sideboard is by the wall.",
+    "room": "dining"
+  },
+  {
+    "part": "straight-stair-flight-236ae7",
+    "id": "stairs",
+    "word": "stairs",
+    "phonetic": "/sterz/",
+    "zh": "楼梯",
+    "kidDefinition": "一层层往上走的台阶",
+    "example": "Go up the stairs.",
+    "room": "stairs"
+  },
+  {
+    "part": "woven-storage-basket-983d80",
+    "id": "basket",
+    "word": "basket",
+    "phonetic": "/ˈbæskɪt/",
+    "zh": "收纳筐",
+    "kidDefinition": "编的装东西的筐",
+    "example": "Put the toys in the basket.",
+    "room": "living"
+  },
+  {
+    "part": "table-lamp-e25998",
+    "id": "table_lamp",
+    "word": "table lamp",
+    "phonetic": "/ˈteɪbl læmp/",
+    "zh": "台灯",
+    "kidDefinition": "放桌上的小灯",
+    "example": "Turn off the table lamp.",
+    "room": "master"
+  },
+  {
+    "part": "flat-screen-television-97b1f3",
+    "id": "tv",
+    "word": "TV",
+    "phonetic": "/ˌtiː ˈviː/",
+    "zh": "电视",
+    "kidDefinition": "会放动画的屏幕",
+    "example": "We watch TV at night.",
+    "room": "living"
+  },
+  {
+    "part": "throw-blanket-f1ab26",
+    "id": "blanket",
+    "word": "blanket",
+    "phonetic": "/ˈblæŋkɪt/",
+    "zh": "毯子",
+    "kidDefinition": "盖着取暖的厚布",
+    "example": "A warm blanket for you.",
+    "room": "living"
+  },
+  {
+    "part": "toilet-2edbd9",
+    "id": "toilet",
+    "word": "toilet",
+    "phonetic": "/ˈtɔɪlət/",
+    "zh": "马桶",
+    "kidDefinition": "上厕所用的",
+    "example": "Flush the toilet.",
+    "room": "bath"
+  },
+  {
+    "part": "towel-rail-81254f",
+    "id": "towel_rail",
+    "word": "towel rail",
+    "phonetic": "/ˈtaʊəl reɪl/",
+    "zh": "毛巾架",
+    "kidDefinition": "挂毛巾的横杆",
+    "example": "Hang the towel on the towel rail.",
+    "room": "bath"
+  },
+  {
+    "part": "vanity-basin-unit-3becd9",
+    "id": "washbasin",
+    "word": "washbasin",
+    "phonetic": "/ˈwɔːʃbeɪsn/",
+    "zh": "洗手台",
+    "kidDefinition": "站着洗手的地方",
+    "example": "Wash your face at the washbasin.",
+    "room": "bath"
+  },
+  {
+    "part": "wall-cabinet-run-cc0425",
+    "id": "wall_cabinet",
+    "word": "wall cabinet",
+    "phonetic": "/wɔːl ˈkæbɪnət/",
+    "zh": "吊柜",
+    "kidDefinition": "挂在墙上的柜子",
+    "example": "Cups are in the wall cabinet.",
+    "room": "kitchen"
+  },
+  {
+    "part": "wardrobe-f3b2f2",
+    "id": "wardrobe",
+    "word": "wardrobe",
+    "phonetic": "/ˈwɔːrdroʊb/",
+    "zh": "衣柜",
+    "kidDefinition": "挂衣服的高柜",
+    "example": "Hang it in the wardrobe.",
+    "room": "master"
+  },
+  {
+    "part": "worktop-run-643552",
+    "id": "counter",
+    "word": "counter",
+    "phonetic": "/ˈkaʊntər/",
+    "zh": "台面",
+    "kidDefinition": "切菜做饭的平面",
+    "example": "Wipe the counter.",
+    "room": "kitchen"
+  },
+  {
+    "part": "wool-rug-ab2bd1",
+    "id": "rug",
+    "word": "rug",
+    "phonetic": "/rʌɡ/",
+    "zh": "地毯",
+    "kidDefinition": "铺在地上的软垫子",
+    "example": "The cat naps on the rug.",
+    "room": "living"
+  }
+]

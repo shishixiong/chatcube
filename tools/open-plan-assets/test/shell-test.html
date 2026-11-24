@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>room3d shell self-test</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #E7DFCF; overflow: hidden; }
+    canvas { display: block; width: 100vw; height: 100vh; }
+  </style>
+</head>
+<body>
+  <canvas id="c"></canvas>
+  <div id="selftest" hidden></div>
+  <script src="../../../entry/src/main/resources/rawfile/room3d/assets/vendor/three.min.js"></script>
+  <script src="../../../entry/src/main/resources/rawfile/room3d/assets/room-layout.js"></script>
+  <script src="../../../entry/src/main/resources/rawfile/room3d/assets/room-shell.js"></script>
+  <script>
+    (function () {
+      var T = window.THREE;
+      var L = window.WordRoomLayout;
+      var canvas = document.getElementById('c');
+      var renderer = new T.WebGLRenderer({ canvas: canvas, antialias: true });
+      renderer.setPixelRatio(1);
+      renderer.setSize(window.innerWidth, window.innerHeight, false);
+      if (T.sRGBEncoding !== undefined) renderer.outputEncoding = T.sRGBEncoding;
+      renderer.toneMapping = T.NoToneMapping;
+
+      var scene = new T.Scene();
+      scene.background = new T.Color(0xE7DFCF);
+      var camera = new T.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 0.05, 200);
+      camera.position.set(14, 13, 17);
+      camera.lookAt(0, 1.2, 0);
+
+      scene.add(new T.HemisphereLight(0xfff8ea, 0x9a9180, 0.6));
+      var key = new T.DirectionalLight(0xfff2dc, 0.9);
+      key.position.set(-13, 19, 13);
+      scene.add(key);
+      var fill = new T.DirectionalLight(0xd2e2ff, 0.25);
+      fill.position.set(9, 6, 17);
+      scene.add(fill);
+
+      var shell = window.WordRoomShell.build(T, L);
+      scene.add(shell.root);
+      shell.updateForCamera(camera, { x: 0, z: 0 });
+
+      var frames = 0;
+      function tick() {
+        renderer.render(scene, camera);
+        frames += 1;
+        if (frames >= 2) {
+          var el = document.getElementById('selftest');
+          el.setAttribute('data-ok', '1');
+          el.setAttribute('data-walls', String(shell.stats.walls));
+          el.setAttribute('data-windows', String(shell.stats.windows));
+          el.setAttribute('data-doors', String(shell.stats.doors));
+          el.setAttribute('data-floors', String(shell.stats.floors || 1));
+          el.setAttribute('data-walls2', String(shell.stats.walls2 || 0));
+          el.setAttribute('data-windows2', String(shell.stats.windows2 || 0));
+          el.setAttribute('data-slabs', String(shell.stats.slabs || 0));
+          el.setAttribute('data-draws', String(renderer.info.render.calls));
+          el.hidden = false;
+          return;
+        }
+        requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    })();
+  </script>
+</body>
+</html>

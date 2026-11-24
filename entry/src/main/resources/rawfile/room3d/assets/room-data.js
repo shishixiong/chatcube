@@ -1,0 +1,162 @@
+// 小词屋 · Open Plan 两层词表与分区数据（纯数据，node 可加载）
+// 词条 id 与原生 RoomEnglishValidation.ROOM_OBJECT_IDS 一一对应；建筑构件不可点。
+(function (global) {
+  'use strict';
+
+  var words = [
+    { id: "bin", part: "kitchen-bin-ac6752", word: "bin", phonetic: "/bɪn/",
+      zh: "垃圾桶", kidDefinition: "装垃圾的桶", example: "Throw it in the bin.", room: "kitchen" },
+    { id: "counter", part: "worktop-run-643552", word: "counter", phonetic: "/ˈkaʊntər/",
+      zh: "台面", kidDefinition: "切菜做饭的平面", example: "Wipe the counter.", room: "kitchen" },
+    { id: "cupboard", part: "base-cabinet-run-71d050", word: "cupboard", phonetic: "/ˈkʌbərd/",
+      zh: "橱柜", kidDefinition: "装锅碗的柜子", example: "The bowls are in the cupboard.", room: "kitchen" },
+    { id: "dishwasher", part: "dishwasher-977d65", word: "dishwasher", phonetic: "/ˈdɪʃwɔːʃər/",
+      zh: "洗碗机", kidDefinition: "自动洗碗的机器", example: "Put the plates in the dishwasher.", room: "kitchen" },
+    { id: "fridge", part: "fridge-freezer-fb9b5a", word: "fridge", phonetic: "/frɪdʒ/",
+      zh: "冰箱", kidDefinition: "把食物变冷的柜子", example: "Milk is in the fridge.", room: "kitchen" },
+    { id: "hob", part: "hob-01fe88", word: "hob", phonetic: "/hɑːb/",
+      zh: "灶台", kidDefinition: "冒火做菜的地方", example: "The pot is on the hob.", room: "kitchen" },
+    { id: "hood", part: "extractor-hood-04a9b8", word: "extractor hood", phonetic: "/ɪkˈstræktər hʊd/",
+      zh: "抽油烟机", kidDefinition: "把烟吸走的罩子", example: "Turn on the extractor hood.", room: "kitchen" },
+    { id: "kitchen_island", part: "kitchen-island-47f4c8", word: "kitchen island", phonetic: "/ˈkɪtʃɪn ˈaɪlənd/",
+      zh: "厨房岛台", kidDefinition: "厨房中间的大台子", example: "Breakfast is on the island.", room: "kitchen" },
+    { id: "oven", part: "built-in-oven-housing-d292c6", word: "oven", phonetic: "/ˈʌvn/",
+      zh: "烤箱", kidDefinition: "烤蛋糕的箱子", example: "The cake is in the oven.", room: "kitchen" },
+    { id: "shelf", part: "open-kitchen-shelf-f751de", word: "shelf", phonetic: "/ʃelf/",
+      zh: "置物架", kidDefinition: "靠墙放东西的板", example: "Jars are on the shelf.", room: "kitchen" },
+    { id: "sink", part: "kitchen-sink-7ea438", word: "sink", phonetic: "/sɪŋk/",
+      zh: "水槽", kidDefinition: "洗菜洗碗的池子", example: "Wash your hands in the sink.", room: "kitchen" },
+    { id: "stool", part: "bar-stool-0de3c8", word: "stool", phonetic: "/stuːl/",
+      zh: "高脚凳", kidDefinition: "高高的无靠背凳子", example: "Sit on the stool.", room: "kitchen" },
+    { id: "wall_cabinet", part: "wall-cabinet-run-cc0425", word: "wall cabinet", phonetic: "/wɔːl ˈkæbɪnət/",
+      zh: "吊柜", kidDefinition: "挂在墙上的柜子", example: "Cups are in the wall cabinet.", room: "kitchen" },
+    { id: "dining_chair", part: "dining-chair-530532", word: "dining chair", phonetic: "/ˈdaɪnɪŋ tʃer/",
+      zh: "餐椅", kidDefinition: "餐桌边的椅子", example: "Pull out a dining chair.", room: "dining" },
+    { id: "dining_table", part: "dining-table-7af83a", word: "dining table", phonetic: "/ˈdaɪnɪŋ ˈteɪbl/",
+      zh: "餐桌", kidDefinition: "一家人吃饭的大桌", example: "We eat at the dining table.", room: "dining" },
+    { id: "plates", part: "crockery-set-43bd4b", word: "plates", phonetic: "/pleɪts/",
+      zh: "盘子", kidDefinition: "装饭装菜的圆盘", example: "Two plates, please.", room: "dining" },
+    { id: "sideboard", part: "sideboard-dd343b", word: "sideboard", phonetic: "/ˈsaɪdbɔːrd/",
+      zh: "餐边柜", kidDefinition: "放碗碟的矮柜", example: "The sideboard is by the wall.", room: "dining" },
+    { id: "armchair", part: "lounge-armchair-5a72ca", word: "armchair", phonetic: "/ˈɑːrmtʃer/",
+      zh: "单人沙发", kidDefinition: "带扶手的一人沙发", example: "Dad reads in the armchair.", room: "living" },
+    { id: "basket", part: "woven-storage-basket-983d80", word: "basket", phonetic: "/ˈbæskɪt/",
+      zh: "收纳筐", kidDefinition: "编的装东西的筐", example: "Put the toys in the basket.", room: "living" },
+    { id: "blanket", part: "throw-blanket-f1ab26", word: "blanket", phonetic: "/ˈblæŋkɪt/",
+      zh: "毯子", kidDefinition: "盖着取暖的厚布", example: "A warm blanket for you.", room: "living" },
+    { id: "bookcase", part: "alcove-bookcase-83894d", word: "bookcase", phonetic: "/ˈbʊkkeɪs/",
+      zh: "书架", kidDefinition: "放书的架子", example: "The bookcase is full.", room: "living" },
+    { id: "coffee_table", part: "coffee-table-acc698", word: "coffee table", phonetic: "/ˈkɔːfi ˈteɪbl/",
+      zh: "茶几", kidDefinition: "放在沙发前面的矮桌", example: "My cup is on the coffee table.", room: "living" },
+    { id: "curtain", part: "curtain-panel-ee2ed9", word: "curtain", phonetic: "/ˈkɜːrtn/",
+      zh: "窗帘", kidDefinition: "窗户上的布", example: "Open the curtain, please.", room: "living" },
+    { id: "cushion", part: "cushion-121479", word: "cushion", phonetic: "/ˈkʊʃn/",
+      zh: "靠垫", kidDefinition: "靠背用的软垫", example: "Put the cushion here.", room: "living" },
+    { id: "floor_lamp", part: "arc-floor-lamp-fa0b5f", word: "floor lamp", phonetic: "/flɔːr læmp/",
+      zh: "落地灯", kidDefinition: "站在地上的灯", example: "Turn on the floor lamp.", room: "living" },
+    { id: "plant", part: "floor-houseplant-8fad17", word: "plant", phonetic: "/plænt/",
+      zh: "绿植", kidDefinition: "盆里种的绿色植物", example: "Water the plant, please.", room: "living" },
+    { id: "rug", part: "wool-rug-ab2bd1", word: "rug", phonetic: "/rʌɡ/",
+      zh: "地毯", kidDefinition: "铺在地上的软垫子", example: "The cat naps on the rug.", room: "living" },
+    { id: "side_table", part: "side-table-2ea5c0", word: "side table", phonetic: "/saɪd ˈteɪbl/",
+      zh: "边几", kidDefinition: "沙发旁边的小桌", example: "The lamp is on the side table.", room: "living" },
+    { id: "sofa", part: "sofa-9c0e7e", word: "sofa", phonetic: "/ˈsoʊfə/",
+      zh: "沙发", kidDefinition: "客厅里软软的长椅子", example: "I sit on the sofa.", room: "living" },
+    { id: "tv", part: "flat-screen-television-97b1f3", word: "TV", phonetic: "/ˌtiː ˈviː/",
+      zh: "电视", kidDefinition: "会放动画的屏幕", example: "We watch TV at night.", room: "living" },
+    { id: "tv_stand", part: "low-media-unit-645e61", word: "TV stand", phonetic: "/ˌtiː ˈviː stænd/",
+      zh: "电视柜", kidDefinition: "放电机的矮柜", example: "The TV is on the TV stand.", room: "living" },
+    { id: "pendant_light", part: "ceiling-pendant-d21307", word: "pendant light", phonetic: "/ˈpendənt laɪt/",
+      zh: "吊灯", kidDefinition: "从顶上垂下来的灯", example: "The pendant light is on.", room: "stairs" },
+    { id: "picture", part: "framed-wall-art-d2c8a2", word: "picture", phonetic: "/ˈpɪktʃər/",
+      zh: "挂画", kidDefinition: "挂在墙上的画", example: "This picture is pretty.", room: "stairs" },
+    { id: "railing", part: "landing-balustrade-run-d4c498", word: "railing", phonetic: "/ˈreɪlɪŋ/",
+      zh: "栏杆", kidDefinition: "楼梯边的扶手", example: "Hold the railing.", room: "stairs" },
+    { id: "stairs", part: "straight-stair-flight-236ae7", word: "stairs", phonetic: "/sterz/",
+      zh: "楼梯", kidDefinition: "一层层往上走的台阶", example: "Go up the stairs.", room: "stairs" },
+    { id: "bed", part: "bed-6e10e8", word: "bed", phonetic: "/bed/",
+      zh: "床", kidDefinition: "睡觉的大床", example: "Make your bed.", room: "master" },
+    { id: "carpet", part: "area-rug-5c56e2", word: "carpet", phonetic: "/ˈkɑːrpɪt/",
+      zh: "地毯", kidDefinition: "铺满一块地面的毯", example: "The carpet is soft.", room: "master" },
+    { id: "door", part: "interior-door-leaf-a02f28", word: "door", phonetic: "/dɔːr/",
+      zh: "门", kidDefinition: "进出房间的门", example: "Please close the door.", room: "master" },
+    { id: "drawers", part: "chest-of-drawers-cbe3e7", word: "drawers", phonetic: "/drɔːrz/",
+      zh: "五斗柜", kidDefinition: "一层层抽屉的柜子", example: "Socks are in the drawers.", room: "master" },
+    { id: "laundry_basket", part: "laundry-basket-16ed8e", word: "laundry basket", phonetic: "/ˈlɔːndri ˈbæskɪt/",
+      zh: "洗衣篮", kidDefinition: "装脏衣服的篮子", example: "The shirt is in the laundry basket.", room: "master" },
+    { id: "mirror", part: "dressing-mirror-7c0871", word: "mirror", phonetic: "/ˈmɪrər/",
+      zh: "镜子", kidDefinition: "照出样子的玻璃", example: "Look in the mirror.", room: "master" },
+    { id: "nightstand", part: "bedside-table-3f2b80", word: "nightstand", phonetic: "/ˈnaɪtstænd/",
+      zh: "床头柜", kidDefinition: "床边放灯的小柜", example: "My clock is on the nightstand.", room: "master" },
+    { id: "table_lamp", part: "table-lamp-e25998", word: "table lamp", phonetic: "/ˈteɪbl læmp/",
+      zh: "台灯", kidDefinition: "放桌上的小灯", example: "Turn off the table lamp.", room: "master" },
+    { id: "wardrobe", part: "wardrobe-f3b2f2", word: "wardrobe", phonetic: "/ˈwɔːrdroʊb/",
+      zh: "衣柜", kidDefinition: "挂衣服的高柜", example: "Hang it in the wardrobe.", room: "master" },
+    { id: "bathtub", part: "bath-fad968", word: "bathtub", phonetic: "/ˈbæθtʌb/",
+      zh: "浴缸", kidDefinition: "泡澡用的大盆", example: "Fill the bathtub.", room: "bath" },
+    { id: "mirror_cabinet", part: "mirror-cabinet-3cb9fd", word: "mirror cabinet", phonetic: "/ˈmɪrər ˈkæbɪnət/",
+      zh: "镜柜", kidDefinition: "带镜子的柜子", example: "The towel is in the mirror cabinet.", room: "bath" },
+    { id: "radiator", part: "column-radiator-18af7e", word: "radiator", phonetic: "/ˈreɪdieɪtər/",
+      zh: "暖气片", kidDefinition: "冬天散热的铁片", example: "The room is warm by the radiator.", room: "bath" },
+    { id: "shower", part: "shower-enclosure-a50c16", word: "shower", phonetic: "/ˈʃaʊər/",
+      zh: "淋浴间", kidDefinition: "站着冲澡的玻璃间", example: "I take a shower every day.", room: "bath" },
+    { id: "toilet", part: "toilet-2edbd9", word: "toilet", phonetic: "/ˈtɔɪlət/",
+      zh: "马桶", kidDefinition: "上厕所用的", example: "Flush the toilet.", room: "bath" },
+    { id: "towel_rail", part: "towel-rail-81254f", word: "towel rail", phonetic: "/ˈtaʊəl reɪl/",
+      zh: "毛巾架", kidDefinition: "挂毛巾的横杆", example: "Hang the towel on the towel rail.", room: "bath" },
+    { id: "washbasin", part: "vanity-basin-unit-3becd9", word: "washbasin", phonetic: "/ˈwɔːʃbeɪsn/",
+      zh: "洗手台", kidDefinition: "站着洗手的地方", example: "Wash your face at the washbasin.", room: "bath" },
+    { id: "cabinet", part: "filing-cabinet-f8a251", word: "cabinet", phonetic: "/ˈkæbɪnət/",
+      zh: "文件柜", kidDefinition: "放纸张文件的柜", example: "Paper is in the cabinet.", room: "study" },
+    { id: "chair", part: "office-chair-7c9874", word: "chair", phonetic: "/tʃer/",
+      zh: "椅子", kidDefinition: "有轮子能转的椅子", example: "Sit on the chair.", room: "study" },
+    { id: "computer", part: "desk-monitor-32cfce", word: "computer", phonetic: "/kəmˈpjuːtər/",
+      zh: "电脑", kidDefinition: "有屏幕能打字", example: "I draw on the computer.", room: "study" },
+    { id: "desk", part: "office-desk-021eb3", word: "desk", phonetic: "/desk/",
+      zh: "书桌", kidDefinition: "写字看书的大桌", example: "My books are on the desk.", room: "study" },
+  ];
+
+  var rooms = {
+    kitchen: { id: "kitchen", floor: 1, label: "厨房", en: "Kitchen", color: "#7BA05B" },
+    dining: { id: "dining", floor: 1, label: "餐厅", en: "Dining room", color: "#C9803F" },
+    living: { id: "living", floor: 1, label: "客厅", en: "Living room", color: "#D98E5A" },
+    stairs: { id: "stairs", floor: 1, label: "楼梯", en: "Stairs & hall", color: "#8E8A7E" },
+    master: { id: "master", floor: 2, label: "主卧", en: "Bedroom", color: "#7D9BB8" },
+    bath: { id: "bath", floor: 2, label: "浴室", en: "Bathroom", color: "#6FA8AE" },
+    study: { id: "study", floor: 1, label: "书房", en: "Study", color: "#8A7A62" },
+  };
+
+  var floors = [
+    { id: 1, label: '一层', en: 'Ground floor' },
+    { id: 2, label: '二层', en: 'Upper floor' }
+  ];
+
+  var roomOrder = ['kitchen', 'dining', 'living', 'stairs', 'master', 'bath', 'study'];
+
+  var views = {
+    overview: { target: [0, 2.8, 0], radius: 26, theta: 0.72, phi: 0.86, label: '全屋' },
+    floor1:   { target: [0, 0.9, 0], radius: 18, theta: 0.72, phi: 0.86, label: '一层' },
+    floor2:   { target: [4.0, 3.5, 0], radius: 16, theta: 0.55, phi: 0.86, label: '二层' },
+    kitchen:  { target: [-2.5, 1.0, -2.8], radius: 9.5, theta: 0.72, phi: 0.88, label: '厨房' },
+    dining:   { target: [4.0, 1.0, -3.0], radius: 8.0, theta: 0.72, phi: 0.88, label: '餐厅' },
+    living:   { target: [-3.6, 1.0, 2.2], radius: 9.5, theta: 1.00, phi: 0.88, label: '客厅' },
+    stairs:   { target: [0.5, 1.2, 2.6], radius: 8.0, theta: 0.80, phi: 0.88, label: '楼梯' },
+    master:   { target: [4.1, 3.5, -2.8], radius: 9.5, theta: 0.60, phi: 0.88, label: '主卧' },
+    bath:     { target: [4.1, 3.5, 1.5], radius: 9.5, theta: 0.75, phi: 0.88, label: '浴室' },
+    study:    { target: [4.4, 1.0, 4.1], radius: 8.0, theta: 0.60, phi: 0.88, label: '书房' }
+  };
+
+  var camera = { minRadius: 4, maxRadius: 32, minPhi: 0.35, maxPhi: 1.30 };
+  var palette = { shell: '#EFE7DC', shellDeep: '#D6CCBE', oak: '#C6AA7F', oakDeep: '#AD9065', tile: '#E4DFD6', slab: '#B8AFA0', sky: '#F4EFE6', ink: '#2F2A24' };
+
+  var api = {
+    words: words, rooms: rooms, roomOrder: roomOrder, floors: floors, views: views,
+    camera: camera, palette: palette,
+    storageKey: 'wordroom.openplan.v1',
+    onboardKey: 'wordroom.openplan.onboard.v1',
+    stats: { wordCount: 55, partCount: 55, floors: 2 }
+  };
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else global.WordRoomData = api;
+})(typeof window !== 'undefined' ? window : globalThis);

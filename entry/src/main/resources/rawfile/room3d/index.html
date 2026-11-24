@@ -3,30 +3,31 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#f4f8f5" />
-  <meta name="description" content="可旋转、可点击的低多边形 3D 房间：客餐厅与开放厨房、儿童房、主卧和生活阳台，共 76 个独立物品、儿童友好单词卡和英文发音。" />
-  <title>小词屋 · 3D 全屋 + 生活阳台</title>
-  <link rel="stylesheet" href="assets/room.css" />
-  <link rel="stylesheet" href="assets/room-panel.css" />
-  <link rel="stylesheet" href="assets/room-dialogs.css" />
-  <!-- 鸿蒙宿主模式：隐藏顶部品牌栏，由原生标题栏接管 -->
-  <link rel="stylesheet" href="assets/room-host.css" />
+  <meta name="theme-color" content="#F7F2E8" />
+  <meta name="color-scheme" content="light" />
+  <meta name="description" content="Open Plan 两层住宅的 3D 英语词屋：点一点家具、家电、房间，听发音、看解释，把家变成单词书。" />
+  <title>小词屋 · Open Plan 3D 英语探索</title>
+  <link rel="stylesheet" href="./assets/room.css" />
+  <link rel="stylesheet" href="./assets/room-panel.css" />
+  <link rel="stylesheet" href="./assets/room-dialogs.css" />
+  <link rel="stylesheet" href="./assets/room-host.css" />
+  <link rel="stylesheet" href="./assets/model-play.css" />
 </head>
 <body>
-  <a class="skip-link" href="#scene-canvas">跳到 3D 场景</a>
+  <a class="skip-link" href="#roomCanvas">跳到 3D 场景</a>
 
-  <header class="topbar" data-od-id="topbar">
-    <div class="brand" aria-label="小词屋 Word Room">
+  <header class="topbar">
+    <div class="brand">
       <span class="brand-mark" aria-hidden="true">Aa</span>
       <span class="brand-text">
         <strong>小词屋</strong>
-        <small>WORD ROOM · 3D 全屋 · 生活阳台</small>
+        <small>WORD ROOM · OPEN PLAN</small>
       </span>
     </div>
     <div class="topbar-actions">
-      <span class="topic-pill"><span class="dot" aria-hidden="true"></span>4 间房 · 1 阳台 · <span data-total>76</span> 个单词</span>
-      <button class="btn btn-ghost" type="button" id="openGlossary" data-od-id="open-glossary" aria-haspopup="dialog" aria-expanded="false" aria-controls="glossaryModal">
-        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <span class="topic-pill"><span class="dot" aria-hidden="true"></span>两层 · 7 个区域 · <span data-total>55</span> 个单词</span>
+      <button class="btn btn-ghost" type="button" id="vocabBtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="glossaryModal">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <rect x="4" y="4" width="6" height="6" rx="1.5"></rect>
           <rect x="14" y="4" width="6" height="6" rx="1.5"></rect>
           <rect x="4" y="14" width="6" height="6" rx="1.5"></rect>
@@ -37,240 +38,139 @@
     </div>
   </header>
 
-  <main class="workspace" id="main">
+  <main class="workspace">
     <div class="stage-col">
-      <div class="room-tabs" id="roomTabs" role="tablist" aria-label="切换房间">
-        <button class="room-tab is-active" type="button" role="tab" aria-selected="true" data-room="overview" data-od-id="room-tab-overview">全屋</button>
-        <button class="room-tab" type="button" role="tab" aria-selected="false" data-room="main" data-od-id="room-tab-main">客餐厅</button>
-        <button class="room-tab" type="button" role="tab" aria-selected="false" data-room="child" data-od-id="room-tab-child">儿童房</button>
-        <button class="room-tab" type="button" role="tab" aria-selected="false" data-room="master" data-od-id="room-tab-master">主卧</button>
-        <button class="room-tab" type="button" role="tab" aria-selected="false" data-room="balcony" data-od-id="room-tab-balcony">阳台</button>
-      </div>
-
-      <div class="area-tabs" id="areaTabs" role="group" aria-label="客餐厅镜头中心" hidden>
-        <span class="area-label" aria-hidden="true">镜头</span>
-        <button class="area-tab" type="button" data-area="living" aria-pressed="false" data-od-id="area-living">客厅</button>
-        <button class="area-tab" type="button" data-area="dining" aria-pressed="false" data-od-id="area-dining">餐厅</button>
-        <button class="area-tab" type="button" data-area="kitchen" aria-pressed="false" data-od-id="area-kitchen">厨房</button>
-      </div>
-
-      <section class="stage-card" id="stage" data-od-id="scene-stage" aria-labelledby="sceneHeading">
-      <canvas
-        id="scene-canvas"
-        tabindex="-1"
-        aria-label="可旋转的 3D 全屋户型，包含客餐厅、儿童房、主卧和生活阳台。点击或触摸物品打开单词卡；也可以打开词汇表选择单词。" aria-describedby="sceneDescription"
-      ></canvas>
-
-      <div class="label-layer" id="label-layer" aria-hidden="true" hidden>
-        <svg class="label-lines" id="label-lines" aria-hidden="true"></svg>
-        <div id="labels"></div>
-      </div>
-
-      <div class="stage-top">
-        <div class="scene-title">
-          <p class="eyebrow" id="sceneEyebrow">我的家 · 3D 户型</p>
-          <h1 id="sceneHeading">全屋 3D 探索</h1>
-          <p class="scene-meta"><span id="sceneSize">16.8m × 8.9m</span> <span>·</span> <span id="sceneCount">76</span> 件可点击物品</p>
+      <div class="room-tabs" id="roomTabs" role="tablist" aria-label="切换分区">
+        <div class="floor-switch" id="floorTabs" role="group" aria-label="楼层">
+          <button class="floor-btn is-active" type="button" data-floor="all" aria-pressed="true">全屋</button>
+          <button class="floor-btn" type="button" data-floor="1" aria-pressed="false">一层</button>
+          <button class="floor-btn" type="button" data-floor="2" aria-pressed="false">二层</button>
         </div>
-        <div class="stage-actions">
-          <!-- 上帝视角 ⇄ 走进去：只在单间房里出现，全屋视图没有房间之间的地面 -->
-          <button
-            class="walk-toggle"
-            type="button"
-            id="walkToggle"
-            aria-pressed="false"
-            aria-label="走进去，用第一人称看这间房"
-            title="走进去看这间房"
-            data-od-id="walk-toggle"
-            hidden
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="13" cy="4.5" r="2"></circle>
-              <path d="M12 7.5v5.5l-2.5 3 1 5M12 13l2.5 2.5 1 5.5"></path>
-            </svg>
-            <span class="walk-toggle-copy">
-              <span>走进去</span>
-              <small>站着看这间房</small>
-            </span>
-          </button>
-          <button
-            class="label-toggle"
-            type="button"
-            id="labelToggle"
-            disabled
-            role="switch"
-            aria-checked="false"
-            aria-controls="label-layer"
-            data-od-id="label-toggle"
-          >
-            <span class="toggle-copy">
-              <span>显示英文标签</span>
-              <small>点按切换</small>
-            </span>
-            <span class="switch" aria-hidden="true"><span></span></span>
-          </button>
-        </div>
+        <span class="tabs-divider" aria-hidden="true"></span>
+        <button class="room-tab is-active" type="button" role="tab" aria-selected="true" data-room="overview">全屋</button>
+        <button class="room-tab" type="button" role="tab" aria-selected="false" data-room="kitchen">厨房</button>
+        <button class="room-tab" type="button" role="tab" aria-selected="false" data-room="dining">餐厅</button>
+        <button class="room-tab" type="button" role="tab" aria-selected="false" data-room="living">客厅</button>
+        <button class="room-tab" type="button" role="tab" aria-selected="false" data-room="stairs">楼梯</button>
+        <button class="room-tab" type="button" role="tab" aria-selected="false" data-room="master">主卧</button>
+        <button class="room-tab" type="button" role="tab" aria-selected="false" data-room="bath">浴室</button>
+        <button class="room-tab" type="button" role="tab" aria-selected="false" data-room="study">书房</button>
       </div>
 
-      <div class="stage-bottom">
-        <div class="gesture-hint" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M20 12a8 8 0 1 1-2.34-5.66"></path>
-            <path d="M20 4v4h-4"></path>
-          </svg>
-          <span class="desktop-only hint-orbit">拖动旋转 · 滚轮缩放 · 放大后可拖动平移</span>
-          <span class="touch-only hint-orbit">单指拖动旋转 · 双指缩放/平移</span>
-          <span class="desktop-only hint-walk">拖动环顾 · 滚轮调节看见多远 · W A S D 走路</span>
-          <span class="touch-only hint-walk">拖动环顾 · 双指张合调节看见多远</span>
+      <section class="stage-card" id="stage" aria-labelledby="sceneHeading">
+        <canvas id="roomCanvas" tabindex="-1" aria-label="Open Plan 两层住宅 3D 场景，可拖动旋转、双指缩放；点击家具打开单词卡"></canvas>
+
+        <div class="label-layer" id="labelLayer" aria-hidden="true"></div>
+
+        <div class="stage-top">
+          <div class="scene-title">
+            <p class="eyebrow" id="sceneEyebrow">全屋 · 两层</p>
+            <h1 id="sceneHeading">Open Plan 全屋</h1>
+            <p class="scene-meta"><span id="sceneSize">12.0m × 10.0m · 两层</span> <span>·</span>
+              <span><b id="sceneDone">0</b>/<b id="sceneCount">55</b> 件可点击物品</span></p>
+          </div>
+          <div class="stage-actions">
+            <button class="label-toggle" type="button" id="labelToggle" role="switch" aria-checked="false" aria-controls="labelLayer">
+              <span class="toggle-copy">
+                <span>显示英文标签</span>
+                <small>点按切换</small>
+              </span>
+              <span class="switch" aria-hidden="true"><span></span></span>
+            </button>
+          </div>
         </div>
 
-        <!-- 第一人称专属控件：看见多远 + 蹲下 + 按住前进 + 回到起点 -->
-        <div class="walk-controls" id="walkControls" hidden>
-          <label class="range-control" for="walkRange">
-            <span class="range-head">
-              <span>看见多远</span>
-              <output id="walkRangeOut">5.0 m</output>
-            </span>
-            <input id="walkRange" type="range" min="1.5" max="8" step="0.1" value="5" />
-            <small>看不见的单词先藏起来</small>
-          </label>
-          <button class="icon-btn walk-eye" type="button" id="walkEye" aria-label="蹲下来看看" title="蹲下 / 站起来" data-od-id="walk-eye">
-            <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M5 17h14M8 17v-4.5a4 4 0 0 1 8 0V17"></path>
+        <div class="stage-bottom">
+          <div class="gesture-hint" id="gestureHint" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M20 12a8 8 0 1 1-2.34-5.66"></path><path d="M20 4v4h-4"></path>
             </svg>
-          </button>
-          <button class="walk-eye walk-back" type="button" id="walkBack" aria-label="回到起点" title="回到起点" data-od-id="walk-back">
-            <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M4.5 9A8 8 0 1 1 5 15.5"></path>
-              <path d="M4 4v5h5"></path>
+            <span>拖动旋转 · 滚轮/双指缩放 · 点家具看单词</span>
+          </div>
+          <button class="icon-btn" type="button" id="resetView" aria-label="重置 3D 视角" title="重置视角">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4.5 9A8 8 0 1 1 5 15.5"></path><path d="M4 4v5h5"></path>
             </svg>
-          </button>
-          <button class="walk-hint is-on" type="button" id="walkHint" aria-pressed="true" aria-label="方位提示：打开" title="站定时说出东西在你哪边" data-od-id="walk-hint">
-            <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M4 12h3M17 12h3M12 4v3M12 17v3"></path>
-              <path d="M8.5 8.5 15.5 15.5M15.5 8.5 8.5 15.5"></path>
-            </svg>
-            <small>方位</small>
-          </button>
-          <button class="walk-forward" type="button" id="walkForward" aria-label="按住前进" data-od-id="walk-forward">
-            <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M12 19V5M6 11l6-6 6 6"></path>
-            </svg>
-            <small>按住</small>
           </button>
         </div>
 
-        <button class="icon-btn" type="button" id="resetView" data-od-id="reset-view" aria-label="重置 3D 视角" title="重置视角" disabled>
-          <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M4.5 9A8 8 0 1 1 5 15.5"></path>
-            <path d="M4 4v5h5"></path>
-          </svg>
-        </button>
-      </div>
+        <div class="hover-chip" id="hoverChip" aria-hidden="true"></div>
 
-      <div class="hover-chip" id="hoverChip" aria-hidden="true"></div>
-
-      <div class="scene-loader" id="sceneLoader" role="status" aria-live="polite">
-        <div class="loader-inner">
-          <span class="spinner" aria-hidden="true"></span>
-          <p>正在布置小房间…</p>
+        <div class="scene-loader" id="loadScreen" role="status" aria-live="polite">
+          <div class="loader-inner">
+            <span class="spinner" aria-hidden="true"></span>
+            <p>正在布置小词屋…</p>
+          </div>
         </div>
-      </div>
 
-      <div class="scene-error" id="sceneError" role="alert" hidden>
-        <h2>3D 房间没有打开</h2>
-        <p>请确认浏览器已开启硬件加速，然后刷新页面再试一次。你仍然可以打开词汇表查看全部 <span data-total>76</span> 个单词。</p>
-        <button class="btn btn-primary" type="button" id="retryScene">重新加载</button>
-      </div>
+        <div class="scene-error" id="failCard" role="alert" hidden>
+          <h2>3D 房子没有打开</h2>
+          <p>请确认浏览器已开启硬件加速，然后刷新页面试一次。词汇表仍然可以使用。</p>
+          <div class="fail-actions">
+            <button class="btn btn-primary" type="button" id="retryBtn">重新加载</button>
+            <button class="btn" type="button" id="failVocabBtn">打开词汇表</button>
+          </div>
+        </div>
 
-      <div class="sr-only" id="sceneDescription">
-        这个 3D 小房子打开时是整个家的户型图：客餐厅与厨房、儿童房、主卧，还有一个生活阳台，一共 76 个独立物品。点房间标签可以凑近看一间房，点「全屋」回到整个家；在客餐厅里还可以用「客厅 / 餐厅 / 厨房」按钮把镜头对准对应区域。用鼠标拖动或单指滑动旋转视角，滚轮或双指缩放；放大之后拖动可以平移到房间的另一头。点击物品会打开单词卡并朗读中文意思和英文单词；点击空白处关闭卡片。键盘用户可以打开词汇表选择单词。
-      </div>
+        <div class="scene-toast" id="sceneToast" role="status" aria-live="polite"></div>
+
+        <p class="sr-only" id="sceneDescription">
+          这是一个 Open Plan 两层全屋：一层是厨房、餐厅、客厅、楼梯和书房，二层是主卧和浴室，一共 55 个可以点的家具。
+          用鼠标拖动或手指滑动旋转视角，滚轮或双指缩放。点击任意家具会打开单词卡，并朗读中文和英文。
+        </p>
       </section>
     </div>
 
-    <aside class="panel" id="panel" data-od-id="word-panel" aria-labelledby="panelTitle">
+    <aside class="panel" id="panel" aria-labelledby="panelTitle">
       <div class="panel-head">
         <div>
           <p class="eyebrow">学习面板</p>
           <h2 id="panelTitle">发现单词</h2>
         </div>
         <div class="panel-head-right">
-          <span class="progress-chip" id="progressChip" data-od-id="collection-progress"><span id="progressCount">0</span><small>/ <span data-total>76</span></small></span>
-          <button class="icon-btn" type="button" id="closeWord" data-od-id="close-word" aria-label="关闭单词卡" title="关闭单词卡" hidden>
-            <svg viewBox="0 0 24 24" fill="none" stroke-width="1.9" stroke-linecap="round" aria-hidden="true">
+          <span class="progress-chip"><span id="progressCount">0</span><small>/ <span data-total>55</span></small></span>
+          <button class="icon-btn" type="button" id="closeWord" aria-label="关闭单词卡" title="关闭单词卡" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true">
               <path d="M6 6l12 12M18 6L6 18"></path>
             </svg>
           </button>
         </div>
       </div>
 
-      <div class="panel-body" id="panelBody">
-        <section class="welcome" id="welcomeView" data-od-id="welcome-view">
+      <div class="panel-body">
+        <section class="welcome" id="welcomeView">
           <p class="eyebrow">开始探索</p>
-          <h2>点一点，<br />把房间变成单词书。</h2>
-          <p class="lede">先看看整个家的户型，再点房间标签凑近看看：客餐厅、厨房、儿童房、主卧和生活阳台里都藏着单词。点开每件物品就能听发音、看解释，把它收进你的单词口袋。</p>
+          <h2>点一点，<br />把整个家变成单词书。</h2>
+          <p class="lede">这是一栋 Open Plan 两层小房子：一层是厨房、餐厅、客厅、楼梯和书房，二层是主卧和浴室。点开任意一件家具，就能听发音、看解释，把它收进你的单词口袋。</p>
 
           <div class="progress-board">
             <div class="dot-grid" id="dotGrid" aria-hidden="true"></div>
             <div class="progress-copy">
-              <span class="big"><span id="welcomeCount">0</span><small>/ <span data-total>76</span></small></span>
-              <p>每点开一个物品，就会点亮一格。试试从沙发开始？</p>
+              <span class="big"><span id="welcomeCount">0</span><small>/ <span data-total>55</span></small></span>
+              <p>每点开一件东西，就会点亮一格。要不要先从沙发开始？</p>
             </div>
           </div>
 
-          <div class="room-stats" aria-label="每个房间的单词数量">
-            <div class="room-stat" data-room="main">
-              <strong>37</strong>
-              <span>客餐厅</span>
-            </div>
-            <div class="room-stat" data-room="child">
-              <strong>12</strong>
-              <span>儿童房</span>
-            </div>
-            <div class="room-stat" data-room="master">
-              <strong>12</strong>
-              <span>主卧</span>
-            </div>
-            <div class="room-stat" data-room="balcony">
-              <strong>15</strong>
-              <span>阳台</span>
-            </div>
-          </div>
+          <div class="room-stats" id="roomStats" aria-label="每个区域的单词数量"></div>
 
           <ol class="how-to">
-            <li>
-              <div>
-                <h3>点一点</h3>
-                <p>选中场景里的物品，就会打开它的单词卡。</p>
-              </div>
-            </li>
-            <li>
-              <div>
-                <h3>听一听</h3>
-                <p>点开物品就会读出英文单词，跟着慢慢读一遍。</p>
-              </div>
-            </li>
-            <li>
-              <div>
-                <h3>找一找</h3>
-                <p>进到一间房里打开英文标签，把单词和房间里的东西对起来。</p>
-              </div>
-            </li>
+            <li><div><h3>点一点</h3><p>选中场景里的家具，单词卡就会打开。</p></div></li>
+            <li><div><h3>听一听</h3><p>点开就会先读中文，再读英文，跟着读一遍。</p></div></li>
+            <li><div><h3>找一找</h3><p>打开英文标签，把单词和房间里的东西对起来。</p></div></li>
           </ol>
 
-          <button class="text-link" type="button" id="openGlossaryInline" data-od-id="open-glossary-inline" aria-haspopup="dialog" aria-expanded="false" aria-controls="glossaryModal">
-            先看看全部 <span data-total>76</span> 个单词
-            <svg viewBox="0 0 24 24" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <button class="text-link" type="button" id="glossaryInline" aria-haspopup="dialog" aria-expanded="false" aria-controls="glossaryModal">
+            先看看全部 <span data-total>55</span> 个单词
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M5 12h13M13 6l6 6-6 6"></path>
             </svg>
           </button>
         </section>
 
-        <article class="word-view" id="wordView" data-od-id="word-card" hidden>
+        <article class="word-view" id="wordView" hidden>
           <div class="word-topline">
-            <span class="word-category" id="wordCategory" data-category="living">客厅</span>
-            <span id="wordIndex">01 / 76</span>
+            <span class="word-category" id="wordCategory">客厅</span>
+            <span id="wordIndex">01 / 55</span>
           </div>
 
           <h2 class="word-en" id="wordEnglish" lang="en">sofa</h2>
@@ -282,41 +182,45 @@
 
           <div class="kid-definition">
             <span class="micro-label">小朋友，看这里</span>
-            <p id="wordDefinition">客厅里软软的长椅子，可以坐和躺。</p>
+            <p id="wordDefinition">客厅里软软的长椅子。</p>
           </div>
 
           <div class="example-card">
-            <div class="example-head">
-              <span class="micro-label" style="color: var(--accent-deep)">简单例句</span>
-            </div>
+            <span class="micro-label">简单例句</span>
             <p id="wordExample" lang="en">I sit on the sofa.</p>
           </div>
 
-          <button class="btn btn-primary pronounce-btn" type="button" id="pronounceButton" data-od-id="pronounce-button">
-            <svg class="play-rings" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M4 10v4h3l4 3V7L7 10H4z"></path>
-              <path d="M14.5 9a4 4 0 0 1 0 6"></path>
-              <path d="M17.5 6.5a8 8 0 0 1 0 11"></path>
+          <button class="btn btn-primary pronounce-btn" type="button" id="pronounceButton">
+            <svg class="play-rings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 10v4h3l4 3V7L7 10H4z"></path><path d="M14.5 9a4 4 0 0 1 0 6"></path><path d="M17.5 6.5a8 8 0 0 1 0 11"></path>
             </svg>
-            <span id="pronounceLabel">听发音</span>
+            <span>听发音</span>
+          </button>
+
+          <button class="btn play-model-btn" type="button" id="playModelButton" hidden>
+            🧸 玩一玩 · Play
           </button>
 
           <div class="word-nav">
-            <button class="nav-btn" type="button" id="prevWord" data-od-id="prev-word">
-              <svg viewBox="0 0 24 24" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M15 6l-6 6 6 6"></path>
-              </svg>
+            <button class="nav-btn" type="button" id="prevWord">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>
               上一个
             </button>
-            <span class="word-nav-index" id="wordNavIndex">01 / 76</span>
-            <button class="nav-btn" type="button" id="nextWord" data-od-id="next-word">
+            <span class="word-nav-index" id="wordNavIndex">01 / 55</span>
+            <button class="nav-btn" type="button" id="nextWord">
               下一个
-              <svg viewBox="0 0 24 24" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M9 6l6 6-6 6"></path>
-              </svg>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
             </button>
           </div>
         </article>
+
+        <section class="passport" aria-label="收集护照">
+          <div class="passport-head">
+            <h3>收集护照</h3>
+            <span class="passport-count" id="passportCount">0 / 55</span>
+          </div>
+          <div class="passport-grid" id="passportGrid"></div>
+        </section>
       </div>
     </aside>
   </main>
@@ -325,37 +229,73 @@
     <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="glossaryTitle">
       <div class="modal-head">
         <div>
-          <p class="eyebrow">全部 <span data-total>76</span> 个单词</p>
+          <p class="eyebrow">全部 <span data-total>55</span> 个单词</p>
           <h2 id="glossaryTitle">词汇表</h2>
           <p>点一个单词，场景里对应的物品会亮起来，并打开单词卡。</p>
         </div>
         <button class="icon-btn" type="button" id="closeGlossary" aria-label="关闭词汇表" title="关闭词汇表">
-          <svg viewBox="0 0 24 24" fill="none" stroke-width="1.9" stroke-linecap="round" aria-hidden="true">
-            <path d="M6 6l12 12M18 6L6 18"></path>
-          </svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
         </button>
       </div>
-      <div class="modal-body" id="glossaryBody"></div>
+      <div class="modal-search">
+        <label class="sr-only" for="vocabSearch">搜索单词</label>
+        <input id="vocabSearch" type="search" autocomplete="off" placeholder="搜英文或中文，例如 sofa 或 沙发" />
+      </div>
+      <div class="vocab-filters" id="vocabFilters" role="group" aria-label="按区域筛选"></div>
+      <div class="modal-body" id="vocabBody"></div>
+      <p class="vocab-empty" id="vocabEmpty" hidden></p>
     </div>
   </div>
 
-  <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <div class="sr-only" id="liveRegion" aria-live="polite"></div>
+  <div class="onboard" id="onboard" hidden>
+    <div class="onboard-card" role="dialog" aria-modal="true" aria-labelledby="onboardTitle">
+      <h2 id="onboardTitle">欢迎来到小词屋</h2>
+      <p>这是一栋 Open Plan 两层小房子，藏着 <b data-total>55</b> 个英语单词。</p>
+      <ul class="onboard-list">
+        <li>
+          <span class="onboard-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3.5 4.5V10H9"/></svg>
+          </span>
+          <div><strong>拖动旋转</strong><span>按住画面左右拖，绕着房子转一圈。</span></div>
+        </li>
+        <li>
+          <span class="onboard-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+          </span>
+          <div><strong>点一点家具</strong><span>点沙发、冰箱、楼梯，都会打开单词卡。</span></div>
+        </li>
+        <li>
+          <span class="onboard-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V11l5-3 5 3v9"/><path d="M13 20V8l4-3 4 3v12"/><path d="M6.5 20v-4h3v4"/></svg>
+          </span>
+          <div><strong>上下两层</strong><span>顶上的楼层按钮可以切到全屋、一层、二层；主卧和浴室在二层。</span></div>
+        </li>
+      </ul>
+      <button class="btn btn-primary wide" id="onboardStart" type="button">开始探索</button>
+    </div>
+  </div>
 
-  <noscript>
-    <style>.scene-loader { display: none !important; }</style>
-    <p style="position: fixed; inset: auto 16px 16px; padding: 14px; background: #fff; border-radius: 12px; text-align: center;">
-      需要启用 JavaScript 才能使用 3D 房间和单词卡。
-    </p>
-  </noscript>
+  <div id="modelPlay" hidden role="dialog" aria-modal="true" aria-label="书柜模型台">
+    <canvas id="modelPlayCanvas"></canvas>
+    <header class="mp-head">
+      <div><p class="mp-eyebrow">玩一玩</p><h2 id="modelPlayTitle">书架 · bookcase</h2></div>
+      <button id="modelPlayClose" class="icon-btn" type="button" aria-label="关闭模型台">✕</button>
+    </header>
+    <div class="mp-controls" id="modelPlayControls"></div>
+    <div class="mp-sentence" aria-live="polite"><b id="modelPlaySentenceEn"></b><span id="modelPlaySentenceZh"></span></div>
+    <p class="mp-hint">拖动旋转 · 双指缩放</p>
+  </div>
+  <div id="playSelftest" hidden></div>
 
-  <script src="assets/vendor/three.min.js"></script>
-  <script src="assets/scene-data.js"></script>
-  <script src="assets/room-layout.js"></script>
-  <script src="assets/walk-camera.js"></script>
-  <script src="assets/room-models.js"></script>
-  <script src="assets/wall-culling.js"></script>
-  <script src="assets/room-scene.js"></script>
-  <script src="assets/room-app.js"></script>
+  <div id="selftest" hidden></div>
+  <script src="./assets/vendor/three.min.js"></script>
+  <script src="./assets/vendor/GLTFLoader.js"></script>
+  <script src="./assets/models-manifest.js"></script>
+  <script src="./assets/room-data.js"></script>
+  <script src="./assets/room-layout.js"></script>
+  <script src="./assets/room-shell.js"></script>
+  <script src="./assets/room-scene.js"></script>
+  <script src="./assets/room-app.js"></script>
+  <script src="./assets/model-play.js"></script>
 </body>
 </html>

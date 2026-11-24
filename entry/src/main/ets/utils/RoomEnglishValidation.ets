@@ -9,10 +9,9 @@
  *
  * 校验规则（对照 config/BuiltinTools.ets 的 room_english schema）：
  *  - skill_key 必须恰为 english_vocab
- *  - focus 可选，枚举 living / dining / kitchen / child / master / balcony / all（默认 all）
- *    living / dining / kitchen 都是客餐厅这一间，页面还会把镜头对准对应分区；
- *    child / master / balcony 会直接切到对应房间
- *  - words 可选，最多 8 个，且必须命中四间房里的 76 个物品 id
+ *  - focus 可选，枚举 kitchen / dining / living / stairs / master / bath / study / all（默认 all）
+ *    all/缺省打开全屋；其余七个值直接切到对应分区
+ *  - words 可选，最多 8 个，且必须命中两层 Open Plan 里的 55 个物品 id
  *  - lesson 可选，引导式课程：3–5 个步骤 + 一个 listen_find 任务；
  *    有 lesson 时 words 缺省按步骤 id 补齐，非空则必须与步骤集一致
  */
@@ -49,92 +48,75 @@ export interface RoomEnglishValidationResult {
   lesson: RoomEnglishLessonPlan | null
 }
 
-/** 四间房里 76 件可点击物品的 id，与 rawfile/room3d/assets/scene-data.js 一一对应
- *  （客厅 15 + 餐厅 10 + 厨房 12 + 儿童房 12 + 主卧 12 + 阳台 15）。 */
+/** 两层 Open Plan 里 55 个可点击物品的 id，与 rawfile/room3d/assets/room-data.js 一一对应
+ *  （厨房 13 + 餐厅 4 + 客厅 14 + 楼梯 4 + 主卧 9 + 浴室 7 + 书房 4）。 */
 export const ROOM_OBJECT_IDS: string[] = [
-  'sofa',
+  // 厨房（13）
+  'bin',
+  'counter',
+  'cupboard',
+  'dishwasher',
+  'fridge',
+  'hob',
+  'hood',
+  'kitchen_island',
+  'oven',
+  'shelf',
+  'sink',
+  'stool',
+  'wall_cabinet',
+  // 餐厅（4）
+  'dining_chair',
+  'dining_table',
+  'plates',
+  'sideboard',
+  // 客厅（14）
+  'armchair',
+  'basket',
+  'blanket',
+  'bookcase',
   'coffee_table',
-  'tv',
-  'tv_stand',
-  'remote_control',
-  'rug',
+  'curtain',
   'cushion',
   'floor_lamp',
-  'bookshelf',
-  'book',
   'plant',
-  'curtain',
-  'window',
+  'rug',
+  'side_table',
+  'sofa',
+  'tv',
+  'tv_stand',
+  // 楼梯与过道（4）
+  'pendant_light',
   'picture',
-  'clock',
-  'air_conditioner',
-  'trash_can',
-  'dining_table',
-  'dining_chair',
-  'plate',
-  'bowl',
-  'cup',
-  'spoon',
-  'fork',
-  'kettle',
-  'fridge',
-  'stove',
-  'oven',
-  'sink',
-  'pot',
-  'pan',
-  'toaster',
-  'microwave',
-  'dishwasher',
-  'cabinet',
-  'knife',
-  'stool',
-  // 儿童房（12）
-  'bed',
-  'desk',
-  'chair',
-  'wardrobe',
-  'toy_box',
-  'round_rug',
-  'bookcase',
-  'shelf',
-  'basket',
-  'poster',
-  'blanket',
-  'toy_car',
-  // 主卧（12）
-  'double_bed',
-  'nightstand',
-  'lamp',
-  'pillow',
-  'closet',
-  'dresser',
-  'mirror',
-  'stool_master',
-  'bench',
-  'rug_master',
-  'heater',
-  'photo_frame',
-  // 阳台（15）
-  'washing_machine',
-  'dryer',
-  'laundry_basket',
-  'drying_rack',
-  'clothespin',
-  'laundry_sink',
-  'storage_cabinet',
-  'broom',
-  'mop',
-  'bucket',
-  'balcony_plant',
-  'flower_pot',
-  'watering_can',
   'railing',
-  'folding_stool'
+  'stairs',
+  // 主卧（9）
+  'bed',
+  'carpet',
+  'door',
+  'drawers',
+  'laundry_basket',
+  'mirror',
+  'nightstand',
+  'table_lamp',
+  'wardrobe',
+  // 浴室（7）
+  'bathtub',
+  'mirror_cabinet',
+  'radiator',
+  'shower',
+  'toilet',
+  'towel_rail',
+  'washbasin',
+  // 书房（4）
+  'cabinet',
+  'chair',
+  'computer',
+  'desk'
 ]
 
-const FOCUS_MODES: string[] = ['living', 'dining', 'kitchen', 'child', 'master', 'balcony', 'all']
-const FOCUS_HINT: string = 'living / dining / kitchen / child / master / balcony / all'
+const FOCUS_MODES: string[] = ['kitchen', 'dining', 'living', 'stairs', 'master', 'bath', 'study', 'all']
+const FOCUS_HINT: string = 'kitchen / dining / living / stairs / master / bath / study / all'
 const MAX_WORDS: number = 8
 const MIN_STEPS: number = 3
 const MAX_STEPS: number = 5
@@ -159,24 +141,17 @@ export function articleFor(word: string): string {
   return 'a'
 }
 
-/** focus → 页面视图：三科区域归主屋，三间房各自打开，all/缺省打开全屋。 */
+/** focus → 页面视图：七个分区各自打开，all/缺省打开全屋。 */
 export function resolveRoomEnglishView(focus: string): string {
   const value: string = focus ? focus.trim() : ''
-  if (value === 'child' || value === 'master' || value === 'balcony') {
+  if (FOCUS_MODES.indexOf(value) >= 0 && value !== 'all') {
     return value
-  }
-  if (value === 'living' || value === 'dining' || value === 'kitchen') {
-    return 'main'
   }
   return 'overview'
 }
 
-/** focus → 客餐厅内部分区镜头（客厅 / 餐厅 / 厨房），其余 focus 返回空串表示不移动中心。 */
+/** 两层 open plan 没有内部分区镜头；保留导出给卡片兼容调用。 */
 export function resolveRoomEnglishArea(focus: string): string {
-  const value: string = focus ? focus.trim() : ''
-  if (value === 'living' || value === 'dining' || value === 'kitchen') {
-    return value
-  }
   return ''
 }
 

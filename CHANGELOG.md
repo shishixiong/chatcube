@@ -1,5 +1,28 @@
 # Changelog
 
+## Unreleased · room_english: bookcase / bathtub / bed「玩一玩」
+
+这些词的词卡多了一个「🧸 玩一玩」按钮：打开独立模型台。bookcase 是程序化书柜（开门/书/2–6 层/3 色板）；bathtub 和 bed 用真实 GLB（水龙头/毛巾/水面泡泡、被子/枕头/被子颜色）。每个动作配一句英文 + 中文短句并走原生 TTS。
+
+### 新增
+
+- 词卡 `#playModelButton`：对有 playground 配置的词显示（bookcase / bathtub / bed）
+- `rawfile/room3d/assets/model-play.js` + `.css`：配置驱动的全屏模型台；bookcase 程序化书柜，bathtub/bed 真实 GLB + 程序化水面/泡泡；轨道旋转/缩放
+- 动作句子：Open/Close the door. / Fill/Take the books off the shelves. / Add/Remove a shelf. / Change the color.（中英双语，原生 TTS 先中文后英文）；打开时先读开场句 This is a bookcase.
+- `scripts/verify-room-model-play.mjs`：headless 回归层数边界/门/书/色板/句子 + 截图
+
+## Unreleased · room_english 换成 Open Plan 两层全屋
+
+3D 全屋英语探索从旧的 76 件四居室重做成 polyfork Open Plan 官方平面图的两层小房子：一层厨房、餐厅、客厅、楼梯、书房，东翼二层主卧 + 浴室 + 官方 3 块楼板平台，55 个家具/设施单词。
+
+### 变更
+
+- 场景：按 Open Plan 官方平面图复刻 12m × 10m 两层户型；一层厨房 13 / 餐厅 4 / 客厅 14 / 楼梯 4 / 书房 4，东翼二层主卧 9 / 浴室 7，共 55 件可点家具
+- 资产：55 个 **CC BY 4.0** 单件模型（去动画、base64 离线内嵌，约 3.9MB）+ 我们自己的墙体/地板/门窗/楼梯外壳；官方 `scene.glb`（Polyfork licence）、`LAYOUT.json`、`PARTS.json`、`.mjs` 不使用、不分发
+- 交互：默认全屋，楼层开关「全屋 / 一层 / 二层」+ 8 标签「全屋 / 厨房 / 餐厅 / 客厅 / 楼梯 / 主卧 / 浴室 / 书房」；360° 环绕、近侧墙自动隐藏、点物即读、单词卡、词汇表、收集点阵；原生 `RoomEnglishCard` 的引导课程不变
+- 校验：`RoomEnglishValidation.ROOM_OBJECT_IDS` 55 项、focus 8 值；工具 schema / 卡片总数 / Web 词表 / `verify-room3d-data.mjs` 四处交叉校验
+- 署名：`rawfile/room3d/credits.txt` 55 行 CC BY 4.0 + 布局自有声明；构建管线见 `tools/open-plan-assets/README.md`
+
 ## Unreleased · 3D 圣诞村英语探索（christmas_english）
 
 小星英语老师和默认助手多了一个能逛的 3D 圣诞村：33 个可点实体、6 组近义词、点一下先中文后英文朗读。
