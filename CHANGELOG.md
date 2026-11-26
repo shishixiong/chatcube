@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased · 3D 工地英语探索（construction_site_english）
+
+小星英语老师和默认助手多了一个能逛的 3D 建筑工地：塔吊、在建高楼、挖掘机和来来往往的工程车，50 个可点实体，点一下先中文后英文朗读。模型直接取 polyfork Construction Site kit，不自制。
+
+### 新增
+
+- `construction_site_english` 工具（讲解型，不授星）：参数 `words`（≤8 个词 id）、`focus`（overview / crane_zone / dig_zone / truck_zone / cabin_zone）、`skill_key`（固定 `english_vocab`）
+- Web 场景 `rawfile/construction3d/`：polyfork Construction Site kit 的 62 个 CC BY 4.0 部件，three r128 + GLTFLoader 离线渲染；塔吊 + 在建三层钢架楼 + 脚手架、挖掘区（泥地 / 土堆 / 沟槽 / 钢板）、环形运输路、临建区、大门与马路
+- 50 个可点击单词（机械 17 / 工地 11 / 人物 5 / 工具材料 13 / 地面 4），单词卡含英文 / 音标 / 中文 / 儿童解释 / 例句 + 原生 TTS（先中文后英文，语速 0.8）
+- 场景是活的：挖掘机挖土、塔吊回转吊运、搅拌筒转动、两辆工程车沿环形运输路行驶；合并按 kit 的命名枢轴做（整模型合并会把枢轴焊死），人物带骨骼无动画片段、代码摆成垂手站姿
+- 开场词走 `utils/SceneWordPicker`：按学习台账熟悉度分层随机，避开上次打开的工地词；AI 只给 1 个词时尊重老师
+- 收集护照 50 格、英文标签、按 5 类分组的词汇表、下拉收起即完成回执
+- 锁给小星老师与英语老师（`DEFAULT_ASSISTANT_LOCKED_TOOL_IDS` / `KIDS_ENGLISH_LOCKED_TOOL_IDS`），各配一段提示词；台账只记曝光、不推进掌握度
+- 素材管线 `tools/construction-assets/`（meta → manifest → download → verify_glb → pack → verify_data），`verify_data.mjs` 交叉校验五处镜像词表；CC BY 4.0 署名见 `docs/construction-3d-credits.md`
+
 ## Unreleased · room_english: bookcase / bathtub / bed「玩一玩」
 
 这些词的词卡多了一个「🧸 玩一玩」按钮：打开独立模型台。bookcase 是程序化书柜（开门/书/2–6 层/3 色板）；bathtub 和 bed 用真实 GLB（水龙头/毛巾/水面泡泡、被子/枕头/被子颜色）。每个动作配一句英文 + 中文短句并走原生 TTS。

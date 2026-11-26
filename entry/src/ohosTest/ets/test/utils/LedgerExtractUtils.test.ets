@@ -399,6 +399,24 @@ export default function ledgerExtractUtilsTest(): void {
       expect(items[0].mode).assertEqual('city_english')
     })
 
+    it('construction_site_english_extracts_words_deduped', 0, () => {
+      const args = '{"words":["tower_crane","traffic_cone","tower_crane"]}'
+      const items = extractLedgerItemsFromTool('construction_site_english', args)
+      expect(items.length).assertEqual(2)
+      expect(items[0].display).assertEqual('tower crane')
+      expect(items[1].display).assertEqual('traffic cone')
+      expect(items[0].subject).assertEqual('en')
+      expect(items[0].mode).assertEqual('construction_site_english')
+      expect(items[0].skillKey).assertEqual('english_vocab')
+    })
+
+    it('construction_site_english_receipt_never_moves_mastery', 0, () => {
+      const args = '{"words":["excavator"]}'
+      const answers = extractLedgerAnswerItems('construction_site_english', args,
+        '{"completed":true,"explored_count":1,"words":["excavator"]}')
+      expect(answers.length).assertEqual(0)
+    })
+
     it('exploration_receipt_never_moves_mastery', 0, () => {
       const roomArgs = '{"words":["sofa"]}'
       expect(extractLedgerAnswerItems('room_english', roomArgs, '{"completed":true,"explored_count":1}')

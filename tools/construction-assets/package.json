@@ -1,0 +1,14 @@
+{
+  "name": "construction-assets",
+  "version": "1.0.0",
+  "description": "Build-time pipeline for the construction_site_english 3D scene (polyfork Construction Site kit)",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "verify": "node verify_glb.mjs && node verify_data.mjs"
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "three": "0.128.0"
+  }
+}

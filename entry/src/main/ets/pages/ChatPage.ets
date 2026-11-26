@@ -152,6 +152,10 @@ import { RoomEnglishAnswerPayload, RoomEnglishCard } from '../components/room/Ro
 import { CityEnglishAnswerPayload, CityEnglishCard } from '../components/city/CityEnglishCard'
 import { FarmEnglishAnswerPayload, FarmEnglishCard } from '../components/farm/FarmEnglishCard'
 import { AirportEnglishAnswerPayload, AirportEnglishCard } from '../components/airport/AirportEnglishCard'
+import {
+  ConstructionSiteEnglishAnswerPayload,
+  ConstructionSiteEnglishCard
+} from '../components/construction/ConstructionSiteEnglishCard'
 import { ChristmasEnglishAnswerPayload, ChristmasEnglishCard } from '../components/christmas/ChristmasEnglishCard'
 import { CozyFarmEnglishAnswerPayload, CozyFarmEnglishCard } from '../components/cozyfarm/CozyFarmEnglishCard'
 import { NumberBlocksAnswerPayload, NumberBlocksCard } from '../components/numberblocks/NumberBlocksCard'
@@ -353,6 +357,9 @@ export struct ChatPage {
   @Local showAirportEnglishSheet: boolean = false
   @Local airportEnglishToolCall: ToolCall = new ToolCall()
   @Local airportEnglishAnswered: boolean = false
+  @Local showConstructionSiteEnglishSheet: boolean = false
+  @Local constructionSiteEnglishToolCall: ToolCall = new ToolCall()
+  @Local constructionSiteEnglishAnswered: boolean = false
   @Local showChristmasEnglishSheet: boolean = false
   @Local christmasEnglishToolCall: ToolCall = new ToolCall()
   @Local christmasEnglishAnswered: boolean = false
@@ -370,6 +377,7 @@ export struct ChatPage {
   private cityEnglishDismissPayload: (() => string) | null = null
   private farmEnglishDismissPayload: (() => string) | null = null
   private airportEnglishDismissPayload: (() => string) | null = null
+  private constructionSiteEnglishDismissPayload: (() => string) | null = null
   private christmasEnglishDismissPayload: (() => string) | null = null
   private cozyFarmEnglishDismissPayload: (() => string) | null = null
   private numberBlocksDismissPayload: (() => string) | null = null
@@ -2634,6 +2642,12 @@ export struct ChatPage {
             this.airportEnglishDismissPayload = null
             this.showAirportEnglishSheet = true
           },
+          onOpenConstructionSiteEnglishSheet: (toolCall: ToolCall): void => {
+            this.constructionSiteEnglishToolCall = toolCall
+            this.constructionSiteEnglishAnswered = false
+            this.constructionSiteEnglishDismissPayload = null
+            this.showConstructionSiteEnglishSheet = true
+          },
           onOpenChristmasEnglishSheet: (toolCall: ToolCall): void => {
             this.christmasEnglishToolCall = toolCall
             this.christmasEnglishAnswered = false
@@ -3286,6 +3300,41 @@ export struct ChatPage {
                 this.handleAskUserAnswer(this.airportEnglishToolCall.id, resultJson)
               }
               this.showAirportEnglishSheet = false
+            }
+          })
+
+        Column()
+          .width(0)
+          .height(0)
+          .bindSheet($$this.showConstructionSiteEnglishSheet, this.ConstructionSiteEnglishSheetBuilder(), {
+            height: SheetSize.LARGE,
+            dragBar: true,
+            showClose: true,
+            blurStyle: BlurStyle.Thick,
+            backgroundColor: this.themeBackground,
+            preferType: SheetType.BOTTOM,
+            onDisappear: () => {
+              if (this.showConstructionSiteEnglishSheet && !this.constructionSiteEnglishAnswered) {
+                const provider = this.constructionSiteEnglishDismissPayload
+                let resultJson: string = ''
+                if (provider !== null) {
+                  resultJson = provider()
+                }
+                if (resultJson === '') {
+                  const dismissResult: ConstructionSiteEnglishAnswerPayload = {
+                    completed: false,
+                    explored_count: 0,
+                    words: [],
+                    focus: 'overview',
+                    skill_key: 'english_vocab',
+                    cancelled: false
+                  }
+                  resultJson = JSON.stringify(dismissResult)
+                }
+                this.constructionSiteEnglishAnswered = true
+                this.handleAskUserAnswer(this.constructionSiteEnglishToolCall.id, resultJson)
+              }
+              this.showConstructionSiteEnglishSheet = false
             }
           })
 
@@ -4047,6 +4096,27 @@ export struct ChatPage {
       },
       onRegisterDismissPayload: (provider: () => string): void => {
         this.airportEnglishDismissPayload = provider
+      }
+    })
+  }
+
+  @Builder
+  ConstructionSiteEnglishSheetBuilder() {
+    ConstructionSiteEnglishCard({
+      toolCall: this.constructionSiteEnglishToolCall,
+      isAnswered: false,
+      answeredPayload: '',
+      largeSize: true,
+      onAnswer: (toolCallId: string, answerJson: string): void => {
+        this.constructionSiteEnglishAnswered = true
+        this.handleAskUserAnswer(toolCallId, answerJson)
+        this.showConstructionSiteEnglishSheet = false
+      },
+      onRequestClose: (): void => {
+        this.showConstructionSiteEnglishSheet = false
+      },
+      onRegisterDismissPayload: (provider: () => string): void => {
+        this.constructionSiteEnglishDismissPayload = provider
       }
     })
   }

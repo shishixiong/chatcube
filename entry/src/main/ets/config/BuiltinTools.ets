@@ -56,6 +56,7 @@ import {
   AIRPORT_ENGLISH_TOOL_ID,
   CHRISTMAS_ENGLISH_TOOL_ID,
   COZY_FARM_ENGLISH_TOOL_ID,
+  CONSTRUCTION_SITE_ENGLISH_TOOL_ID,
   NUMBER_BLOCKS_TOOL_ID
 } from '../utils/SearchToolIdentityUtils'
 import { getPinyinCharsJoined } from './PinyinData'
@@ -4632,6 +4633,88 @@ function createCozyFarmEnglishToolConfig(): ToolConfig {
   )
 }
 
+// ===== construction_site_english 工具 =====
+// 3D 工地英语探索（讲解型）：polyfork Construction Site kit 的 50 个可点击实体
+// （机械 17 / 工地 11 / 人物 5 / 工具材料 13 / 地面 4），5 个分区镜头
+// （全工地 / 塔吊高楼 / 挖土区 / 卡车运输区 / 工地临建区），
+// 点实体开单词卡并朗读（先中文后英文）。交互由前端 ConstructionSiteEnglishCard（Web 容器）处理，
+// 后台 ToolExecutionService.handleConstructionSiteEnglish 拦截。讲解型工具不授星。
+
+interface ConstructionSiteEnglishArgs {
+  focus?: string
+  words?: string[]
+  skill_key: string
+}
+
+class ConstructionSiteEnglishExecutor implements ToolExecutor {
+  async execute(_args: string): Promise<string> {
+    // construction_site_english 的交互由前端 ConstructionSiteEnglishCard 组件处理。
+    // 后台由 ToolExecutionService.handleConstructionSiteEnglish 拦截处理。
+    try {
+      const params = JSON.parse(_args) as ConstructionSiteEnglishArgs
+      return JSON.stringify({
+        opened: true,
+        focus: params.focus ?? 'overview',
+        words: params.words ?? [],
+        skill_key: 'english_vocab'
+      })
+    } catch (error) {
+      return JSON.stringify(new ErrorOutput(`construction_site_english error: ${JSON.stringify(error)}`))
+    }
+  }
+}
+
+function createConstructionSiteEnglishToolDefinition(): ToolDefinition {
+  const rawSchemaJson: string = `{
+    "type": "object",
+    "properties": {
+      "focus": {
+        "type": "string",
+        "enum": ["overview", "crane_zone", "dig_zone", "truck_zone", "cabin_zone"],
+        "description": "可选。本次重点探索的区域：overview=全工地（默认），crane_zone=塔吊高楼（塔吊 / 吊车 / 在建高楼的脚手架与钢架 / 钢筋 / 高空作业车），dig_zone=挖土区（挖掘机 / 小挖掘机 / 推土机 / 沟槽 / 土堆 / 开沟机 / 压路机），truck_zone=卡车运输区（自卸卡车 / 搅拌车 / 泵车 / 货车 / 装载机 / 洗轮池 / 红绿灯），cabin_zone=工地临建区（板房 / 移动厕所 / 工具柜 / 发电机 / 围挡 / 路锥 / 告示牌）。"
+      },
+      "words": {
+        "type": "array",
+        "items": { "type": "string" },
+        "description": "可选。本次想重点教的单词 id，最多 8 个，传了会选中第一个词的单词卡。合法 id：机械 excavator mini_excavator bulldozer wheel_loader backhoe_loader dump_truck dumper mixer_truck concrete_pump lorry telehandler road_roller trencher crane tower_crane cherry_picker scissor_lift；工地 site_cabin scaffolding steel_frame floor trench tunnel portable_toilet hoarding fence wheel_wash light_tower；人物 banksman groundworker site_manager steel_erector surveyor；工具材料 traffic_cone traffic_light barrier sign arrow_sign toolbox generator cement_mixer pallet skip rebar steel_plate soil_pile；地面 mud concrete gravel road。"
+      },
+      "skill_key": {
+        "type": "string",
+        "enum": ["english_vocab"],
+        "description": "固定传 english_vocab（英语词汇）。"
+      }
+    },
+    "required": ["skill_key"]
+  }`
+
+  const parameters = new ToolParameters()
+  parameters.setRawSchema(JSON.parse(rawSchemaJson) as Object)
+
+  const func = new ToolFunction(
+    CONSTRUCTION_SITE_ENGLISH_TOOL_ID,
+    'Open the 3D construction site (3D 工地英语探索): a rotatable low-poly building site with five camera zones (overview, crane, dig, truck, cabin) and 50 tappable objects — machines (excavator, mini excavator, bulldozer, wheel loader, backhoe loader, dump truck, dumper, mixer truck, concrete pump, lorry, telehandler, road roller, trencher, crane, tower crane, cherry picker, scissor lift), site structures (site cabin, scaffolding, steel frame, floor, trench, tunnel, portable toilet, hoarding, fence, wheel wash, light tower), people (banksman, groundworker, site manager, steel erector, surveyor), tools and materials (traffic cone, traffic light, barrier, sign, arrow sign, toolbox, generator, cement mixer, pallet, skip, rebar, steel plate, soil pile) and ground (mud, concrete, gravel, road). The site is alive: the excavator digs, the tower crane swings, trucks roll along the haul road and the mixer drum turns. Tapping an object opens a kid-friendly word card with the English word, phonetic, Chinese meaning, a one-line kid definition, an example sentence and a TTS pronunciation button. Use this INSTEAD of describing a building site in plain text when teaching construction, building-site, digger or crane vocabulary — especially excavator, bulldozer, crane, tower crane, dump truck, traffic cone and mud. Pass words (max 8 ids) to open a specific word card; pass focus (overview, crane_zone, dig_zone, truck_zone or cabin_zone) to fly to a zone. After the receipt, follow up with english_quiz read_aloud to check 2-3 target words and award stars — construction_site_english itself awards no stars.',
+    parameters
+  )
+
+  return new ToolDefinition(func)
+}
+
+function createConstructionSiteEnglishToolConfig(): ToolConfig {
+  return new ToolConfig(
+    CONSTRUCTION_SITE_ENGLISH_TOOL_ID,
+    '3D 工地英语探索',
+    '走进 3D 建筑工地：塔吊、在建高楼、挖掘机和来来往往的工程车，点机械、工人和工具听英文发音、看单词卡，认识 50 个工地单词。',
+    null,
+    true,
+    false,
+    ToolSourceType.BUILTIN,
+    'builtin',
+    CONSTRUCTION_SITE_ENGLISH_TOOL_ID,
+    '内置工具',
+    ToolPermissionLevel.READ
+  )
+}
+
 interface NumberBlocksArgs {
   numbers?: number[]
   focus?: number
@@ -5154,6 +5237,17 @@ export function registerBuiltinTools(): void {
     registeredNow += 1
   }
 
+  if (!registry.isToolRegistered(CONSTRUCTION_SITE_ENGLISH_TOOL_ID)) {
+    const constructionSiteEnglishTool = new RegisteredTool(
+      CONSTRUCTION_SITE_ENGLISH_TOOL_ID,
+      createConstructionSiteEnglishToolConfig(),
+      createConstructionSiteEnglishToolDefinition(),
+      new ConstructionSiteEnglishExecutor()
+    )
+    registry.registerTool(constructionSiteEnglishTool)
+    registeredNow += 1
+  }
+
   if (!registry.isToolRegistered(NUMBER_BLOCKS_TOOL_ID)) {
     const numberBlocksTool = new RegisteredTool(
       NUMBER_BLOCKS_TOOL_ID,
@@ -5173,5 +5267,5 @@ export function registerBuiltinTools(): void {
 
 // 获取所有内置工具 ID
 export function getBuiltinToolIds(): string[] {
-  return [LEGACY_WEB_SEARCH_TOOL_ID, SEARCH_WEB_TOOL_ID, SCRAPE_WEB_TOOL_ID, ASK_USER_TOOL_ID, GET_TIME_INFO_TOOL_ID, IMAGE_GENERATION_TOOL_ID, CHILD_PROFILE_TOOL_ID, MATH_VERIFY_TOOL_ID, MATH_QUIZ_TOOL_ID, MATH_TEACH_TOOL_ID, ENGLISH_QUIZ_TOOL_ID, NUMBER_PUZZLE_TOOL_ID, HANDWRITING_PRACTICE_TOOL_ID, CATEGORIZATION_TOOL_ID, VERTICAL_MATH_TOOL_ID, MAZE_TOOL_ID, SUDOKU_TOOL_ID, PICTURE_VOCAB_TOOL_ID, LISTENING_QUIZ_TOOL_ID, PINYIN_QUIZ_TOOL_ID, MATCHING_PAIRS_TOOL_ID, MEMORY_MATCH_TOOL_ID, SNAKE_GAME_TOOL_ID, MUSIC_EAR_TOOL_ID, GRANT_STAR_TOOL_ID, HANZI_CARD_TOOL_ID, PINYIN_CARD_TOOL_ID, PICTURE_TALK_TOOL_ID, CHINESE_QUIZ_TOOL_ID, MAP_CARD_TOOL_ID, MAP_QUIZ_TOOL_ID, MAP_PUZZLE_TOOL_ID, ROOM_ENGLISH_TOOL_ID, CITY_ENGLISH_TOOL_ID, FARM_ENGLISH_TOOL_ID, AIRPORT_ENGLISH_TOOL_ID, CHRISTMAS_ENGLISH_TOOL_ID, COZY_FARM_ENGLISH_TOOL_ID, NUMBER_BLOCKS_TOOL_ID, PLAY_CARTOON_TOOL_ID]
+  return [LEGACY_WEB_SEARCH_TOOL_ID, SEARCH_WEB_TOOL_ID, SCRAPE_WEB_TOOL_ID, ASK_USER_TOOL_ID, GET_TIME_INFO_TOOL_ID, IMAGE_GENERATION_TOOL_ID, CHILD_PROFILE_TOOL_ID, MATH_VERIFY_TOOL_ID, MATH_QUIZ_TOOL_ID, MATH_TEACH_TOOL_ID, ENGLISH_QUIZ_TOOL_ID, NUMBER_PUZZLE_TOOL_ID, HANDWRITING_PRACTICE_TOOL_ID, CATEGORIZATION_TOOL_ID, VERTICAL_MATH_TOOL_ID, MAZE_TOOL_ID, SUDOKU_TOOL_ID, PICTURE_VOCAB_TOOL_ID, LISTENING_QUIZ_TOOL_ID, PINYIN_QUIZ_TOOL_ID, MATCHING_PAIRS_TOOL_ID, MEMORY_MATCH_TOOL_ID, SNAKE_GAME_TOOL_ID, MUSIC_EAR_TOOL_ID, GRANT_STAR_TOOL_ID, HANZI_CARD_TOOL_ID, PINYIN_CARD_TOOL_ID, PICTURE_TALK_TOOL_ID, CHINESE_QUIZ_TOOL_ID, MAP_CARD_TOOL_ID, MAP_QUIZ_TOOL_ID, MAP_PUZZLE_TOOL_ID, ROOM_ENGLISH_TOOL_ID, CITY_ENGLISH_TOOL_ID, FARM_ENGLISH_TOOL_ID, AIRPORT_ENGLISH_TOOL_ID, CHRISTMAS_ENGLISH_TOOL_ID, COZY_FARM_ENGLISH_TOOL_ID, CONSTRUCTION_SITE_ENGLISH_TOOL_ID, NUMBER_BLOCKS_TOOL_ID, PLAY_CARTOON_TOOL_ID]
 }

@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>construction-assets preview grid</title>
+  <!-- Dev-only model inspector. Usage (served over HTTP from the repo root):
+         /tools/construction-assets/preview-grid.html?ids=a,b,c[&cols=8&cell=220&yaw=35&pitch=25]
+       Renders every listed raw/*-preview.glb in a grid, each with the same camera and a red
+       +Z marker on the ground, so orientation and footprint can be read off one screenshot. -->
+  <style>
+    html, body { margin: 0; background: #eef1f3; font: 11px/1.25 -apple-system, "PingFang SC", sans-serif; color: #24323c; }
+    #wrap { position: relative; overflow: hidden; }
+    canvas { display: block; }
+    .cell-label { position: absolute; left: 4px; top: 3px; background: rgba(255,255,255,.82); border-radius: 4px;
+      padding: 1px 4px; pointer-events: none; max-width: 232px; overflow: hidden; }
+    #status { position: fixed; left: 0; bottom: 0; right: 0; background: #24323c; color: #fff; padding: 4px 8px; }
+  </style>
+</head>
+<body>
+  <div id="wrap"><canvas id="c"></canvas></div>
+  <div id="status">loading</div>
+  <script src="../../entry/src/main/resources/rawfile/construction3d/assets/vendor/three.min.js"></script>
+  <script src="../../entry/src/main/resources/rawfile/construction3d/assets/vendor/GLTFLoader.js"></script>
+  <script>
+  (function () {
+    var q = {};
+    location.search.replace(/^\?/, '').split('&').forEach(function (kv) {
+      var p = kv.split('='); if (p[0]) q[decodeURIComponent(p[0])] = decodeURIComponent(p[1] || '');
+    });
+    var ids = (q.ids || '').split(',').filter(Boolean);
+    var cols = Number(q.cols || 8);
+    var cell = Number(q.cell || 220);
+    var cellH = Math.round(cell * 0.82);
+    var yaw = Number(q.yaw || 35) * Math.PI / 180;     // camera azimuth from +Z toward +X
+    var pitch = Number(q.pitch || 24) * Math.PI / 180; // camera elevation
+    var rows = Math.ceil(ids.length / cols) || 1;
+    var W = cols * cell, H = rows * cellH;
+    var wrap = document.getElementById('wrap');
+    wrap.style.width = W + 'px'; wrap.style.height = H + 'px';
+    var canvas = document.getElementById('c');
+    canvas.width = W; canvas.height = H;
+    var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, preserveDrawingBuffer: true });
+    renderer.setPixelRatio(1);
+    renderer.setSize(W, H, false);
+    renderer.setScissorTest(true);
+    var status = document.getElementById('status');
+    var loader = new THREE.GLTFLoader();
+    var mat = new THREE.MeshPhongMaterial({ vertexColors: true, flatShading: true, shininess: 0, specular: 0x000000 });
+    var skinMat = new THREE.MeshPhongMaterial({ vertexColors: true, flatShading: true, shininess: 0, specular: 0x000000 });
+    skinMat.skinning = true;
+
+    function base64ToArrayBuffer(b64) {
+      var bin = atob(b64), bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return bytes.buffer;
+    }
+    function loadScript(src) {
+      return new Promise(function (res, rej) {
+        var s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = function () { rej(new Error(src)); };
+        document.head.appendChild(s);
+      });
+    }
+
+    function drawCell(index, id, gltf) {
+      var cx = (index % cols) * cell, cy = Math.floor(index / cols) * cellH;
+      var scene = new THREE.Scene();
+      scene.background = new THREE.Color(0xdfe6ea);
+      var box = new THREE.Box3().setFromObject(gltf.scene);
+      var size = box.getSize(new THREE.Vector3()), center = box.getCenter(new THREE.Vector3());
+      var radius = Math.max(size.x, size.y, size.z) * 0.5 || 1;
+      gltf.scene.traverse(function (n) { if (n.isMesh) n.material = n.isSkinnedMesh ? skinMat : mat; });
+      // debug pose: &pose=node.axis.deg[,node.axis.deg...]  (axis x|y|z, degrees)
+      if (q.pose) {
+        q.pose.split(',').forEach(function (spec) {
+          var parts = spec.split('.');
+          var node = gltf.scene.getObjectByName(parts[0]);
+          if (!node) { status.textContent += ' NOPOSE ' + parts[0]; return; }
+          node.rotation[parts[1]] += Number(parts[2]) * Math.PI / 180;
+          status.textContent += " POSE " + parts[0] + "." + parts[1] + "=" + node.rotation[parts[1]].toFixed(3) + " meshes=" + (function () { var c = 0; node.traverse(function (m) { if (m.isMesh) c++; }); return c; })();
+        });
+      }
+      scene.add(gltf.scene);
+      // ground grid (1 m) + red cone marking +Z, blue box marking +X
+      var grid = new THREE.GridHelper(Math.max(4, Math.ceil(size.x) + 2), 1, 0x9aa7b0, 0xc3ccd2);
+      grid.position.set(center.x, box.min.y, center.z);
+      scene.add(grid);
+      var cone = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.5, 8), new THREE.MeshBasicMaterial({ color: 0xe03131 }));
+      cone.rotation.x = Math.PI / 2;
+      cone.position.set(0, 0.25, Math.max(size.z / 2, 1) + 0.5);
+      scene.add(cone);
+      var xb = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.3, 0.3), new THREE.MeshBasicMaterial({ color: 0x1c7ed6 }));
+      xb.position.set(Math.max(size.x / 2, 1) + 0.5, 0.15, 0);
+      scene.add(xb);
+      scene.add(new THREE.HemisphereLight(0xffffff, 0x9a8f7a, 0.95));
+      var sun = new THREE.DirectionalLight(0xfff2dd, 0.85); sun.position.set(-3, 5, 4); scene.add(sun);
+      var cam = new THREE.PerspectiveCamera(35, cell / cellH, 0.1, radius * 20 + 100);
+      var dist = radius * 2.9 + 2;
+      cam.position.set(center.x + Math.sin(yaw) * Math.cos(pitch) * dist, center.y + Math.sin(pitch) * dist,
+        center.z + Math.cos(yaw) * Math.cos(pitch) * dist);
+      cam.lookAt(center);
+      renderer.setViewport(cx, H - cy - cellH, cell, cellH);
+      renderer.setScissor(cx, H - cy - cellH, cell, cellH);
+      renderer.render(scene, cam);
+      var label = document.createElement('div');
+      label.className = 'cell-label';
+      label.style.left = (cx + 4) + 'px'; label.style.top = (cy + 3) + 'px';
+      label.textContent = id.replace(/-[0-9a-f]{6}$/, '') + '  ' + size.x.toFixed(1) + '×' + size.y.toFixed(1) + '×' + size.z.toFixed(1) +
+        '  x[' + box.min.x.toFixed(2) + ',' + box.max.x.toFixed(2) + '] z[' + box.min.z.toFixed(2) + ',' + box.max.z.toFixed(2) + ']';
+      wrap.appendChild(label);
+    }
+
+    var cells = [];
+    var pointer = 0;
+    function next() {
+      if (pointer >= ids.length) {
+        cells.sort(function (a, b) { return a.index - b.index; });
+        for (var k = 0; k < cells.length; k++) drawCell(cells[k].index, cells[k].id, cells[k].gltf);
+        status.textContent = 'PREVIEW DONE ' + ids.length;
+        document.title = 'PREVIEW DONE ' + ids.length;
+        window.__previewDone = true;
+        return;
+      }
+      var id = ids[pointer], index = pointer;
+      pointer += 1;
+      loadScript('raw/packs/' + id + '.js').then(function () {
+        loader.parse(base64ToArrayBuffer(window.CONSTRUCTION_MODELS[id]), '', function (gltf) {
+          cells.push({ index: index, id: id, gltf: gltf });
+          next();
+        }, function (e) { status.textContent += ' FAIL ' + id + ' ' + e.message; next(); });
+      }, function () { status.textContent += ' MISSING ' + id; next(); });
+    }
+    next();
+  })();
+  </script>
+</body>
+</html>
