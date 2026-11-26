@@ -7,7 +7,7 @@
  * - 读取: ChatPage 标题栏菜单项 / TodayStarDetailSheet
  */
 
-export type StarActivityType = 'math_quiz' | 'english_quiz' | 'number_puzzle' | 'handwriting_practice' | 'categorization' | 'maze' | 'sudoku' | 'picture_vocab' | 'listening_quiz' | 'pinyin_quiz' | 'matching_pairs' | 'memory_match' | 'snake_game' | 'music_ear' | 'chat_correct' | 'hanzi_card' | 'pinyin_card' | 'picture_talk' | 'chinese_quiz' | 'map_card' | 'map_quiz' | 'map_puzzle' | 'vertical_math'
+export type StarActivityType = 'math_quiz' | 'english_quiz' | 'number_puzzle' | 'handwriting_practice' | 'categorization' | 'maze' | 'sudoku' | 'picture_vocab' | 'listening_quiz' | 'pinyin_quiz' | 'matching_pairs' | 'memory_match' | 'snake_game' | 'music_ear' | 'chat_correct' | 'hanzi_card' | 'pinyin_card' | 'picture_talk' | 'chinese_quiz' | 'map_card' | 'map_quiz' | 'map_puzzle' | 'vertical_math' | 'chain_factory'
 
 export interface StarEventInsert {
   createdAt: number
@@ -59,6 +59,7 @@ export interface TodayStarSummaryByType {
   map_quiz: StarTypeBucket
   map_puzzle: StarTypeBucket
   vertical_math: StarTypeBucket
+  chain_factory: StarTypeBucket
 }
 
 export interface TodayStarSummary {
@@ -104,7 +105,8 @@ export function createEmptyTodayStarSummary(): TodayStarSummary {
     map_card: createEmptyBucket(),
     map_quiz: createEmptyBucket(),
     map_puzzle: createEmptyBucket(),
-    vertical_math: createEmptyBucket()
+    vertical_math: createEmptyBucket(),
+    chain_factory: createEmptyBucket()
   }
   return { total: 0, byType: byType }
 }
@@ -141,6 +143,7 @@ export interface StarActivityMetaMap {
   map_quiz: StarActivityMeta
   map_puzzle: StarActivityMeta
   vertical_math: StarActivityMeta
+  chain_factory: StarActivityMeta
 }
 
 const META_MATH: StarActivityMeta = {
@@ -297,6 +300,13 @@ const META_MAP_PUZZLE: StarActivityMeta = {
   grantedHint: '拼完地图',
   unit: '局'
 }
+const META_CHAIN_FACTORY: StarActivityMeta = {
+  emoji: '🏭',
+  shortLabel: '工厂',
+  longLabel: '连锁反应工厂',
+  grantedHint: '工厂跑通了',
+  unit: '局'
+}
 const META_VERTICAL_MATH: StarActivityMeta = {
   emoji: '📐',
   shortLabel: '竖式',
@@ -328,11 +338,12 @@ const metaRecord: StarActivityMetaMap = {
   map_card: META_MAP_CARD,
   map_quiz: META_MAP_QUIZ,
   map_puzzle: META_MAP_PUZZLE,
-  vertical_math: META_VERTICAL_MATH
+  vertical_math: META_VERTICAL_MATH,
+  chain_factory: META_CHAIN_FACTORY
 }
 export const STAR_ACTIVITY_META: StarActivityMetaMap = metaRecord
 
-const activityTypes: StarActivityType[] = ['math_quiz', 'english_quiz', 'number_puzzle', 'handwriting_practice', 'categorization', 'maze', 'sudoku', 'picture_vocab', 'listening_quiz', 'pinyin_quiz', 'matching_pairs', 'memory_match', 'snake_game', 'music_ear', 'chat_correct', 'hanzi_card', 'pinyin_card', 'picture_talk', 'chinese_quiz', 'map_card', 'map_quiz', 'map_puzzle', 'vertical_math']
+const activityTypes: StarActivityType[] = ['math_quiz', 'english_quiz', 'number_puzzle', 'handwriting_practice', 'categorization', 'maze', 'sudoku', 'picture_vocab', 'listening_quiz', 'pinyin_quiz', 'matching_pairs', 'memory_match', 'snake_game', 'music_ear', 'chat_correct', 'hanzi_card', 'pinyin_card', 'picture_talk', 'chinese_quiz', 'map_card', 'map_quiz', 'map_puzzle', 'vertical_math', 'chain_factory']
 export const STAR_ACTIVITY_TYPES: StarActivityType[] = activityTypes
 
 export function getBucketFromSummary(summary: TodayStarSummary, type: StarActivityType): StarTypeBucket {
@@ -403,6 +414,9 @@ export function getBucketFromSummary(summary: TodayStarSummary, type: StarActivi
   if (type === 'vertical_math') {
     return byType.vertical_math
   }
+  if (type === 'chain_factory') {
+    return byType.chain_factory
+  }
   return byType.number_puzzle
 }
 
@@ -472,6 +486,9 @@ export function getActivityMeta(type: StarActivityType): StarActivityMeta {
   }
   if (type === 'vertical_math') {
     return META_VERTICAL_MATH
+  }
+  if (type === 'chain_factory') {
+    return META_CHAIN_FACTORY
   }
   return META_PUZZLE
 }
@@ -546,6 +563,9 @@ export function getActivitySymbol(type: StarActivityType): Resource {
   }
   if (type === 'vertical_math') {
     return $r('sys.symbol.plus_circle')
+  }
+  if (type === 'chain_factory') {
+    return $r('sys.symbol.checkmark_square_on_square')
   }
   return $r('sys.symbol.lightbulb')
 }

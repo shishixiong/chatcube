@@ -56,7 +56,8 @@ import {
   AIRPORT_ENGLISH_TOOL_ID,
   CHRISTMAS_ENGLISH_TOOL_ID,
   COZY_FARM_ENGLISH_TOOL_ID,
-  NUMBER_BLOCKS_TOOL_ID
+  NUMBER_BLOCKS_TOOL_ID,
+  CHAIN_FACTORY_TOOL_ID
 } from '../utils/SearchToolIdentityUtils'
 import { getPinyinCharsJoined } from './PinyinData'
 import { getStrokeOrderCharsJoined } from './StrokeOrderData'
@@ -3304,6 +3305,75 @@ function createMusicEarToolConfig(): ToolConfig {
 }
 
 
+// ===== chain_factory 工具 =====
+// 连锁反应工厂（因果推理小游戏, kids_games 专属）：
+// 工厂预置大半机关链, 孩子只补 2-4 个缺口, 按下开始看球跑完。
+// 离散格子确定性递推（非物理引擎）—— 同一摆法永远同一结果, 这是设计要求不是妥协。
+// 交互由前端 ChainFactoryCard 组件处理。
+
+interface ChainFactoryArgs {
+  difficulty: number
+}
+
+class ChainFactoryExecutor implements ToolExecutor {
+  async execute(_args: string): Promise<string> {
+    // chain_factory 的交互由前端 ChainFactoryCard 组件处理。
+    // 后端由 ToolExecutionService.handleChainFactory 拦截处理。
+    // 如果工具被直接调用 (没有前端交互), 返回提示信息。
+    try {
+      const params = JSON.parse(_args) as ChainFactoryArgs
+      return JSON.stringify({
+        difficulty: params.difficulty ?? 1,
+        answered: false,
+        hint: '连锁反应工厂已准备好,请小朋友先看看工厂装好哪些机关,再补上缺口。'
+      })
+    } catch (error) {
+      return JSON.stringify(new ErrorOutput(`chain_factory error: ${JSON.stringify(error)}`))
+    }
+  }
+}
+
+function createChainFactoryToolDefinition(): ToolDefinition {
+  const rawSchemaJson: string = `{
+    "type": "object",
+    "properties": {
+      "difficulty": {
+        "type": "integer",
+        "description": "难度:1 = 5 岁(6×3 棋盘, 1 个缺口, 不限试跑次数, 纯直线或单拐弯),2 = 5-6 岁(2 个缺口, 5 次试跑, 出现「先碰开关门才开」),3 = 6-7 岁(3 个缺口, 3 次试跑, 出现风扇强制转向),4 = 7-8 岁(4 个缺口, 2 次试跑, 风扇+开关+多缺口联合约束)。按 child_profile 的 logic_thinking level 选择,初次从 1 开始。",
+        "enum": [1, 2, 3, 4]
+      }
+    },
+    "required": ["difficulty"]
+  }`
+
+  const parameters = new ToolParameters()
+  parameters.setRawSchema(JSON.parse(rawSchemaJson) as Object)
+
+  const func = new ToolFunction(
+    CHAIN_FACTORY_TOOL_ID,
+    'Present a chain-reaction puzzle (连锁反应工厂) to the child as an interactive card. The factory already has most of its machine chain built; the child fills only 1-4 empty slots using parts from the tray, then presses start and watches the ball run the whole chain into the basket. This trains cause-and-effect reasoning: the child should predict what happens BEFORE pressing start. Parts include straight track, quarter-turn curve, switch (opens a matching gate when the ball rolls over it), gate (locked until its switch is hit), and fan (always blows the ball in its own arrow direction, ignoring where the ball came from). Difficulty maps to gap count: 1 = 5 years (1 gap, unlimited trials, straight line or one bend), 2 = 5-6 years (2 gaps, 5 trials, introduces switch-then-gate), 3 = 6-7 years (3 gaps, 3 trials, introduces fan), 4 = 7-8 years (4 gaps, 2 trials). The tray always contains a look-alike part that will NOT work, so the child must reason about which shape fits. A preview line shows the already-determined path up to the first unfilled gap. Prefer difficulty 1-4 based on the child logic_thinking level from child_profile. After completion or giving up, you receive result (difficulty, completed, fails, gaps_total, gaps_wrong_first_try, star). Then call child_profile update to record logic_thinking based on performance, with notes about which gaps the child got wrong on the first try.',
+    parameters
+  )
+
+  return new ToolDefinition(func)
+}
+
+function createChainFactoryToolConfig(): ToolConfig {
+  return new ToolConfig(
+    CHAIN_FACTORY_TOOL_ID,
+    '连锁反应工厂',
+    '给工厂补上缺口,按下开始看整条机关链跑起来。练因果推理。',
+    null,
+    true,
+    false,
+    ToolSourceType.BUILTIN,
+    'builtin',
+    CHAIN_FACTORY_TOOL_ID,
+    '内置工具',
+    ToolPermissionLevel.READ
+  )
+}
+
 // ===== hanzi_card 工具 =====
 // 汉字小课堂（讲解型）：按六步识字法讲一个汉字——认字→正音→明义→观形（笔顺动画）→组词→练写。
 // character 必须在 StrokeOrderData 笔顺字典内（保证米字格笔顺动画可播放）。
@@ -5165,6 +5235,17 @@ export function registerBuiltinTools(): void {
     registeredNow += 1
   }
 
+  if (!registry.isToolRegistered(CHAIN_FACTORY_TOOL_ID)) {
+    const chainFactoryTool = new RegisteredTool(
+      CHAIN_FACTORY_TOOL_ID,
+      createChainFactoryToolConfig(),
+      createChainFactoryToolDefinition(),
+      new ChainFactoryExecutor()
+    )
+    registry.registerTool(chainFactoryTool)
+    registeredNow += 1
+  }
+
   console.info(
     'BuiltinTools',
     `Builtin tools ready: total=${registry.getToolCount()}, newlyRegistered=${registeredNow}`
@@ -5173,5 +5254,5 @@ export function registerBuiltinTools(): void {
 
 // 获取所有内置工具 ID
 export function getBuiltinToolIds(): string[] {
-  return [LEGACY_WEB_SEARCH_TOOL_ID, SEARCH_WEB_TOOL_ID, SCRAPE_WEB_TOOL_ID, ASK_USER_TOOL_ID, GET_TIME_INFO_TOOL_ID, IMAGE_GENERATION_TOOL_ID, CHILD_PROFILE_TOOL_ID, MATH_VERIFY_TOOL_ID, MATH_QUIZ_TOOL_ID, MATH_TEACH_TOOL_ID, ENGLISH_QUIZ_TOOL_ID, NUMBER_PUZZLE_TOOL_ID, HANDWRITING_PRACTICE_TOOL_ID, CATEGORIZATION_TOOL_ID, VERTICAL_MATH_TOOL_ID, MAZE_TOOL_ID, SUDOKU_TOOL_ID, PICTURE_VOCAB_TOOL_ID, LISTENING_QUIZ_TOOL_ID, PINYIN_QUIZ_TOOL_ID, MATCHING_PAIRS_TOOL_ID, MEMORY_MATCH_TOOL_ID, SNAKE_GAME_TOOL_ID, MUSIC_EAR_TOOL_ID, GRANT_STAR_TOOL_ID, HANZI_CARD_TOOL_ID, PINYIN_CARD_TOOL_ID, PICTURE_TALK_TOOL_ID, CHINESE_QUIZ_TOOL_ID, MAP_CARD_TOOL_ID, MAP_QUIZ_TOOL_ID, MAP_PUZZLE_TOOL_ID, ROOM_ENGLISH_TOOL_ID, CITY_ENGLISH_TOOL_ID, FARM_ENGLISH_TOOL_ID, AIRPORT_ENGLISH_TOOL_ID, CHRISTMAS_ENGLISH_TOOL_ID, COZY_FARM_ENGLISH_TOOL_ID, NUMBER_BLOCKS_TOOL_ID, PLAY_CARTOON_TOOL_ID]
+  return [LEGACY_WEB_SEARCH_TOOL_ID, SEARCH_WEB_TOOL_ID, SCRAPE_WEB_TOOL_ID, ASK_USER_TOOL_ID, GET_TIME_INFO_TOOL_ID, IMAGE_GENERATION_TOOL_ID, CHILD_PROFILE_TOOL_ID, MATH_VERIFY_TOOL_ID, MATH_QUIZ_TOOL_ID, MATH_TEACH_TOOL_ID, ENGLISH_QUIZ_TOOL_ID, NUMBER_PUZZLE_TOOL_ID, HANDWRITING_PRACTICE_TOOL_ID, CATEGORIZATION_TOOL_ID, VERTICAL_MATH_TOOL_ID, MAZE_TOOL_ID, SUDOKU_TOOL_ID, PICTURE_VOCAB_TOOL_ID, LISTENING_QUIZ_TOOL_ID, PINYIN_QUIZ_TOOL_ID, MATCHING_PAIRS_TOOL_ID, MEMORY_MATCH_TOOL_ID, SNAKE_GAME_TOOL_ID, MUSIC_EAR_TOOL_ID, GRANT_STAR_TOOL_ID, HANZI_CARD_TOOL_ID, PINYIN_CARD_TOOL_ID, PICTURE_TALK_TOOL_ID, CHINESE_QUIZ_TOOL_ID, MAP_CARD_TOOL_ID, MAP_QUIZ_TOOL_ID, MAP_PUZZLE_TOOL_ID, ROOM_ENGLISH_TOOL_ID, CITY_ENGLISH_TOOL_ID, FARM_ENGLISH_TOOL_ID, AIRPORT_ENGLISH_TOOL_ID, CHRISTMAS_ENGLISH_TOOL_ID, COZY_FARM_ENGLISH_TOOL_ID, NUMBER_BLOCKS_TOOL_ID, PLAY_CARTOON_TOOL_ID, CHAIN_FACTORY_TOOL_ID]
 }

@@ -156,6 +156,7 @@ import { ChristmasEnglishAnswerPayload, ChristmasEnglishCard } from '../componen
 import { CozyFarmEnglishAnswerPayload, CozyFarmEnglishCard } from '../components/cozyfarm/CozyFarmEnglishCard'
 import { NumberBlocksAnswerPayload, NumberBlocksCard } from '../components/numberblocks/NumberBlocksCard'
 import { MusicEarCard } from '../components/MusicEarCard'
+import { ChainFactoryCard } from '../components/ChainFactoryCard'
 import { MapQuizCard } from '../components/map/MapQuizCard'
 import { MapQuizAnswerPayload, parseMapQuizArgs } from '../components/map/MapQuizTypes'
 import { MessagePartKind } from '../models/MessageParts'
@@ -364,6 +365,8 @@ export struct ChatPage {
   @Local numberBlocksAnswered: boolean = false
   @Local showMusicEarSheet: boolean = false
   @Local musicEarToolCall: ToolCall = new ToolCall()
+  @Local showChainFactorySheet: boolean = false
+  @Local chainFactoryToolCall: ToolCall = new ToolCall()
   // 3D 探索卡挂载时注册的回执 provider：下拉收起 sheet 时调用，拿到「此刻 = 完成本课」的
   // 正常回执（含已点开的单词），而不是把它当成一次被取消的工具调用。
   private roomEnglishDismissPayload: (() => string) | null = null
@@ -2656,6 +2659,10 @@ export struct ChatPage {
             this.musicEarToolCall = toolCall
             this.showMusicEarSheet = true
           },
+          onOpenChainFactorySheet: (toolCall: ToolCall): void => {
+            this.chainFactoryToolCall = toolCall
+            this.showChainFactorySheet = true
+          },
           onOpenCartoonPlayer: (toolCall: ToolCall): void => {
             this.openCartoonPlayer(toolCall)
           },
@@ -3411,6 +3418,18 @@ export struct ChatPage {
             }
           })
 
+          .bindSheet($$this.showChainFactorySheet, this.ChainFactorySheetBuilder(), {
+            height: SheetSize.LARGE,
+            dragBar: true,
+            showClose: true,
+            blurStyle: BlurStyle.Thick,
+            backgroundColor: this.themeBackground,
+            preferType: SheetType.BOTTOM,
+            onDisappear: () => {
+              this.showChainFactorySheet = false
+            }
+          })
+
         // 多选工具栏（多选模式时显示）
         if (this.isMultiSelectMode) {
           Column() {
@@ -4126,6 +4145,24 @@ export struct ChatPage {
       },
       onRequestClose: (): void => {
         this.showMusicEarSheet = false
+      }
+    })
+  }
+
+  @Builder
+  ChainFactorySheetBuilder() {
+    ChainFactoryCard({
+      toolCall: this.chainFactoryToolCall,
+      isAnswered: false,
+      answeredPayload: '',
+      largeSize: true,
+      onAnswer: (toolCallId: string, answerJson: string): void => {
+        this.handleAskUserAnswer(toolCallId, answerJson)
+      },
+      // 卡片点「玩够了」/ 放弃后请求关闭全屏 sheet，由我们这边真正执行收起。
+      // 缺这条回调时，回执提交了但 sheet 不动，表现就是「点玩够了没反应」。
+      onRequestClose: (): void => {
+        this.showChainFactorySheet = false
       }
     })
   }

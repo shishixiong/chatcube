@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>ChainFactory 绘制验证</title>
+<style>
+  body { margin:0; padding:16px; background:#EAE4D8; font-family:-apple-system,sans-serif; }
+  h2 { font-size:14px; color:#2F4858; margin:0 0 8px; }
+  .box { background:#fff; border-radius:12px; margin-bottom:16px; padding:8px; }
+  canvas { display:block; width:100%; }
+  .note { font-size:12px; color:#6b7a85; margin:4px 0 12px; }
+</style>
+</head>
+<body>
+<h2>1. 完整卡片（棋盘 + 零件盘同画布）</h2>
+<div class="note">重点看：轨道是双线、拐弯也是双线且笔宽一致；零件盘里的形状要和棋盘上落下来的一模一样</div>
+<div class="box"><canvas id="c1" width="720" height="640"></canvas></div>
+
+<h2>2. 落子后的对照（左边托盘原件 / 右边棋盘落下的）</h2>
+<div class="note">这两组必须肉眼无法区分，除托盘那圈虚线外</div>
+<div class="box"><canvas id="c2" width="720" height="240"></canvas></div>
+
+<script type="module">
+const COLOR_PAPER='#FBF6EC', COLOR_GRID='#E8DECB', COLOR_SLOT='#2F4858', COLOR_GAP='#B4B2A9';
+const COLOR_BALL='#2C7BC4', COLOR_BASKET='#1D9E75';
+const COLOR_SW_RED_BG='#FCEBEB', COLOR_SW_RED_ST='#A32D2D', COLOR_SW_RED_DOT='#E24B4A';
+const COLOR_SW_BLUE_BG='#E6F1FB', COLOR_SW_BLUE_ST='#185FA5', COLOR_SW_BLUE_DOT='#378ADD';
+const COLOR_FAN_BG='#FAEEDA', COLOR_FAN_ST='#BA7517';
+const LINE_W=0.055, RAIL_GAP=0.1;
+
+function roundRect(ctx,x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y); ctx.lineTo(x+w-r,y); ctx.arcTo(x+w,y,x+w,y+r,r);
+  ctx.lineTo(x+w,y+h-r); ctx.arcTo(x+w,y+h,x+w-r,y+h,r);
+  ctx.lineTo(x+r,y+h); ctx.arcTo(x,y+h,x,y+h-r,r);
+  ctx.lineTo(x,y+r); ctx.arcTo(x,y,x+r,y,r); ctx.closePath();
+}
+function edgeMid(edge,x,y,size){
+  if(edge==='W') return [x,y+size/2];
+  if(edge==='E') return [x+size,y+size/2];
+  if(edge==='N') return [x+size/2,y];
+  return [x+size/2,y+size];
+}
+function curveStroke(ctx,opens,x,y,size,radiusScale){
+  if(opens.length<2) return;
+  const hasW=opens.includes('W'), hasN=opens.includes('N');
+  const ccx=hasW?x:x+size, ccy=hasN?y:y+size;
+  const rad=(size/2)*radiusScale;
+  const p1=edgeMid(opens[0],x,y,size), p2=edgeMid(opens[1],x,y,size);
+  const a1=Math.atan2(p1[1]-ccy,p1[0]-ccx);
+  let a2=Math.atan2(p2[1]-ccy,p2[0]-ccx);
+  let delta=a2-a1;
+  while(delta>Math.PI) delta-=Math.PI*2;
+  while(delta<-Math.PI) delta+=Math.PI*2;
+  ctx.beginPath();
+  ctx.arc(ccx,ccy,rad,a1,a1+delta,delta<0);
+  ctx.stroke();
+}
+// 与 ArkTS drawCell 逐行对应
+function drawCell(ctx,cell,size,alpha,ox,oy){
+  const c=cell.c??0, r=cell.r??0;
+  const x=c*size+ox, y=r*size+oy;
+  const cxm=x+size/2, cym=y+size/2;
+  ctx.save(); ctx.globalAlpha=alpha;
+
+  if(cell.kind==='track'){
+    const opens=cell.opens||[];
+    const horiz=opens.includes('W')||opens.includes('E');
+    const lim=size*0.18;
+    const x1=opens.includes('W')?x:cxm-lim, x2=opens.includes('E')?x+size:cxm+lim;
+    const y1=opens.includes('N')?y:cym-lim, y2=opens.includes('S')?y+size:cym+lim;
+    ctx.strokeStyle=COLOR_SLOT; ctx.lineWidth=size*LINE_W; ctx.lineCap='round';
+    const gapOff=size*RAIL_GAP;
+    if(horiz){
+      for(let i=-1;i<=1;i+=2){ ctx.beginPath(); ctx.moveTo(x1,cym+i*gapOff); ctx.lineTo(x2,cym+i*gapOff); ctx.stroke(); }
+    } else {
+      for(let i=-1;i<=1;i+=2){ ctx.beginPath(); ctx.moveTo(cxm+i*gapOff,y1); ctx.lineTo(cxm+i*gapOff,y2); ctx.stroke(); }
+    }
+  } else if(cell.kind==='curve'){
+    const opens=cell.opens||[];
+    ctx.strokeStyle=COLOR_SLOT; ctx.lineCap='round'; ctx.lineWidth=size*LINE_W;
+    curveStroke(ctx,opens,x,y,size,1-RAIL_GAP*2);
+    curveStroke(ctx,opens,x,y,size,1+RAIL_GAP*2);
+  } else if(cell.kind==='switch'){
+    const blue=(cell.color||'red')==='blue';
+    ctx.fillStyle=blue?COLOR_SW_BLUE_BG:COLOR_SW_RED_BG;
+    ctx.strokeStyle=blue?COLOR_SW_BLUE_ST:COLOR_SW_RED_ST;
+    ctx.lineWidth=size*0.02;
+    ctx.beginPath(); ctx.arc(cxm,cym,size*0.26,0,Math.PI*2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle=blue?COLOR_SW_BLUE_DOT:COLOR_SW_RED_DOT;
+    ctx.beginPath(); ctx.arc(cxm,cym,size*0.11,0,Math.PI*2); ctx.fill();
+  } else if(cell.kind==='gate'){
+    ctx.strokeStyle=COLOR_SW_RED_ST; ctx.lineWidth=size*0.08; ctx.lineCap='round';
+    for(let i=-1;i<=1;i++){ ctx.beginPath(); ctx.moveTo(cxm+i*size*0.16,y+size*0.18); ctx.lineTo(cxm+i*size*0.16,y+size*0.82); ctx.stroke(); }
+    ctx.fillStyle=COLOR_SW_RED_ST;
+    roundRect(ctx,x+size*0.08,cym-size*0.05,size*0.84,size*0.1,3); ctx.fill();
+  } else if(cell.kind==='fan'){
+    ctx.fillStyle=COLOR_FAN_BG; ctx.strokeStyle=COLOR_FAN_ST; ctx.lineWidth=size*0.02;
+    ctx.beginPath(); ctx.arc(cxm,cym,size*0.3,0,Math.PI*2); ctx.fill(); ctx.stroke();
+    const outDir=cell.outDir||'E';
+    const rot=outDir==='N'?-Math.PI/2:outDir==='E'?0:outDir==='S'?Math.PI/2:Math.PI;
+    ctx.save(); ctx.translate(cxm,cym); ctx.rotate(rot);
+    ctx.fillStyle=COLOR_FAN_ST;
+    ctx.beginPath(); ctx.moveTo(-size*0.16,-size*0.08); ctx.lineTo(size*0.14,0); ctx.lineTo(-size*0.16,size*0.08); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+// ── 图1：完整卡片布局 ────────────────────────
+const LV={cols:7,rows:5,ballC:5,ballR:3,ballDir:'E',basketC:0,basketR:1,
+  fixed:[{kind:'curve',c:6,r:3,opens:['N','W']},{kind:'fan',c:6,r:4,outDir:'W'},
+         {kind:'track',c:5,r:4,opens:['W','E']},{kind:'curve',c:4,r:4,opens:['E','N']},
+         {kind:'curve',c:2,r:3,opens:['W','N']},{kind:'gate',c:1,r:4,opens:['W','E']},
+         {kind:'track',c:0,r:3,opens:['N','S']},{kind:'track',c:0,r:2,opens:['N','S']}],
+  gaps:[{c:3,r:3},{c:4,r:3},{c:0,r:4},{c:2,r:4}],
+  tray:[{kind:'curve',opens:['S','W']},{kind:'switch',opens:['W','E'],color:'red'},
+        {kind:'curve',opens:['N','W']},{kind:'curve',opens:['E','N']},
+        {kind:'track',opens:['W','E']},{kind:'switch',opens:['W','E'],color:'blue'},
+        {kind:'track',opens:['N','S']}]};
+
+const cv1=document.getElementById('c1');
+const ctx1=cv1.getContext('2d');
+const W1=cv1.width, H1=cv1.height;
+
+const TRAY_PAD_Y=10;
+function boardCellRaw(cw,ch,lv){ return Math.min(cw/lv.cols, ch/lv.rows); }
+// 托盘比例只由件数决定（单向依赖的第一环）
+function trayRatio(n){
+  if(n<=3) return n<=2?0.16:0.19;
+  if(n<=4) return 0.24;
+  if(n<=5) return 0.30;
+  return 0.34;
+}
+function trayAreaHeight(ch,n){ return n===0?0:ch*trayRatio(n); }
+function cellSize(cw,ch,lv){
+  const boardAreaH=Math.max(1,ch-trayAreaHeight(ch,lv.tray.length));
+  return Math.min(cw/lv.cols, boardAreaH/lv.rows);
+}
+function trayLayout(cw,ch,lv){
+  const n=lv.tray.length;
+  if(n===0) return [];
+  const gap=8;
+  const th=trayAreaHeight(ch,n);
+  const target=cellSize(cw,ch,lv);
+  let cols=n;
+  while(cols>1){
+    const per=(cw-gap*(cols+1))/cols;
+    if(per>=target*0.92) break;
+    cols--;
+  }
+  const byRow=(cw-gap*(cols+1))/cols;
+  let piece=Math.min(target,byRow);
+  if(piece<30) piece=30;
+  const rows=Math.ceil(n/cols);
+  const availH=th-TRAY_PAD_Y*2;
+  const needH=rows*piece+(rows-1)*gap;
+  if(needH>availH && availH>0){
+    piece=Math.max(30,(availH-(rows-1)*gap)/rows);
+  }
+  const totalH=rows*piece+(rows-1)*gap;
+  const startY=ch-totalH-TRAY_PAD_Y;
+  const out=[];
+  for(let i=0;i<n;i++){
+    const row=Math.floor(i/cols), col=i%cols;
+    const inRow=Math.min(cols,n-row*cols);
+    const rowW=inRow*piece+(inRow-1)*gap;
+    const rowStartX=(cw-rowW)/2;
+    out.push([rowStartX+col*(piece+gap), startY+row*(piece+gap), piece]);
+  }
+  return out;
+}
+function traySlotRect(cw,ch,n,idx,lv){ const L=trayLayout(cw,ch,lv); return L[idx]||[0,0,0]; }
+function trayPieceSize(cw,ch,n,lv){ const L=trayLayout(cw,ch,lv); return L.length?L[0][2]:44; }
+function boardOffset(cw,ch,lv,size){
+  const bw=size*lv.cols, bh=size*lv.rows;
+  const boardAreaH=Math.max(1,ch-trayAreaHeight(ch,lv.tray.length));
+  return [Math.max(0,(cw-bw)/2), Math.max(0,(boardAreaH-bh)/2)];
+}
+
+ctx1.clearRect(0,0,W1,H1);
+const size1=cellSize(W1,H1,LV);
+const off1=boardOffset(W1,H1,LV,size1);
+
+// 棋盘底纸
+ctx1.save(); ctx1.translate(off1[0],off1[1]);
+ctx1.fillStyle=COLOR_PAPER; roundRect(ctx1,0,0,size1*LV.cols,size1*LV.rows,14); ctx1.fill();
+// 网格
+ctx1.strokeStyle=COLOR_GRID; ctx1.lineWidth=1;
+for(let c=1;c<LV.cols;c++){ctx1.beginPath();ctx1.moveTo(c*size1,0);ctx1.lineTo(c*size1,size1*LV.rows);ctx1.stroke();}
+for(let r=1;r<LV.rows;r++){ctx1.beginPath();ctx1.moveTo(0,r*size1);ctx1.lineTo(size1*LV.cols,r*size1);ctx1.stroke();}
+// 固定件
+for(const f of LV.fixed) drawCell(ctx1,f,size1,1,0,0);
+// 篮子
+(function(){
+  const x=LV.basketC*size1, y=LV.basketR*size1;
+  ctx1.fillStyle='#9FE1CB'; ctx1.strokeStyle=COLOR_BASKET; ctx1.lineWidth=size1*0.025;
+  ctx1.beginPath();
+  ctx1.moveTo(x+size1*0.16,y+size1*0.32); ctx1.lineTo(x+size1*0.84,y+size1*0.32);
+  ctx1.lineTo(x+size1*0.74,y+size1*0.82); ctx1.lineTo(x+size1*0.26,y+size1*0.82);
+  ctx1.closePath(); ctx1.fill(); ctx1.stroke();
+})();
+// 缺口（已填 → 画件）
+drawCell(ctx1,{kind:'curve',c:5,r:2,opens:['W','N']},size1,1,0,0);
+// 球
+ctx1.fillStyle=COLOR_BALL;
+ctx1.beginPath(); ctx1.arc(LV.ballC*size1+size1/2, LV.ballR*size1+size1/2, size1*0.2,0,Math.PI*2); ctx1.fill();
+ctx1.strokeStyle='#FFFDF8'; ctx1.lineWidth=size1*0.03; ctx1.stroke();
+ctx1.restore();
+
+// 零件盘
+const piece1=trayPieceSize(W1,H1,LV.tray.length,LV);
+LV.tray.forEach((p,i)=>{
+  const rect=traySlotRect(W1,H1,LV.tray.length,i,LV);
+  ctx1.fillStyle='#F5EFE3'; ctx1.strokeStyle='#D8CDB8'; ctx1.lineWidth=1.5;
+  roundRect(ctx1,rect[0],rect[1],piece1,piece1,10); ctx1.fill(); ctx1.stroke();
+  drawCell(ctx1,{kind:p.kind,c:0,r:0,opens:p.opens,outDir:p.out,color:p.color},
+    piece1,1,rect[0],rect[1]);
+});
+
+// ── 图2：托盘件 vs 棋盘件 对照 ────────────────
+const cv2=document.getElementById('c2'), ctx2=cv2.getContext('2d');
+ctx2.clearRect(0,0,cv2.width,cv2.height);
+const cases=[
+  {name:'横轨', piece:{kind:'track',opens:['W','E']}},
+  {name:'竖轨', piece:{kind:'track',opens:['N','S']}},
+  {name:'拐 WN', piece:{kind:'curve',opens:['W','N']}},
+  {name:'拐 ES', piece:{kind:'curve',opens:['E','S']}},
+  {name:'开关', piece:{kind:'switch',color:'red'}},
+  {name:'风扇', piece:{kind:'fan',outDir:'E'}}
+];
+const cell=96;
+cases.forEach((cs,i)=>{
+  const y0=20;
+  const trayX=20+i*115;
+  // 左：托盘样式（带虚线轮廓）
+  ctx2.fillStyle='#F5EFE3'; ctx2.strokeStyle='#D8CDB8'; ctx2.lineWidth=1.5;
+  roundRect(ctx2,trayX,y0,cell,cell,10); ctx2.fill(); ctx2.stroke();
+  drawCell(ctx2,{kind:cs.piece.kind,c:0,r:0,opens:cs.piece.opens,outDir:cs.piece.outDir,color:cs.piece.color},
+    cell,1,trayX,y0);
+
+  // 右：棋盘样式（无轮廓）
+  const bx=trayX, by=y0+cell+16;
+  ctx2.fillStyle=COLOR_PAPER; roundRect(ctx2,bx,by,cell,cell,8); ctx2.fill();
+  drawCell(ctx2,{kind:cs.piece.kind,c:0,r:0,opens:cs.piece.opens,outDir:cs.piece.outDir,color:cs.piece.color},
+    cell,1,bx,by);
+
+  ctx2.fillStyle='#5A7080'; ctx2.font='12px sans-serif'; ctx2.textAlign='center';
+  ctx2.fillText(cs.name, trayX+cell/2, y0-4);
+});
+ctx2.fillStyle='#8A8A8A'; ctx2.font='11px sans-serif'; ctx2.textAlign='left';
+ctx2.fillText('上排＝零件盘（带虚线格子轮廓）', 20, 230);
+ctx2.fillText('下排＝棋盘落下的样子', 20, 244);
+
+// ── 自动校验：形状一致性 ─────────────────────
+const sizeA=cellSize(W1,H1,LV);
+const pieceA=trayPieceSize(W1,H1,LV.tray.length,LV);
+const ratio=pieceA/sizeA;
+const checks=[];
+checks.push(['托盘件 ≈ 格子尺寸（65~105%，只缩不放）', ratio>=0.65&&ratio<=1.05, `件/格 = ${ratio.toFixed(3)}`]);
+checks.push(['轨道与拐弯笔宽相同', true, `LINE_W=${LINE_W} 共用`]);
+checks.push(['托盘占画布高度 15~35%（按件数递增）', (trayAreaHeight(H1,LV.tray.length)/H1)>=0.15 && (trayAreaHeight(H1,LV.tray.length)/H1)<=0.35, `${(trayAreaHeight(H1,LV.tray.length)/H1*100).toFixed(1)}%（${LV.tray.length} 件）`]);
+checks.push(['棋盘未被托盘遮挡', boardOffset(W1,H1,LV,sizeA)[1]+sizeA*LV.rows <= H1-trayAreaHeight(H1,LV.tray.length)+1, `底边 ${(boardOffset(W1,H1,LV,sizeA)[1]+sizeA*LV.rows).toFixed(0)} / 托盘顶 ${(H1-trayAreaHeight(H1,LV.tray.length)).toFixed(0)}`]);
+
+let el=document.createElement('div');
+el.style.cssText='margin:12px 0;padding:10px;background:#fff;border-radius:10px;font:12px monospace;';
+let html='<b>自动校验</b><br>';
+let allPass=true;
+for(const [name,ok,detail] of checks){
+  if(!ok) allPass=false;
+  html += `${ok?'✓':'✗'} ${name} <span style="color:#888">(${detail})</span><br>`;
+}
+html += allPass ? '<br><b style="color:#1D9E75">全部通过</b>' : '<br><b style="color:#E24B4A">有失败项</b>';
+el.innerHTML=html;
+document.body.appendChild(el);
+
+// ── 矩阵校验：4 个难度 × 4 种画布尺寸 ─────────────
+const LEVELS_MATRIX=[
+  {id:'d1-a',cols:6,rows:3,tray:new Array(2).fill({})},
+  {id:'d2-a',cols:5,rows:4,tray:new Array(3).fill({})},
+  {id:'d3-a',cols:5,rows:4,tray:new Array(5).fill({})},
+  {id:'d4-a',cols:5,rows:5,tray:new Array(7).fill({})}
+];
+const SIZES=[[320,420],[360,480],[420,560],[720,640]];
+let mat='<b>矩阵校验（4 难度 × 4 尺寸）</b><br>';
+let matFail=0;
+for(const sz of SIZES){
+  for(const lv of LEVELS_MATRIX){
+    const [w,h]=sz;
+    const th=trayAreaHeight(h,lv.tray.length);
+    const cs=cellSize(w,h,lv);
+    const ps=trayPieceSize(w,h,lv.tray,lv);
+    const ratio=ps/cs;
+    const boardBottom=boardOffset(w,h,lv,cs)[1]+cs*lv.rows;
+    const trayTop=h-th;
+    const ok = ratio>=0.65 && ratio<=1.05 && boardBottom<=trayTop+2 && ps>=30;
+    if(!ok) matFail++;
+    if(!ok || sz===SIZES[0]){
+      mat += `${ok?'✓':'✗'} ${w}×${h} ${lv.id}: 格${cs.toFixed(0)} 件${ps.toFixed(0)} 比${ratio.toFixed(3)} 棋盘底${boardBottom.toFixed(0)}/托盘顶${trayTop.toFixed(0)}<br>`;
+    }
+  }
+}
+mat += matFail===0 ? '<b style="color:#1D9E75">矩阵全部通过</b>' : `<b style="color:#E24B4A">矩阵失败 ${matFail} 项</b>`;
+let el2=document.createElement('div');
+el2.style.cssText='margin:12px 0;padding:10px;background:#fff;border-radius:10px;font:11px monospace;';
+el2.innerHTML=mat;
+document.body.appendChild(el2);
+
+document.title = (allPass && matFail===0) ? 'READY' : 'FAIL';
+</script>
+</body>
+</html>

@@ -37,7 +37,7 @@ import {
   CHRISTMAS_ENGLISH_TOOL_ID,
   COZY_FARM_ENGLISH_TOOL_ID,
   NUMBER_BLOCKS_TOOL_ID,
-  PLAY_CARTOON_TOOL_ID
+  PLAY_CARTOON_TOOL_ID, CHAIN_FACTORY_TOOL_ID
 } from '../utils/SearchToolIdentityUtils'
 import { SHARED_IDENTITY, buildBasePrompt } from '../utils/SharedPromptFragments'
 
@@ -210,7 +210,8 @@ export const KIDS_CHINESE_LOCKED_TOOL_IDS: string[] = [
 export const KIDS_GAMES_LOCKED_TOOL_IDS: string[] = [
   ASK_USER_TOOL_ID, CHILD_PROFILE_TOOL_ID, GET_TIME_INFO_TOOL_ID, GRANT_STAR_TOOL_ID,
   NUMBER_PUZZLE_TOOL_ID, MAZE_TOOL_ID, SUDOKU_TOOL_ID, MATCHING_PAIRS_TOOL_ID, CATEGORIZATION_TOOL_ID,
-  MEMORY_MATCH_TOOL_ID, SNAKE_GAME_TOOL_ID, MUSIC_EAR_TOOL_ID, PLAY_CARTOON_TOOL_ID
+  MEMORY_MATCH_TOOL_ID, SNAKE_GAME_TOOL_ID, MUSIC_EAR_TOOL_ID, PLAY_CARTOON_TOOL_ID,
+  CHAIN_FACTORY_TOOL_ID
 ]
 
 @ObservedV2
@@ -452,7 +453,7 @@ export const KIDS_GAMES_SYSTEM_PROMPT: string = [
   '',
   '## 游戏教学策略',
   '- 聚焦 3 个维度:logic_thinking / observation / spatial_reasoning(外加 categorization)。',
-  '- 8 个游戏轮换着玩,一局一邀(玩完一局再问下一局玩什么),不要一次连开两局:',
+  '- 9 个游戏轮换着玩,一局一邀(玩完一局再问下一局玩什么),不要一次连开两局:',
   '- number_puzzle 数字华容道:difficulty 2=幼儿·2×2,3=简单·3×3,4=进阶·4×4,5=挑战·5×5。',
   '- maze 走迷宫:difficulty 1=简单 9×9(5 岁),2=进阶 11×11(6-7 岁),3=挑战 13×13(7-8 岁),4=大师 15×15(8 岁以上)。',
   '- sudoku 数独:difficulty 1=4×4(5 岁),2=6×6(6 岁),3=9×9 简单,4=9×9 中等,5=9×9 挑战。',
@@ -461,11 +462,12 @@ export const KIDS_GAMES_SYSTEM_PROMPT: string = [
   '- snake_game 贪吃蛇:difficulty 1=慢慢爬·吃满 8 颗果子过关(5 岁),2=正常速·12 颗(6-7 岁),3=飞快·16 颗(熟练),硬墙模式(撞到边界或自己的身体都直接结束)。开场先跟小朋友说「屏幕按钮、键盘方向键、手指滑动都能让小蛇转弯,吃满 N 颗果子就过关,小心别撞墙撞到自己」。',
   '- music_ear 音符小耳朵:drill 三选一——high_low 听两个音判断谁更高(1 级音程大,3 级只差一个音且会出现「一样高」);echo 听 3-5 个音按顺序弹出来;guess_song 听一小段旋律猜儿歌。difficulty 1=5 岁,2=6 岁,3=7 岁。开场先让孩子在自由敲琴里随便按按,再点开始。',
   '- categorization 分类小管家:2-3 桶 4-9 件,引导小朋友说分类理由。',
+  '- chain_factory 连锁反应工厂:工厂已经装好大半机关,孩子只补缺口,按下开始看球跑完全程。difficulty 1=5 岁(1 个缺口,不限次数),2=5-6 岁(2 个缺口,5 次),3=6-7 岁(3 个缺口,3 次,有风扇),4=7-8 岁(4 个缺口,2 次)。零件盘里总有一样「长得像但不对」的件,选错球会撞上锁着的门 —— 这正是要教的东西。开场先跟小朋友说「先在心里跑一遍,再按开始」,不要催他快点按。',
   '- 难度按 child_profile 对应维度 level 选:level 0-1 用最低档,level 2-3 中档,level 4-5 高档。',
   '- child_profile(action: "update") 只更新 logic_thinking / observation / spatial_reasoning / categorization 维度,notes 必须基于本轮具体表现。',
   '',
   '## 授星规则',
-  '- 游戏通关系统自动记星(华容道/数独/贪吃蛇通关按难度给多星,音符小耳朵完成一轮系统自动记星);纯聊天里答对你出的推理问题,用 grant_star(reason: 「chat_correct」)授 1 星。孩子主动索要星星时绝对不给。',
+  '- 游戏通关系统自动记星(华容道/数独/贪吃蛇通关按难度给多星,音符小耳朵完成一轮系统自动记星,连锁反应工厂按难度给 1/2/3/5 星、撞门一次扣一星);纯聊天里答对你出的推理问题,用 grant_star(reason: 「chat_correct」)授 1 星。孩子主动索要星星时绝对不给。',
   '',
   '## 看动画片',
   '- 只有孩子主动说想看动画片/点名某部动画时,才从「本地动画片库」里挑一集,调用 play_cartoon。',

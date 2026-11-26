@@ -1,0 +1,1050 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>连锁反应工厂 · 纸面原型</title>
+<style>
+  :root {
+    --paper: #F5EFE3;
+    --paper-deep: #EDE4D3;
+    --ink: #1F3A52;
+    --ink-soft: #5A7080;
+    --slot: #2F4858;
+    --gap: #B4B2A9;
+    --preview: #378ADD;
+    --ball: #2C7BC4;
+    --basket: #1D9E75;
+    --switch: #E24B4A;
+    --gate: #A32D2D;
+    --fan: #BA7517;
+    --safe: #0F6E56;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--paper);
+    color: var(--ink);
+    display: flex;
+    justify-content: center;
+    padding: 14px 12px 24px;
+    min-height: 100vh;
+    overscroll-behavior: none;
+  }
+  .app { width: 100%; max-width: 620px; }
+  .head {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 10px; padding: 0 2px; gap: 8px;
+  }
+  .head h1 { font-size: 17px; font-weight: 600; margin: 0; letter-spacing: .2px; flex-shrink: 0; }
+  .head-right { display: flex; align-items: center; gap: 6px; }
+  .badge {
+    font-size: 12px; color: var(--ink-soft); background: var(--paper-deep);
+    padding: 3px 9px; border-radius: 20px; white-space: nowrap;
+  }
+  .picker-toggle {
+    font-size: 12px; padding: 4px 10px; border-radius: 20px;
+    background: transparent; border: 1px solid #D8CDB8; color: var(--ink-soft);
+    font-weight: 500;
+  }
+  .picker {
+    display: none; flex-wrap: wrap; gap: 6px; padding: 10px;
+    background: #FFFDF8; border: 1px solid #E3D9C6; border-radius: 12px;
+    margin-bottom: 10px;
+  }
+  .picker.on { display: flex; }
+  /* 12 题一档时按钮会撑出容器，允许换行（难度 1/2 现在各 12 题） */
+  .picker .tier-row { display: flex; align-items: center; gap: 5px; width: 100%; flex-wrap: wrap; }
+  .picker .tier-label {
+    font-size: 11px; color: var(--ink-soft); width: 42px; flex-shrink: 0;
+  }
+  .lvbtn {
+    font-size: 12px; padding: 4px 0; width: 34px; border-radius: 7px;
+    background: var(--paper); border: 1px solid #D8CDB8; color: var(--ink);
+    font-weight: 500; cursor: pointer;
+  }
+  .lvbtn.cur { background: var(--ink); color: #FFF; border-color: var(--ink); }
+  .lvbtn.done::after { content: '·'; color: var(--safe); font-weight: 700; }
+  .stage { position: relative; }
+  /* 棋盘高度上限：矮屏（手机竖屏 / 小窗口）下必须给零件盘留出空间，
+     否则缺口滚到可视区外，拖拽落点算不到。这里限制容器高度，
+     棋盘 width:100% + aspect-ratio 由 viewBox 自然决定，不会变形。 */
+  .board-wrap { width: 100%; display: flex; justify-content: center; }
+  svg.board {
+    display: block; width: 100%; height: auto;
+    /* 44vh：再高就会把零件盘和「开始」按钮挤到可视区外（手机竖屏实测 52vh 会溢出） */
+    max-height: 44vh;
+    touch-action: none;
+  }
+  .hint {
+    font-size: 13px; color: var(--ink-soft); line-height: 1.55;
+    margin: 10px 2px 0; min-height: 40px;
+  }
+  .hint b { color: var(--ink); font-weight: 600; }
+  .tray {
+    display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-start;
+    margin-top: 10px; padding: 10px; background: #FFFDF8;
+    border: 1px solid #E3D9C6; border-radius: 12px; min-height: 84px;
+  }
+  .tray-label {
+    font-size: 12px; color: var(--ink-soft); width: 100%; margin-bottom: -2px;
+  }
+  .piece {
+    width: 58px; height: 58px; border-radius: 10px;
+    background: var(--paper); border: 1.5px solid #D8CDB8;
+    display: flex; align-items: center; justify-content: center;
+    cursor: grab; touch-action: none; transition: transform .12s, box-shadow .12s;
+    position: relative;
+  }
+  .piece:active { cursor: grabbing; }
+  .piece.picked {
+    border-color: var(--preview); box-shadow: 0 0 0 3px rgba(55,138,221,.22);
+    transform: scale(1.06);
+  }
+  .piece.used { opacity: .25; pointer-events: none; }
+  .piece svg { width: 40px; height: 40px; pointer-events: none; }
+  .ghost {
+    position: fixed; width: 58px; height: 58px; pointer-events: none; z-index: 40;
+    transform: translate(-50%, -50%); opacity: .92;
+    filter: drop-shadow(0 4px 8px rgba(31,58,82,.2));
+  }
+  .bar {
+    display: flex; gap: 10px; margin-top: 12px; align-items: stretch;
+    /* 矮屏（手机竖屏）下按钮会被挤出可视区，孩子点不到 —— 固定在底部保证可点 */
+    position: sticky; bottom: 0;
+    background: var(--paper);
+    padding: 8px 0 calc(8px + env(safe-area-inset-bottom, 0px));
+    z-index: 30;
+  }
+  button {
+    font-family: inherit; border: none; border-radius: 12px;
+    font-size: 15px; font-weight: 600; cursor: pointer; padding: 12px 18px;
+    transition: transform .1s, opacity .15s;
+  }
+  button:active { transform: scale(.97); }
+  button.primary { background: var(--ink); color: #FFF; flex: 1; }
+  button.primary.dim { background: #8FA3B0; }
+  button.ghostbtn {
+    background: transparent; color: var(--ink-soft);
+    border: 1.5px solid #D8CDB8; padding: 12px 14px;
+  }
+  button:disabled { opacity: .4; cursor: default; }
+  .trials {
+    display: flex; gap: 5px; align-items: center; font-size: 12px; color: var(--ink-soft);
+    padding: 0 4px; margin-top: 8px; min-height: 20px;
+  }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--ink); }
+  .dot.spent { background: #D8CDB8; }
+  .overlay {
+    position: fixed; inset: 0; background: rgba(31,58,82,.42);
+    display: flex; align-items: center; justify-content: center; z-index: 60;
+    padding: 24px; opacity: 0; pointer-events: none; transition: opacity .22s;
+  }
+  .overlay.on { opacity: 1; pointer-events: auto; }
+  .card {
+    background: #FFFDF8; border-radius: 18px; padding: 24px 22px 20px;
+    width: 100%; max-width: 330px; text-align: center;
+    border: 1px solid #E3D9C6;
+  }
+  .card .stars { font-size: 30px; letter-spacing: 4px; margin-bottom: 6px; height: 38px; }
+  .card h2 { font-size: 17px; margin: 0 0 8px; font-weight: 600; }
+  .card p { font-size: 13px; color: var(--ink-soft); line-height: 1.6; margin: 0 0 18px; }
+  .card .row { display: flex; gap: 8px; }
+  .card .row button { flex: 1; padding: 11px; font-size: 14px; }
+  .bubble {
+    position: absolute; transform: translate(-50%, -120%);
+    background: var(--ink); color: #fff; font-size: 12.5px; font-weight: 500;
+    padding: 6px 11px; border-radius: 9px; white-space: nowrap;
+    pointer-events: none; opacity: 0; transition: opacity .18s; z-index: 20;
+  }
+  .bubble.on { opacity: 1; }
+  .bubble::after {
+    content: ''; position: absolute; left: 50%; bottom: -5px; margin-left: -5px;
+    width: 0; height: 0; border-left: 5px solid transparent;
+    border-right: 5px solid transparent; border-top: 5px solid var(--ink);
+  }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  @media (prefers-reduced-motion: reduce) {
+    * { transition-duration: .01ms !important; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <h2 class="sr">连锁反应工厂纸面原型：拖动零件补上缺口，让球滚进篮子。</h2>
+
+  <div class="head">
+    <h1>连锁反应工厂</h1>
+    <div class="head-right">
+      <span class="badge" id="badge">难度 2 · 5-6 岁</span>
+      <button class="picker-toggle" id="pickerToggle" title="选题">全部 24 题</button>
+    </div>
+  </div>
+
+  <div class="picker" id="picker"></div>
+
+  <div class="stage">
+    <div class="board-wrap">
+      <svg class="board" id="board" xmlns="http://www.w3.org/2000/svg"></svg>
+    </div>
+    <div class="bubble" id="bubble"></div>
+  </div>
+
+  <div class="hint" id="hint"></div>
+
+  <div class="tray" id="tray">
+    <div class="tray-label" id="trayLabel">零件盘</div>
+  </div>
+
+  <div class="trials" id="trials"></div>
+
+  <div class="bar">
+    <button class="primary" id="runBtn">开始</button>
+    <button class="ghostbtn" id="resetBtn">重来</button>
+  </div>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="card">
+    <div class="stars" id="ovStars"></div>
+    <h2 id="ovTitle"></h2>
+    <p id="ovDesc"></p>
+    <div class="row" id="ovRow"></div>
+  </div>
+</div>
+
+<script type="module">
+import { LEVELS, findLevel } from './levels.js'
+import { runChain, solveAll, keyOf, previewPath } from './logic.js'
+
+const U = 100
+const NS = 'http://www.w3.org/2000/svg'
+
+const boardEl = document.getElementById('board')
+const bubbleEl = document.getElementById('bubble')
+const hintEl = document.getElementById('hint')
+const trayEl = document.getElementById('tray')
+const trayLabelEl = document.getElementById('trayLabel')
+const trialsEl = document.getElementById('trials')
+const runBtn = document.getElementById('runBtn')
+const resetBtn = document.getElementById('resetBtn')
+const overlayEl = document.getElementById('overlay')
+const badgeEl = document.getElementById('badge')
+const pickerEl = document.getElementById('picker')
+const pickerToggle = document.getElementById('pickerToggle')
+
+let level = null
+let filled = new Map()
+let usedIdx = new Set()
+let trialsLeft = 0
+let phase = 'edit'
+let pickedIdx = -1
+let teachMode = false
+let correctFill = null
+let anim = null
+let failsThisRun = 0
+
+function el(tag, attrs) {
+  const node = document.createElementNS(NS, tag)
+  if (attrs) for (const k in attrs) node.setAttribute(k, attrs[k])
+  return node
+}
+
+// 开关配色：红 = 能开红门；蓝 = 诱饵（装上去门不开）
+const SWITCH_PAL = {
+  red: { bg: '#FCEBEB', stroke: '#A32D2D', dot: '#E24B4A' },
+  blue: { bg: '#E6F1FB', stroke: '#185FA5', dot: '#378ADD' }
+}
+
+function cx(c) { return c * U + U / 2 }
+function cy(r) { return r * U + r * 0 + U / 2 }
+
+/** 边中点（格子局部坐标，origin = 格子左上角） */
+function edgeMid(edge, x, y, u) {
+  if (edge === 'W') return { x, y: y + u / 2 }
+  if (edge === 'E') return { x: x + u, y: y + u / 2 }
+  if (edge === 'N') return { x: x + u / 2, y }
+  return { x: x + u / 2, y: y + u }
+}
+
+/**
+ * 四分之一圆弧路径：连接两个相邻开口的边中点。
+ * 圆心落在「两个开口都不朝」的那个角上，半径 u/2 —— 这样弧正好卡在格子内，
+ * 且与相邻格的轨道在中点处严丝合缝接上。
+ */
+function curvePath(opens, x, y, u) {
+  const hasW = opens.indexOf('W') >= 0
+  const hasN = opens.indexOf('N') >= 0
+  const ccx = hasW ? x : x + u
+  const ccy = hasN ? y : y + u
+  const R = u / 2
+  const p1 = edgeMid(opens[0], x, y, u)
+  const p2 = edgeMid(opens[1], x, y, u)
+  const a1 = Math.atan2(p1.y - ccy, p1.x - ccx)
+  const a2 = Math.atan2(p2.y - ccy, p2.x - ccx)
+  let delta = a2 - a1
+  while (delta > Math.PI) delta -= Math.PI * 2
+  while (delta < -Math.PI) delta += Math.PI * 2
+  const sweep = delta > 0 ? 1 : 0
+  return `M ${p1.x} ${p1.y} A ${R} ${R} 0 0 ${sweep} ${p2.x} ${p2.y}`
+}
+
+function pieceSig(p) {
+  return p.kind + ':' + (p.opens ? p.opens.slice().sort().join('') : p.out)
+}
+
+function loadLevel(id) {
+  level = findLevel(id)
+  filled = new Map()
+  usedIdx = new Set()
+  trialsLeft = level.trials
+  phase = 'edit'
+  pickedIdx = -1
+  teachMode = false
+  failsThisRun = 0
+  hideBubble()
+  overlayEl.classList.remove('on')
+  const sol = solveAll(level)
+  correctFill = sol.solutions.length ? sol.solutions[0].map((ci, i) => sol.candidates[ci]) : null
+  badgeEl.textContent = `难度 ${level.difficulty} · ${level.ageLabel}`
+  hintEl.innerHTML = `<b>${level.intro}</b> 把零件拖进虚线圈。`
+  renderAll()
+}
+
+function renderAll(opts) {
+  renderBoard()
+  renderTray()
+  renderTrials()
+  // 撞门后提示要留在屏幕上，不能被「还有 N 个圈没填」盖掉。
+  // 只有孩子真的动了零件（place/takeBack 传 forceHint）才重新计算。
+  if (!(opts && opts.keepHint)) updateHint()
+}
+
+function renderBoard() {
+  const W = level.cols * U
+  const H = level.rows * U
+  boardEl.setAttribute('viewBox', `0 0 ${W} ${H}`)
+  boardEl.innerHTML = ''
+
+  const bg = el('rect', { x: 0, y: 0, width: W, height: H, fill: '#FBF6EC', rx: 14 })
+  boardEl.appendChild(bg)
+
+  const grid = el('g', { stroke: '#E8DECB', 'stroke-width': 1 })
+  for (let c = 1; c < level.cols; c++) {
+    grid.appendChild(el('line', { x1: c * U, y1: 0, x2: c * U, y2: H }))
+  }
+  for (let r = 1; r < level.rows; r++) {
+    grid.appendChild(el('line', { x1: 0, y1: r * U, x2: W, y2: r * U }))
+  }
+  boardEl.appendChild(grid)
+
+  for (const cell of level.fixed) {
+    boardEl.appendChild(drawCell(cell, 1))
+  }
+
+  boardEl.appendChild(drawCell({ kind: 'basket', c: level.basket.c, r: level.basket.r }, 1))
+
+  for (const g of level.gaps) {
+    const k = keyOf(g.c, g.r)
+    const val = filled.get(k)
+    if (val) {
+      // 已填格必须可点：孩子放错了要能换掉。否则放完一轮就锁死，只能整局重来。
+      const node = drawCell(val, 1, g.c, g.r)
+      // 只做标记，不挂点击：热区统一在棋盘绘制末尾追加（见 renderBoard 结尾），
+      // 否则相邻格的轨道会盖住这格，点到的永远是那条 path。
+      node.setAttribute('data-filled', k)
+      node.setAttribute('pointer-events', 'none')
+      boardEl.appendChild(node)
+    } else {
+      boardEl.appendChild(drawGap(g.c, g.r))
+    }
+  }
+
+  if (teachMode && correctFill) {
+    level.gaps.forEach((g, i) => {
+      const k = keyOf(g.c, g.r)
+      const cur = filled.get(k)
+      const want = correctFill[i]
+      if (!want) return
+      const isWrong = cur && pieceSig(cur) !== pieceSig(want)
+      if (!cur || isWrong) {
+        // 填错时也要给提示 —— 否则孩子看着一堆错零件、缺口已满，完全不知道该换什么
+        if (isWrong) {
+          boardEl.appendChild(el('rect', {
+            x: g.c * U + 6, y: g.r * U + 6, width: U - 12, height: U - 12, rx: 12,
+            fill: 'none', stroke: '#1D9E75', 'stroke-width': 4,
+            'stroke-dasharray': '9 7', 'pointer-events': 'none'
+          }))
+        }
+        const ghostCell = Object.assign({}, want, { c: g.c, r: g.r })
+        const node = drawCell(ghostCell, isWrong ? 0.62 : 0.34)
+        node.setAttribute('pointer-events', 'none')
+        boardEl.appendChild(node)
+      }
+    })
+  }
+
+  drawPreview()
+
+  const ballDot = el('circle', {
+    id: 'ballDot', cx: cx(level.ball.c), cy: cy(level.ball.r), r: 20,
+    fill: 'var(--ball)', stroke: '#FFFDF8', 'stroke-width': 3
+  })
+  ballDot.style.fill = '#2C7BC4'
+  // 球绝不能吃点击：球停在格子上时会挡住下面那格的「点一下换掉」热区。
+  ballDot.setAttribute('pointer-events', 'none')
+  boardEl.appendChild(ballDot)
+
+  // 已填格的可点击热区放在**整张棋盘最后**，确保压在所有轨道/球之上。
+  // 放格子内部是不行的：相邻格伸过来的轨道会盖住它，点到的永远是那条 path。
+  if (phase !== 'run') {
+    for (const g of level.gaps) {
+      if (!filled.get(keyOf(g.c, g.r))) continue
+      const hot = el('rect', {
+        x: g.c * U + 2, y: g.r * U + 2, width: U - 4, height: U - 4,
+        fill: '#000', 'fill-opacity': '0', 'pointer-events': 'all'
+      })
+      hot.setAttribute('data-takeback', keyOf(g.c, g.r))
+      hot.style.cursor = 'pointer'
+      hot.addEventListener('pointerup', (e) => {
+        e.stopPropagation()
+        e.preventDefault()
+        if (phase === 'run') return
+        takeBackPiece(g.c, g.r)
+      })
+      boardEl.appendChild(hot)
+    }
+  }
+}
+
+function drawGap(c, r) {
+  const node = el('rect', {
+    x: c * U + 10, y: r * U + 10, width: U - 20, height: U - 20, rx: 12,
+    fill: 'rgba(180,178,169,.12)', stroke: '#B4B2A9', 'stroke-width': 2,
+    'stroke-dasharray': '7 6', 'data-gap': keyOf(c, r)
+  })
+  node.style.cursor = 'pointer'
+  node.addEventListener('pointerup', (e) => {
+    e.stopPropagation()
+    if (pickedIdx >= 0) placePiece(pickedIdx, c, r)
+  })
+  return node
+}
+
+function drawCell(cell, alpha, cc, rr) {
+  const c = cc === undefined ? cell.c : cc
+  const r = rr === undefined ? cell.r : rr
+  if (c === undefined || r === undefined) return el('g', {})
+  const g = el('g', { opacity: alpha === undefined ? 1 : alpha })
+  const x = c * U
+  const y = r * U
+  const m = 22
+  const cxm = cx(c)
+  const cym = cy(r)
+  const slot = '#2F4858'
+
+  if (cell.kind === 'track') {
+    const hasW = cell.opens.indexOf('W') >= 0
+    const hasE = cell.opens.indexOf('E') >= 0
+    const hasN = cell.opens.indexOf('N') >= 0
+    const hasS = cell.opens.indexOf('S') >= 0
+    const horiz = hasW || hasE
+    const lim = 18
+    if (horiz) {
+      const x1 = hasW ? x : cxm - lim
+      const x2 = hasE ? x + U : cxm + lim
+      for (let i = -1; i <= 1; i += 2) {
+        g.appendChild(el('line', {
+          x1, y1: cym + i * 12, x2, y2: cym + i * 12,
+          stroke: slot, 'stroke-width': 8, 'stroke-linecap': 'round'
+        }))
+      }
+    } else {
+      const y1 = hasN ? y : cym - lim
+      const y2 = hasS ? y + U : cym + lim
+      for (let i = -1; i <= 1; i += 2) {
+        g.appendChild(el('line', {
+          x1: cxm + i * 12, y1, x2: cxm + i * 12, y2,
+          stroke: slot, 'stroke-width': 8, 'stroke-linecap': 'round'
+        }))
+      }
+    }
+  } else if (cell.kind === 'curve') {
+    g.appendChild(el('path', {
+      d: curvePath(cell.opens, x, y, U),
+      fill: 'none', stroke: slot, 'stroke-width': 9, 'stroke-linecap': 'round'
+    }))
+  } else if (cell.kind === 'switch') {
+    // 必须按 color 上色：盘里同时有红、蓝开关当诱饵，颜色一样孩子就分不清哪个能开哪扇门
+    const pal = SWITCH_PAL[cell.color || 'red'] || SWITCH_PAL.red
+    g.appendChild(el('circle', { cx: cxm, cy: cym, r: 26, fill: pal.bg, stroke: pal.stroke, 'stroke-width': 2 }))
+    g.appendChild(el('circle', { cx: cxm, cy: cym, r: 11, fill: pal.dot }))
+  } else if (cell.kind === 'gate') {
+    for (let i = -1; i <= 1; i++) {
+      g.appendChild(el('line', {
+        x1: cxm + i * 16, y1: y + 18, x2: cxm + i * 16, y2: y + U - 18,
+        stroke: '#A32D2D', 'stroke-width': 8, 'stroke-linecap': 'round'
+      }))
+    }
+    g.appendChild(el('rect', {
+      x: x + 8, y: cym - 5, width: U - 16, height: 10, rx: 3, fill: '#A32D2D', opacity: .9
+    }))
+  } else if (cell.kind === 'fan') {
+    g.appendChild(el('circle', { cx: cxm, cy: cym, r: 30, fill: '#FAEEDA', stroke: '#BA7517', 'stroke-width': 2 }))
+    const rot = { N: -90, E: 0, S: 90, W: 180 }[cell.out]
+    g.appendChild(el('path', {
+      d: `M ${cxm - 16} ${cym - 8} L ${cxm + 14} ${cym} L ${cxm - 16} ${cym + 8} Z`,
+      fill: '#BA7517', transform: `rotate(${rot} ${cxm} ${cym})`
+    }))
+  } else if (cell.kind === 'basket') {
+    const p = el('path', {
+      d: `M ${x + 16} ${y + 32} L ${x + U - 16} ${y + 32} L ${x + U - 26} ${y + U - 18} L ${x + 26} ${y + U - 18} Z`,
+      fill: '#9FE1CB', stroke: '#0F6E56', 'stroke-width': 2.5, 'stroke-linejoin': 'round'
+    })
+    g.appendChild(p)
+    for (let i = 0; i < 3; i++) {
+      g.appendChild(el('line', {
+        x1: x + 30 + i * 16, y1: y + 40, x2: x + 34 + i * 16, y2: y + U - 26,
+        stroke: '#0F6E56', 'stroke-width': 1.5, opacity: .5
+      }))
+    }
+  }
+  return g
+}
+
+function drawPreview() {
+  const pv = previewPath(level, filled)
+  if (pv.path.length < 2) return
+  let d = ''
+  pv.path.forEach((p, i) => {
+    d += (i === 0 ? 'M' : 'L') + ` ${cx(p.c)} ${cy(p.r)} `
+  })
+  const node = el('path', {
+    d, fill: 'none', stroke: '#378ADD', 'stroke-width': 5,
+    'stroke-linecap': 'round', 'stroke-linejoin': 'round',
+    'stroke-dasharray': '10 9', opacity: .55
+  })
+  boardEl.appendChild(node)
+}
+
+function renderTray() {
+  trayEl.querySelectorAll('.piece').forEach((n) => n.remove())
+  level.tray.forEach((piece, i) => {
+    const d = document.createElement('div')
+    d.className = 'piece' + (usedIdx.has(i) ? ' used' : '') + (pickedIdx === i ? ' picked' : '')
+    d.dataset.idx = String(i)
+    // 形状写进 DOM：调试/验证脚本靠它选件，别从 SVG path 反推（弧线端点会歧义）
+    // opens 必须**排序**后才能当签名：['W','S'] 和 ['S','W'] 是同一种拐弯，
+    // 用原始顺序会让同一形状产生两个不同字符串。
+    d.dataset.shape = piece.kind === 'curve' || piece.kind === 'track'
+      ? piece.kind + ':' + piece.opens.slice().sort().join('')
+      : piece.kind === 'switch'
+        ? 'switch:' + (piece.color || 'red')
+        : piece.kind + ':' + (piece.out || '')
+    d.appendChild(pieceIcon(piece))
+    d.addEventListener('pointerdown', (e) => startDrag(e, i, d))
+    trayEl.appendChild(d)
+  })
+  trayLabelEl.textContent = `零件盘 · 还剩 ${level.tray.length - usedIdx.size} 件`
+}
+
+function pieceIcon(piece) {
+  const s = document.createElementNS(NS, 'svg')
+  s.setAttribute('viewBox', '-6 -6 112 112')
+  // 格子轮廓：让孩子看见「这条通道占满一格」，缺口方向才有参照
+  s.appendChild(el('rect', {
+    x: 0, y: 0, width: 100, height: 100, rx: 8,
+    fill: 'none', stroke: '#C9BCA4', 'stroke-width': 2, 'stroke-dasharray': '5 5'
+  }))
+  if (piece.kind === 'track') {
+    const horiz = piece.opens.indexOf('W') >= 0
+    for (let k = -1; k <= 1; k += 2) {
+      if (horiz) s.appendChild(el('line', { x1: 14, y1: 50 + k * 13, x2: 86, y2: 50 + k * 13, stroke: '#2F4858', 'stroke-width': 8, 'stroke-linecap': 'round' }))
+      else s.appendChild(el('line', { x1: 50 + k * 13, y1: 14, x2: 50 + k * 13, y2: 86, stroke: '#2F4858', 'stroke-width': 8, 'stroke-linecap': 'round' }))
+    }
+  } else if (piece.kind === 'curve') {
+    s.appendChild(el('path', {
+      d: curvePath(piece.opens, 0, 0, 100),
+      fill: 'none', stroke: '#2F4858', 'stroke-width': 11, 'stroke-linecap': 'round'
+    }))
+  } else if (piece.kind === 'fan') {
+    s.appendChild(el('circle', { cx: 50, cy: 50, r: 30, fill: '#FAEEDA', stroke: '#BA7517', 'stroke-width': 2.5 }))
+    const rot = { N: -90, E: 0, S: 90, W: 180 }[piece.out]
+    s.appendChild(el('path', { d: 'M 34 42 L 64 50 L 34 58 Z', fill: '#BA7517', transform: `rotate(${rot} 50 50)` }))
+  } else if (piece.kind === 'switch') {
+    const pal = SWITCH_PAL[piece.color || 'red'] || SWITCH_PAL.red
+    s.appendChild(el('circle', { cx: 50, cy: 50, r: 28, fill: pal.bg, stroke: pal.stroke, 'stroke-width': 2.5 }))
+    s.appendChild(el('circle', { cx: 50, cy: 50, r: 12, fill: pal.dot }))
+  }
+  return s
+}
+
+let dragCleanup = null
+
+function startDrag(e, idx, node) {
+  if (usedIdx.has(idx) || phase === 'run') return
+  if (dragCleanup) { dragCleanup(); dragCleanup = null }
+  e.preventDefault()
+  pickedIdx = idx
+  node.classList.add('picked')
+
+  const g = document.createElement('div')
+  g.className = 'ghost'
+  g.appendChild(pieceIcon(level.tray[idx]))
+  document.body.appendChild(g)
+  const move = (ev) => {
+    g.style.left = ev.clientX + 'px'
+    g.style.top = ev.clientY + 'px'
+  }
+  move(e)
+
+  // 用 pointer capture 把后续事件锁在源元素上：否则 renderTray 重建 DOM 后，
+  // 旧监听会挂在已被移除的节点上，pointerup 收不到，ghost 永久残留、零件被吞。
+  let done = false
+  const finish = (ev) => {
+    if (done) return
+    done = true
+    window.removeEventListener('pointermove', move)
+    window.removeEventListener('pointerup', finish)
+    window.removeEventListener('pointercancel', finish)
+    if (node.hasPointerCapture && node.hasPointerCapture(e.pointerId)) {
+      try { node.releasePointerCapture(e.pointerId) } catch (_) {}
+    }
+    g.remove()
+    node.classList.remove('picked')
+    dragCleanup = null
+    const target = document.elementFromPoint(ev.clientX, ev.clientY)
+    const gapNode = target && target.closest ? target.closest('[data-gap]') : null
+    if (gapNode) {
+      const parts = gapNode.getAttribute('data-gap').split(',')
+      placePiece(idx, Number(parts[0]), Number(parts[1]))
+    } else {
+      pickedIdx = -1
+      renderTray()
+    }
+  }
+  dragCleanup = () => finish(e)
+  try { node.setPointerCapture(e.pointerId) } catch (_) {}
+  window.addEventListener('pointermove', move)
+  window.addEventListener('pointerup', finish)
+  window.addEventListener('pointercancel', finish)
+}
+
+function takeBackPiece(c, r) {
+  const k = keyOf(c, r)
+  const cur = filled.get(k)
+  if (!cur) return
+  // 把零件退回盘里（找到它原本的下标并释放）。盘里可能有同形状的多份，
+  // 退回到任意一个已占用且形状相同的槽位即可，不影响玩法。
+  for (let i = 0; i < level.tray.length; i++) {
+    if (usedIdx.has(i) && pieceSig(level.tray[i]) === pieceSig(cur)) {
+      usedIdx.delete(i)
+      break
+    }
+  }
+  filled.delete(k)
+  hideBubble()
+  renderAll()
+  // 拿回时给一句提示，让孩子知道刚才那格现在空了
+  hintEl.innerHTML = '<b>拿回来了。</b>换一个再放进去。'
+}
+
+function placePiece(idx, c, r) {
+  if (phase === 'run') return
+  const k = keyOf(c, r)
+  if (!level.gaps.some((g) => g.c === c && g.r === r)) return
+
+  const prev = filled.get(k)
+  if (prev) {
+    for (let i = 0; i < level.tray.length; i++) {
+      if (pieceSig(level.tray[i]) === pieceSig(prev) && usedIdx.has(i)) {
+        usedIdx.delete(i)
+        break
+      }
+    }
+  }
+
+  filled.set(k, level.tray[idx])
+  usedIdx.add(idx)
+  pickedIdx = -1
+  renderAll()
+}
+
+function renderTrials() {
+  if (level.trials < 0) {
+    trialsEl.innerHTML = '<span>试跑：不限次数</span>'
+    return
+  }
+  let h = '<span>试跑：</span>'
+  for (let i = 0; i < level.trials; i++) {
+    h += `<span class="dot${i < level.trials - trialsLeft ? ' spent' : ''}"></span>`
+  }
+  trialsEl.innerHTML = h
+}
+
+function updateHint() {
+  const missing = level.gaps.filter((g) => !filled.get(keyOf(g.c, g.r))).length
+  if (phase === 'run') return
+  if (missing > 0) {
+    if (teachMode) {
+      hintEl.innerHTML = '<b>我帮你指一指。</b>浅色的零件就是该放这里的，拖进去试试。'
+    } else {
+      hintEl.innerHTML = `<b>${level.intro}</b> 还有 ${missing} 个圈没填。`
+    }
+  } else {
+    hintEl.innerHTML = '<b>都填好了。</b>先在心里跑一遍，再按开始。'
+  }
+  runBtn.textContent = missing > 0 ? '先跑跑看' : '开始'
+  runBtn.classList.toggle('dim', missing > 0)
+}
+
+function startRun() {
+  if (phase === 'run') return
+  const missing = level.gaps.filter((g) => !filled.get(keyOf(g.c, g.r))).length
+  // 没填完就试跑 = 探索，不算预测失败，不扣次数
+  // 教学态下额度已耗尽，必须豁免 —— 否则孩子填对了也跑不动，直接卡死
+  if (missing === 0 && level.trials >= 0 && !teachMode) {
+    if (trialsLeft <= 0) return
+    trialsLeft--
+    renderTrials()
+  }
+  phase = 'run'
+  hideBubble()
+  const r = runChain(level, filled)
+  animateBall(r)
+}
+
+function animateBall(r) {
+  const dot = document.getElementById('ballDot')
+  const pts = r.path
+  let i = 0
+  let t0 = performance.now()
+  const SPEED = 220
+
+  const tick = (now) => {
+    const dt = now - t0
+    const k = Math.min(1, dt / SPEED)
+    const a = pts[i]
+    const b = pts[i + 1]
+    if (!b) { finishRun(r); return }
+    dot.setAttribute('cx', cx(a.c) + (cx(b.c) - cx(a.c)) * k)
+    dot.setAttribute('cy', cy(a.r) + (cy(b.r) - cy(a.r)) * k)
+    if (k >= 1) { i++; t0 = now }
+    anim = requestAnimationFrame(tick)
+  }
+  anim = requestAnimationFrame(tick)
+}
+
+function finishRun(r) {
+  phase = 'edit'
+  if (r.result === 'win') {
+    if (teachMode) failsThisRun = level.trials
+    showWin()
+    return
+  }
+  // 未填完时不判失败
+  const missing = level.gaps.filter((g) => !filled.get(keyOf(g.c, g.r))).length
+  if (missing > 0) {
+    showFail(r, true)
+    setTimeout(() => {
+      resetBall()
+      phase = 'edit'
+    }, 1100)
+    return
+  }
+  showFail(r, false)
+  // 撞门/撞墙时：球退回起点，但零件全部保留 —— 孩子要自己判断改哪一格。
+  // 提示文案和红圈留在屏幕上，不随重绘消失（之前 showFail 画的标记会被下一帧冲掉）。
+  const isGate = r.reason === 'gate'
+  setTimeout(() => {
+    resetBall()
+    phase = 'edit'
+    if (level.trials >= 0 && trialsLeft <= 0) enterTeach()
+    else if (isGate) {
+      // 保留「门还锁着」的结论，并把可点的开关格标出来
+      showGateHint()
+    }
+  }, 1800)
+}
+
+/**
+ * 撞门后的常驻提示：不再 1.4 秒就消失，而是留在屏幕上直到孩子动手改。
+ * 同时给「该点哪一格」的具体指引，而不是只说「门还锁着」。
+ */
+function showGateHint() {
+  const gate = level.fixed.find((f) => f.kind === 'gate')
+  // 找出「开关本该在的位置」：盘里还有开关没放进去，说明某个缺口应该放开关
+  const trayHasSwitch = level.tray.some(
+    (p, i) => p.kind === 'switch' && !usedIdx.has(i)
+  )
+  // 已填的格子里有 switch 吗
+  let placedSwitchKey = null
+  for (const [k, p] of filled) {
+    if (p && p.kind === 'switch') placedSwitchKey = k
+  }
+
+  if (placedSwitchKey) {
+    hintEl.innerHTML = '<b>门已经开了。</b>再点「开始」试试。'
+    return
+  }
+  if (!trayHasSwitch) {
+    hintEl.innerHTML = '<b>门还锁着。</b>盘里的开关都用完了，点「重来」重新摆一次。'
+    return
+  }
+
+  // 重绘棋盘 + 重新挂点击热区，再画红圈。
+  // 直接用 appendChild 画圈是不行的：下一次 renderBoard 会把它们冲掉，
+  // 而且已填格的热区也随重绘一起没了，孩子点不动。
+  renderBoard()
+
+  let marked = 0
+  for (const [k, p] of filled) {
+    if (!p || p.kind === 'switch') continue
+    const [c, rr] = k.split(',').map(Number)
+    const node = el('rect', {
+      x: c * U + 8, y: rr * U + 8, width: U - 16, height: U - 16, rx: 12,
+      fill: 'none', stroke: '#E24B4A', 'stroke-width': 3.5, 'stroke-dasharray': '8 6',
+      'pointer-events': 'none'
+    })
+    node.setAttribute('data-gate-hint', '1')
+    boardEl.appendChild(node)
+    marked++
+  }
+  if (marked > 0) {
+    hintEl.innerHTML = '<b>门还锁着。</b>红圈里的格子装错了 —— 点一下把它拿回来，再放那个红圆圆（开关）。'
+  } else {
+    hintEl.innerHTML = '<b>门还锁着。</b>盘里那个红圆圆的就是开关，拖进虚线圈里再试。'
+  }
+}
+
+function showFail(r, exploring) {
+  const cell = r.stopAt
+  if (cell) {
+    // 撞门时后面会单独标出「该换哪一格」，那两个标记会重叠在同一格上，
+    // 孩子看到两层红框反而更乱。所以撞门不画警示环，只靠气泡 + 那一格的红框。
+    const isGateStop = r.reason === 'gate'
+    if (!isGateStop) {
+      // 其他失败（没接上 / 转圈 / 出界）：在球停的位置套一圈警示环，保持到动手改为止
+      const ring = el('circle', {
+        id: 'markRing',
+        cx: cx(cell.c), cy: cy(cell.r), r: 30,
+        fill: 'none', stroke: '#E24B4A', 'stroke-width': 4, 'stroke-dasharray': '7 6',
+        'pointer-events': 'none'
+      })
+      ring.setAttribute('data-fail-mark', '1')
+      boardEl.appendChild(ring)
+    }
+    const msg = exploring ? '这里还没接上'
+      : r.result === 'gate' || r.reason === 'gate' ? '门还锁着'
+      : r.result === 'loop' ? '球在原地转圈了'
+      : r.result === 'out' ? '球跑出去了'
+      : '这里没接上'
+    showBubble(cell, msg)
+    if (r.reason === 'gate') {
+      // 撞门的三种情形，提示要给到具体动作，不能只说「门还锁着」：
+      //   A. 缺口还空着 → 让他在盘里找开关拖进去
+      //   B. 缺口都填了，但装的是直轨等非开关件（截图里的情况）→ 标出该换哪格
+      //   C. 已经装了开关 → 不该撞门，说明别处有问题，提示检查别处
+      const emptyGaps = level.gaps.filter((g) => !filled.get(keyOf(g.c, g.r)))
+      const wrongFilled = []
+      for (const [k, piece] of filled) {
+        if (piece && piece.kind !== 'switch') {
+          const [sc, sr] = k.split(',').map(Number)
+          wrongFilled.push({ c: sc, r: sr })
+        }
+      }
+      const hasSwitch = [...filled.values()].some((p) => p && p.kind === 'switch')
+
+      if (emptyGaps.length > 0) {
+        hintEl.innerHTML = '<b>门要有人先按开关。</b>盘里那个红圆圆的就是开关 —— 拖进虚线圈里再试。'
+        for (const g of emptyGaps) {
+          const node = el('rect', {
+            x: g.c * U + 8, y: g.r * U + 8, width: U - 16, height: U - 16, rx: 12,
+            fill: 'none', stroke: '#E24B4A', 'stroke-width': 3, 'stroke-dasharray': '7 6',
+            'pointer-events': 'none'
+          })
+          node.setAttribute('data-gate-hint', '1')
+          boardEl.appendChild(node)
+        }
+      } else if (!hasSwitch) {
+        // B：全填满了但没开关。不要盲目标「所有非开关格」（截图里那样会标两格让孩子猜），
+        // 而是用求解器算出「把哪一格换成开关、其余不变」能通关，只标那一格。
+        const fixKey = findSwitchSlot()
+        if (fixKey) {
+          const [fc, fr] = fixKey.split(',').map(Number)
+          hintEl.innerHTML = '<b>这一格该放开关。</b>点一下把它拿回来，再放那个红圆圆（开关）。'
+          const node = el('rect', {
+            x: fc * U + 6, y: fr * U + 6, width: U - 12, height: U - 12, rx: 12,
+            fill: 'rgba(226,75,74,.10)', stroke: '#E24B4A', 'stroke-width': 4,
+            'stroke-dasharray': '9 7', 'pointer-events': 'none'
+          })
+          node.setAttribute('data-gate-hint', '1')
+          boardEl.appendChild(node)
+        } else {
+          hintEl.innerHTML = '<b>门还锁着。</b>球可能没走到开关那里 —— 检查一下前面的路线。'
+        }
+      } else {
+        hintEl.innerHTML = '<b>门还锁着。</b>检查一下别处有没有装错 —— 球可能没走到开关那里。'
+      }
+    }
+  }
+  if (!exploring) failsThisRun++
+}
+
+/**
+ * 撞门时找「该换成开关的那一格」。
+ * 逐格试：把盘里未使用的开关放到该格、其余保持不变，看能否通关。
+ * 命中唯一一格就返回它的 key；找不到或多解返回 null（不做猜测）。
+ */
+function findSwitchSlot() {
+  const switchPiece = level.tray.find(
+    (p, i) => p.kind === 'switch' && !usedIdx.has(i)
+  )
+  if (!switchPiece) return null
+  const hits = []
+  for (const g of level.gaps) {
+    const k = keyOf(g.c, g.r)
+    const cur = filled.get(k)
+    if (!cur || cur.kind === 'switch') continue
+    const test = new Map(filled)
+    test.set(k, switchPiece)
+    if (runChain(level, test).result === 'win') hits.push(k)
+  }
+  return hits.length === 1 ? hits[0] : null
+}
+
+function showBubble(cell, text) {
+  if (!cell || cell.c === undefined || cell.r === undefined) return
+  const rect = boardEl.getBoundingClientRect()
+  bubbleEl.textContent = text
+  const stageRect = document.querySelector('.stage').getBoundingClientRect()
+  let x = rect.width * cx(cell.c) / (level.cols * U)
+  let y = rect.height * cy(cell.r) / (level.rows * U) - 4
+  // 贴边时把气泡推回画布内，避免像这次一样跑到左边缘外面看不见
+  bubbleEl.classList.add('on')
+  const bw = bubbleEl.offsetWidth
+  const bh = bubbleEl.offsetHeight
+  x = Math.max(bw / 2 + 4, Math.min(stageRect.width - bw / 2 - 4, x))
+  y = Math.max(bh + 6, y)
+  bubbleEl.style.left = x + 'px'
+  bubbleEl.style.top = y + 'px'
+}
+
+function hideBubble() { bubbleEl.classList.remove('on') }
+
+function resetBall() {
+  hideBubble()
+  const ring = document.getElementById('markRing')
+  if (ring) ring.remove()
+  const dot = document.getElementById('ballDot')
+  if (dot) {
+    dot.setAttribute('cx', cx(level.ball.c))
+    dot.setAttribute('cy', cy(level.ball.r))
+  }
+}
+
+function showWin() {
+  const base = { 1: 1, 2: 2, 3: 3, 4: 5 }[level.difficulty] || 1
+  const stars = teachMode ? 1 : Math.max(1, base - failsThisRun)
+  solved.add(level.id)
+  document.getElementById('ovStars').textContent = '★'.repeat(stars)
+  document.getElementById('ovTitle').textContent = teachMode ? '一起做出来了' : '球进篮子了'
+  const idx = LEVELS.findIndex((l) => l.id === level.id)
+  const next = LEVELS[idx + 1]
+  document.getElementById('ovDesc').textContent = teachMode
+    ? `这局我帮了一点忙，拿 ${stars} 颗星。下一局自己试试？`
+    : `一次都没卡住之前，你已经在脑子里跑过一遍了。${stars} 颗星。`
+  const row = document.getElementById('ovRow')
+  row.innerHTML = ''
+  const b1 = document.createElement('button')
+  b1.className = 'ghostbtn'
+  b1.textContent = '再看一遍'
+  b1.onclick = () => {
+    overlayEl.classList.remove('on')
+    const r = runChain(level, filled)
+    phase = 'run'
+    resetBall()
+    animateBall(r)
+  }
+  row.appendChild(b1)
+  const b2 = document.createElement('button')
+  b2.className = 'primary'
+  b2.style.flex = '1'
+  // 同一难度内还有下一题就继续，本档做完就跳到下一档第一题
+  const sameTier = LEVELS.filter((l) => l.difficulty === level.difficulty)
+  const ti = sameTier.findIndex((l) => l.id === level.id)
+  const nextInTier = sameTier[ti + 1]
+  const nextTier = LEVELS.find((l) => l.difficulty === level.difficulty + 1)
+  const nextLv = nextInTier || nextTier
+  b2.textContent = nextInTier ? '下一题' : (nextTier ? '下一难度' : '再来一轮')
+  b2.onclick = () => loadLevel(nextLv ? nextLv.id : LEVELS[0].id)
+  row.appendChild(b2)
+  overlayEl.classList.add('on')
+}
+
+function enterTeach() {
+  teachMode = true
+  hintEl.innerHTML = '<b>机会用完了。</b>我帮你指一指该放哪儿，你自己拖进去。'
+  renderBoard()
+}
+
+runBtn.addEventListener('click', () => {
+  if (phase === 'run') return
+  if (level.trials >= 0 && trialsLeft <= 0 && !teachMode) return
+  startRun()
+})
+resetBtn.addEventListener('click', () => {
+  filled = new Map()
+  usedIdx = new Set()
+  pickedIdx = -1
+  phase = 'edit'
+  if (anim) cancelAnimationFrame(anim)
+  renderAll()
+  resetBall()
+})
+
+window.addEventListener('resize', () => {
+  if (level) renderAll()
+})
+
+const solved = new Set()
+
+function renderPicker() {
+  pickerEl.innerHTML = ''
+  for (let d = 1; d <= 4; d++) {
+    const row = document.createElement('div')
+    row.className = 'tier-row'
+    const lbl = document.createElement('span')
+    lbl.className = 'tier-label'
+    lbl.textContent = '难度 ' + d
+    row.appendChild(lbl)
+    LEVELS.filter((l) => l.difficulty === d).forEach((l, i) => {
+      const b = document.createElement('button')
+      b.className = 'lvbtn' + (l.id === level.id ? ' cur' : '') + (solved.has(l.id) ? ' done' : '')
+      b.textContent = String(i + 1)
+      b.onclick = () => { pickerEl.classList.remove('on'); loadLevel(l.id) }
+      row.appendChild(b)
+    })
+    pickerEl.appendChild(row)
+  }
+}
+
+pickerToggle.addEventListener('click', () => {
+  pickerEl.classList.toggle('on')
+  if (pickerEl.classList.contains('on')) renderPicker()
+})
+
+// 调试/验证用：?level=d4-a 直接进指定关，?trials=1 覆写试跑次数（便于验教学态）
+const params = new URLSearchParams(location.search)
+const startLevel = params.get('level')
+loadLevel(startLevel && findLevel(startLevel) ? startLevel : 'd2-a')
+const trialsOverride = params.get('trials')
+if (trialsOverride && level.trials >= 0) {
+  level = Object.assign({}, level, { trials: Math.max(1, Number(trialsOverride)) })
+  trialsLeft = level.trials
+  renderTrials()
+}
+</script>
+</body>
+</html>

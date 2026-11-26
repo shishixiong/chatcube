@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>拖放落点验证</title>
+<style>
+  body { margin:0; padding:16px; background:#EAE4D8; font-family:-apple-system,sans-serif; }
+  h2 { font-size:14px; color:#2F4858; margin:0 0 6px; }
+  .note { font-size:12px; color:#6b7a85; margin:0 0 12px; line-height:1.7; }
+  .row { display:flex; gap:14px; flex-wrap:wrap; margin-bottom:18px; }
+  .card { background:#fff; border-radius:10px; padding:6px; }
+  .cap { font-size:10px; color:#666; text-align:center; padding-top:4px; line-height:1.5; }
+  #verdict { padding:12px; background:#fff; border-radius:10px; font:12px monospace; line-height:1.9; }
+  .ok { color:#1D9E75; font-weight:600; }
+  .bad { color:#E24B4A; font-weight:600; }
+</style>
+</head>
+<body>
+<h2>拖放落点验证：手指 / 幽灵件 / 判定格 三者关系</h2>
+<div class="note">
+  每张小图模拟一次拖动：<b>灰点＝手指位置</b>，<b>蓝色方块＝孩子看到的幽灵件</b>，<b>红框＝实际会落下的格子</b>。<br>
+  正确的话：蓝方块应与红框<b>重合</b>，且蓝方块在灰点上方约 1.2 格。旧实现里判定按灰点算，红框会掉到蓝方块下面一格。
+</div>
+<div class="row" id="demo"></div>
+<div id="verdict">计算中…</div>
+
+<script type="module">
+const GHOST_LIFT = 1.2;
+const TRAY_PAD_Y = 10, GAP = 8;
+const COLOR_PAPER='#FBF6EC', COLOR_GRID='#E8DECB', COLOR_SLOT='#2F4858';
+
+const LV = { cols:6, rows:3, trayN:2 };
+const CW = 300, CH = 260;
+
+function trayRatio(n){ if(n<=3) return n<=2?0.16:0.19; if(n<=4) return 0.24; if(n<=5) return 0.30; return 0.34; }
+
+function setup(){
+  const trayH = CH * trayRatio(LV.trayN);
+  const cell = Math.min(CW/LV.cols, Math.max(1, CH - trayH)/LV.rows);
+  const offX = Math.max(0, (CW - cell*LV.cols)/2);
+  const offY = Math.max(0, (Math.max(1, CH - trayH) - cell*LV.rows)/2);
+  return { cell, offX, offY, trayH };
+}
+function ghostCenter(dragX, dragY, S){
+  const s=S.cell, half=s/2;
+  let gy=dragY - s*GHOST_LIFT;
+  if(gy<half) gy=half;
+  if(gy>CH-half) gy=CH-half;
+  let gx=dragX;
+  if(gx<half) gx=half;
+  if(gx>CW-half) gx=CW-half;
+  return [gx,gy];
+}
+function cellAt(px,py,S){
+  const lx=px-S.offX, ly=py-S.offY;
+  if(lx<0||ly<0||lx>=S.cell*LV.cols||ly>=S.cell*LV.rows) return null;
+  return {c:Math.floor(lx/S.cell), r:Math.floor(ly/S.cell)};
+}
+function roundRect(ctx,x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y); ctx.lineTo(x+w-r,y); ctx.arcTo(x+w,y,x+w,y+r,r);
+  ctx.lineTo(x+w,y+h-r); ctx.arcTo(x+w,y+h,x+w-r,y+h,r);
+  ctx.lineTo(x+r,y+h); ctx.arcTo(x,y+h,x,y+h-r,r);
+  ctx.lineTo(x,y+r); ctx.arcTo(x,y,x+r,y,r); ctx.closePath();
+}
+
+// 画一次拖动状态
+function drawDemo(cv, targetC, targetR, mode){
+  const S = setup();
+  cv.width = CW; cv.height = CH;
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0,0,CW,CH);
+
+  // 棋盘
+  const bw = S.cell*LV.cols, bh = S.cell*LV.rows;
+  ctx.save(); ctx.translate(S.offX, S.offY);
+  ctx.fillStyle = COLOR_PAPER; roundRect(ctx,0,0,bw,bh,10); ctx.fill();
+  ctx.strokeStyle = COLOR_GRID; ctx.lineWidth = 1;
+  for(let c=1;c<LV.cols;c++){ctx.beginPath();ctx.moveTo(c*S.cell,0);ctx.lineTo(c*S.cell,bh);ctx.stroke();}
+  for(let r=1;r<LV.rows;r++){ctx.beginPath();ctx.moveTo(0,r*S.cell);ctx.lineTo(bw,r*S.cell);ctx.stroke();}
+  ctx.restore();
+
+  // 手指位置 = 目标格中心 + lift 格
+  const tcx = S.offX + targetC*S.cell + S.cell/2;
+  const tcy = S.offY + targetR*S.cell + S.cell/2;
+  const fingerX = tcx;
+  const fingerY = tcy + S.cell*GHOST_LIFT;
+
+  // 判定：新实现用幽灵件中心；旧实现用手指位置
+  const g = ghostCenter(fingerX, fingerY, S);
+  const judgePoint = mode==='new' ? g : [fingerX, fingerY];
+  const hit = cellAt(judgePoint[0], judgePoint[1], S);
+
+  // 判定格红框
+  if (hit) {
+    const hx = S.offX + hit.c*S.cell, hy = S.offY + hit.r*S.cell;
+    ctx.save();
+    ctx.strokeStyle = '#E24B4A'; ctx.lineWidth = 3;
+    ctx.setLineDash([7,5]);
+    roundRect(ctx, hx+3, hy+3, S.cell-6, S.cell-6, 6); ctx.stroke();
+    ctx.restore();
+  }
+
+  // 幽灵件（蓝方块）
+  const gx = g[0]-S.cell/2, gy = g[1]-S.cell/2;
+  ctx.fillStyle = 'rgba(55,138,221,0.28)';
+  ctx.strokeStyle = '#378ADD'; ctx.lineWidth = 2.5;
+  roundRect(ctx, gx, gy, S.cell, S.cell, 8); ctx.fill(); ctx.stroke();
+
+  // 手指灰点
+  ctx.fillStyle = '#5A6B75';
+  ctx.beginPath(); ctx.arc(fingerX, fingerY, 9, 0, Math.PI*2); ctx.fill();
+  ctx.strokeStyle='#FFF'; ctx.lineWidth=2; ctx.stroke();
+
+  // 手指→幽灵件的连线
+  ctx.strokeStyle = '#B0BEC5'; ctx.lineWidth = 1.5; ctx.setLineDash([4,4]);
+  ctx.beginPath(); ctx.moveTo(fingerX, fingerY); ctx.lineTo(g[0], g[1]); ctx.stroke();
+  ctx.setLineDash([]);
+
+  const dev = Math.hypot(g[0]-tcx, g[1]-tcy);
+  const aligned = hit && hit.c===targetC && hit.r===targetR && dev < 0.6;
+  return { hit, dev, aligned, requiring: `手指在(${fingerX.toFixed(0)},${fingerY.toFixed(0)}) 幽灵件(${g[0].toFixed(0)},${g[1].toFixed(0)})` };
+}
+
+const wrap = document.getElementById('demo');
+const results = [];
+
+// 三个不同格子做演示
+const demos = [
+  [2,0,'左上格'],
+  [3,1,'中间格'],
+  [5,2,'右下格'],
+];
+for (const [c,r,label] of demos) {
+  for (const mode of ['new','old']) {
+    const card = document.createElement('div'); card.className='card';
+    const cv = document.createElement('canvas');
+    const info = drawDemo(cv, c, r, mode);
+    card.appendChild(cv);
+    const cap = document.createElement('div'); cap.className='cap';
+    const emoji = info.aligned ? '✓' : '✗';
+    cap.innerHTML = `${emoji} ${label} (${c},${r})<br>${mode==='new'?'新：判定用幽灵件':'旧：判定用手指'}<br>落格：${info.hit?`(${info.hit.c},${info.hit.r})`:'无'}`;
+    card.appendChild(cap);
+    wrap.appendChild(card);
+    results.push({label, mode, c, r, ...info});
+  }
+}
+
+// 全格子扫描（新实现）
+const S = setup();
+let scanFail = 0, total = 0;
+for (let r=0;r<LV.rows;r++) for (let c=0;c<LV.cols;c++) {
+  total++;
+  const tcx = S.offX + c*S.cell + S.cell/2;
+  const tcy = S.offY + r*S.cell + S.cell/2;
+  const g = ghostCenter(tcx, tcy + S.cell*GHOST_LIFT, S);
+  const hit = cellAt(g[0], g[1], S);
+  const dev = Math.hypot(g[0]-tcx, g[1]-tcy);
+  if (!hit || hit.c!==c || hit.r!==r || dev>=0.6) scanFail++;
+}
+
+// 旧实现扫描
+let oldFail = 0;
+for (let r=0;r<LV.rows;r++) for (let c=0;c<LV.cols;c++) {
+  const tcx = S.offX + c*S.cell + S.cell/2;
+  const tcy = S.offY + r*S.cell + S.cell/2;
+  const hit = cellAt(tcx, tcy + S.cell*GHOST_LIFT, S);
+  if (!hit || hit.c!==c || hit.r!==r) oldFail++;
+}
+
+const checks = [
+  ['新实现：全部 ' + total + ' 格对准即落下', scanFail===0, `失败 ${scanFail} 格`],
+  ['旧实现：会落错的格数（应 >0，证明 bug 存在）', oldFail>0, `${oldFail}/${total} 格落错`],
+  ['演示中蓝方块与红框重合', results.filter(x=>x.mode==='new').every(x=>x.aligned), results.filter(x=>x.mode==='new').map(x=>x.aligned?'✓':'✗').join('')],
+];
+
+let html = '<b>判定</b><br>';
+let pass = true;
+for (const [n,ok,d] of checks) {
+  if(!ok) pass=false;
+  html += `${ok?'✓':'✗'} ${n} <span style="color:#888">(${d})</span><br>`;
+}
+document.getElementById('verdict').innerHTML = html + (pass
+  ? '<br><span class="ok">通过：所见即所得，对准就落下</span>'
+  : '<br><span class="bad">有失败项</span>');
+document.title = pass ? 'READY' : 'FAIL';
+</script>
+</body>
+</html>

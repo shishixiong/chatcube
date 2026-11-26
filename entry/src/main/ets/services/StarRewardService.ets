@@ -27,6 +27,7 @@ import { getAppUiState, setAppUiStateValue } from '../state/AppUiState'
 import { AppStorageKeys } from '../config/AppStorageKeys'
 import { getStartOfMonthMs } from '../utils/DateFormatUtils'
 import { computeMusicEarStars } from '../utils/MusicEarLogic'
+import { computeChainFactoryStars } from '../utils/ChainFactoryLogic'
 import { hilog } from '@kit.PerformanceAnalysisKit'
 
 const DOMAIN = 0x0000
@@ -273,6 +274,18 @@ export class StarRewardService {
       // 竖式练习 (练习型): 按答对题数授星, 1 题对 1 星, 封顶 5 (一卡最多 10 题, 防刷星)
       const correctCount = (payload['correct_count'] as number) ?? 0
       return Math.min(5, Math.max(0, Math.floor(correctCount)))
+    }
+    if (activityType === 'chain_factory') {
+      // 连锁反应工厂：难度定基数（1/2/3/5），撞门失败次数扣减，最低 1 星。
+      // 与 memory_match「难度定基数 + 效率调节」同构，复用项目已建立的语义。
+      // 未通关（点「玩够了」退出）= 0 星。
+      const completed = payload['completed']
+      if (completed !== true) {
+        return 0
+      }
+      const difficulty = (payload['difficulty'] as number) ?? 1
+      const fails = (payload['fails'] as number) ?? 0
+      return computeChainFactoryStars(difficulty, fails)
     }
     if (activityType === 'music_ear') {
       // 音符小耳朵 (练习型): 未完成 0 星; 首答正确率 >= 80% 按难度 2/3 星, 否则 1 星参与。

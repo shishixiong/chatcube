@@ -1,0 +1,6 @@
+{
+  "name": "chain-factory-prototype",
+  "private": true,
+  "type": "module",
+  "description": "连锁反应工厂纸面原型（先验证手感与题目可解性，再写 ArkTS）"
+}

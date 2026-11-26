@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>球动画逐帧验证</title>
+<style>
+  body { margin:0; padding:16px; background:#EAE4D8; font-family:-apple-system,sans-serif; }
+  h2 { font-size:14px; color:#2F4858; margin:0 0 6px; }
+  .note { font-size:12px; color:#6b7a85; margin:0 0 10px; line-height:1.6; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:16px; }
+  .f { background:#fff; border-radius:8px; padding:4px; }
+  .f canvas { display:block; }
+  .cap { font-size:10px; color:#8a8a8a; text-align:center; padding-top:3px; }
+  #verdict { padding:12px; background:#fff; border-radius:10px; font:12px monospace; white-space:pre-line; }
+  .ok { color:#1D9E75; font-weight:600; }
+  .bad { color:#E24B4A; font-weight:600; }
+</style>
+</head>
+<body>
+<h2>球动画逐帧验证（d4-a 真实路径，12 段含 4 次转弯）</h2>
+<div class="note">
+  每格 220ms、16ms 一帧。下面抽 8 帧。要验证的是：<b>球是否出现在格与格之间</b>（而不是只在格中心闪现），
+  以及转弯处是否连续。
+</div>
+<div class="row" id="frames"></div>
+<div id="verdict">计算中…</div>
+
+<script type="module">
+const BALL_MS_PER_CELL=220, FRAME_MS=16, U=54;
+const COLOR_PAPER='#FBF6EC', COLOR_GRID='#E8DECB', COLOR_SLOT='#2F4858', COLOR_BALL='#2C7BC4';
+const LINE_W=0.055, RAIL_GAP=0.1;
+
+const PATH=[
+  {c:5,r:3},{c:6,r:3},{c:6,r:4},{c:5,r:4},{c:4,r:4},{c:4,r:3},
+  {c:3,r:3},{c:2,r:3},{c:2,r:4},{c:1,r:4},{c:0,r:4},{c:0,r:3},{c:0,r:2}
+];
+const COLS=7, ROWS=5;
+
+function roundRect(ctx,x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y); ctx.lineTo(x+w-r,y); ctx.arcTo(x+w,y,x+w,y+r,r);
+  ctx.lineTo(x+w,y+h-r); ctx.arcTo(x+w,y+h,x+w-r,y+h,r);
+  ctx.lineTo(x+r,y+h); ctx.arcTo(x,y+h,x,y+h-r,r);
+  ctx.lineTo(x,y+r); ctx.arcTo(x,y,x+r,y,r); ctx.closePath();
+}
+function edgeMid(e,x,y,s){
+  if(e==='W') return [x,y+s/2]; if(e==='E') return [x+s,y+s/2];
+  if(e==='N') return [x+s/2,y]; return [x+s/2,y+s];
+}
+function curveStroke(ctx,opens,x,y,s,rs){
+  if(opens.length<2) return;
+  const hasW=opens.includes('W'), hasN=opens.includes('N');
+  const ccx=hasW?x:x+s, ccy=hasN?y:y+s;
+  const p1=edgeMid(opens[0],x,y,s), p2=edgeMid(opens[1],x,y,s);
+  const a1=Math.atan2(p1[1]-ccy,p1[0]-ccx);
+  let a2=Math.atan2(p2[1]-ccy,p2[0]-ccx);
+  let d=a2-a1;
+  while(d>Math.PI) d-=Math.PI*2;
+  while(d<-Math.PI) d+=Math.PI*2;
+  ctx.beginPath(); ctx.arc(ccx,ccy,(s/2)*rs,a1,a1+d,d<0); ctx.stroke();
+}
+
+// 沿路径计算某时刻的浮点位置（与 ArkTS animateAlong 同算法）
+function posAt(t){
+  const segCount=Math.max(1,PATH.length-1);
+  const segFloat=t*segCount;
+  let seg=Math.floor(segFloat);
+  if(seg>=segCount) seg=segCount-1;
+  const local=segFloat-seg;
+  const a=PATH[seg], b=PATH[seg+1];
+  return { x:a.c+(b.c-a.c)*local, y:a.r+(b.r-a.r)*local };
+}
+
+// 画一帧：棋盘网格 + 路径虚线 + 球在浮点位置
+function drawFrame(cv, t){
+  const ctx=cv.getContext('2d');
+  const w=COLS*U, h=ROWS*U;
+  cv.width=w; cv.height=h;
+  ctx.fillStyle=COLOR_PAPER; roundRect(ctx,0,0,w,h,10); ctx.fill();
+  // 网格
+  ctx.strokeStyle=COLOR_GRID; ctx.lineWidth=1;
+  for(let c=1;c<COLS;c++){ctx.beginPath();ctx.moveTo(c*U,0);ctx.lineTo(c*U,h);ctx.stroke();}
+  for(let r=1;r<ROWS;r++){ctx.beginPath();ctx.moveTo(0,r*U);ctx.lineTo(w,r*U);ctx.stroke();}
+  // 已走过的路径（实线）+ 剩余（虚线）
+  const p=posAt(t);
+  ctx.strokeStyle='#378ADD'; ctx.lineWidth=U*0.05; ctx.lineCap='round'; ctx.lineJoin='round';
+  ctx.globalAlpha=0.5;
+  // 完整路径淡显
+  ctx.save(); ctx.setLineDash([U*0.1,U*0.09]);
+  ctx.beginPath();
+  PATH.forEach((pt,i)=>{
+    const x=pt.c*U+U/2, y=pt.r*U+U/2;
+    i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
+  });
+  ctx.stroke(); ctx.restore();
+
+  // 球
+  const bx=p.x*U+U/2, by=p.y*U+U/2;
+  ctx.globalAlpha=1;
+  ctx.fillStyle=COLOR_BALL;
+  ctx.beginPath(); ctx.arc(bx,by,U*0.2,0,Math.PI*2); ctx.fill();
+  ctx.strokeStyle='#FFFDF8'; ctx.lineWidth=U*0.03; ctx.stroke();
+
+  // 标出球是否落在格中心（用于判断"格间"还是"格上"）
+  const onCenter = Math.abs(p.x-Math.round(p.x))<0.02 && Math.abs(p.y-Math.round(p.y))<0.02;
+  return { p, onCenter };
+}
+
+// 采集全部帧（用于判定）
+const segCount=PATH.length-1;
+const totalMs=segCount*BALL_MS_PER_CELL;
+const all=[];
+let el=0;
+while(true){
+  const t=Math.min(1,el/totalMs);
+  all.push({t, ...posAt(t)});
+  if(t>=1) break;
+  el+=FRAME_MS;
+}
+const between = all.filter(f=>Math.abs(f.x-Math.round(f.x))>0.02 || Math.abs(f.y-Math.round(f.y))>0.02).length;
+const maxStep = Math.max(...all.slice(1).map((f,i)=>Math.hypot(f.x-all[i].x,f.y-all[i].y)));
+
+// 抽 8 帧渲染
+const picks=[0,0.08,0.17,0.30,0.45,0.62,0.80,1.0];
+const wrap=document.getElementById('frames');
+picks.forEach((t,i)=>{
+  const d=document.createElement('div'); d.className='f';
+  const cv=document.createElement('canvas');
+  const info=drawFrame(cv,t);
+  d.appendChild(cv);
+  const cap=document.createElement('div'); cap.className='cap';
+  cap.textContent=`#${i+1} t=${t.toFixed(2)} (${info.p.x.toFixed(2)},${info.p.y.toFixed(2)})`+(info.onCenter?' 格上':' 格间');
+  d.appendChild(cap);
+  wrap.appendChild(d);
+});
+
+// 判定
+const checks=[];
+checks.push(['帧数合理（≈总时长/16ms）', all.length>=Math.floor(totalMs/FRAME_MS), `${all.length} 帧 / 预期 ${Math.floor(totalMs/FRAME_MS)}`]);
+checks.push(['多数帧在格与格之间（连续运动）', between > all.length*0.5, `${between}/${all.length} 帧为浮点位置`]);
+checks.push(['单帧位移 < 0.2 格（不跳格）', maxStep<0.2, `最大 ${maxStep.toFixed(3)} 格/帧`]);
+checks.push(['起点正确', Math.abs(all[0].x-5)<0.01 && Math.abs(all[0].y-3)<0.01, `(${all[0].x.toFixed(1)},${all[0].y.toFixed(1)}) 应 (5,3)`]);
+const lastF=all[all.length-1];
+checks.push(['终点正确', Math.abs(lastF.x-0)<0.01 && Math.abs(lastF.y-2)<0.01, `(${lastF.x.toFixed(1)},${lastF.y.toFixed(1)}) 应 (0,2)`]);
+checks.push(['全程时长 = 12段×220ms', totalMs===2640, `${totalMs}ms`]);
+
+let html='<b>判定</b>\n';
+let pass=true;
+for(const [n,ok,detail] of checks){
+  if(!ok) pass=false;
+  html += `${ok?'✓':'✗'} ${n}  (${detail})\n`;
+}
+const v=document.getElementById('verdict');
+v.innerHTML = html.replace(/\n/g,'<br>') + (pass
+  ? '<br><span class="ok">全部通过：球在格与格之间连续移动</span>'
+  : '<br><span class="bad">有失败项</span>');
+document.title = pass ? 'READY' : 'FAIL';
+</script>
+</body>
+</html>

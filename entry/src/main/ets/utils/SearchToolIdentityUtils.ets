@@ -66,6 +66,10 @@ export const PLAY_CARTOON_TOOL_ID: string = 'play_cartoon'
 // 认数字 Numberblocks（2026-11-14）：讲解型数字认识工具。20 个 CSS 3D 方块小人，
 // 5×4 缩略长廊自选 + 放大舞台 + 原生 TTS 中英文朗读，不判对错、不授星。
 export const NUMBER_BLOCKS_TOOL_ID: string = 'number_blocks'
+// 连锁反应工厂（2026-11-25）：因果推理小游戏, kids_games 专属。
+// 工厂预置大半机关链, 孩子只补 2-4 个缺口; 按下开始看球按他想的路线跑完。
+// 离散格子确定性递推（非物理引擎）—— 5-8 岁建立因果模型需要「同一摆法永远同一结果」。
+export const CHAIN_FACTORY_TOOL_ID: string = 'chain_factory'
 
 
 export function normalizeToolFunctionName(raw: string): string {
@@ -253,6 +257,10 @@ export function isPlayCartoonFunctionName(functionName: string): boolean {
 
 export function isNumberBlocksFunctionName(functionName: string): boolean {
   return normalizeToolFunctionName(functionName) === NUMBER_BLOCKS_TOOL_ID
+}
+
+export function isChainFactoryFunctionName(functionName: string): boolean {
+  return normalizeToolFunctionName(functionName) === CHAIN_FACTORY_TOOL_ID
 }
 
 export function isHuarongdaoFunctionName(functionName: string): boolean {
