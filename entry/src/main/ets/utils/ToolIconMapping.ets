@@ -64,6 +64,9 @@ const CHRISTMAS_KEYWORDS: string[] = [
 const COZY_FARM_KEYWORDS: string[] = [
   'cozy_farm_english'
 ]
+const CONSTRUCTION_SITE_KEYWORDS: string[] = [
+  'construction_site_english'
+]
 const NUMBER_BLOCKS_KEYWORDS: string[] = [
   'number_blocks'
 ]
@@ -155,6 +158,10 @@ export function resolveToolSymbol(functionName: string): Resource {
   }
   if (matchesAny(name, COZY_FARM_KEYWORDS)) {
     return $r('sys.symbol.leaf')
+  }
+  if (matchesAny(name, CONSTRUCTION_SITE_KEYWORDS)) {
+    // 扳手 + 螺丝刀: 与 fallback 同一个已验证可渲染的符号, 工地主题正好贴切。
+    return $r('sys.symbol.wrench_and_screwdriver')
   }
   if (matchesAny(name, NUMBER_BLOCKS_KEYWORDS)) {
     return $r('sys.symbol.dot_grid_2x2')

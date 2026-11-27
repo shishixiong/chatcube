@@ -71,6 +71,7 @@ export class PreferenceKeys {
   static readonly SCENE_OPENING_WORD_FARM_ENGLISH: string = 'scene_opening_word_farm_english'
   static readonly SCENE_OPENING_WORD_COZY_FARM_ENGLISH: string = 'scene_opening_word_cozy_farm_english'
   static readonly SCENE_OPENING_WORD_CHRISTMAS_ENGLISH: string = 'scene_opening_word_christmas_english'
+  static readonly SCENE_OPENING_WORD_CONSTRUCTION_SITE_ENGLISH: string = 'scene_opening_word_construction_site_english'
 
   // 数字华容道最佳成绩 (按难度区分: number_puzzle_best_time_2/3/4/5, number_puzzle_best_moves_2/3/4/5)
   static readonly NUMBER_PUZZLE_BEST_TIME_PREFIX: string = 'number_puzzle_best_time_'

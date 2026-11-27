@@ -1,0 +1,498 @@
+[
+  {
+    "assetId": "tracked-excavator-8ebd3c",
+    "wordId": "excavator",
+    "title": "Tracked Excavator",
+    "previewUrl": "https://polyfork.dev/cdn/tracked-excavator-8ebd3c-preview.glb",
+    "triangles": 2800,
+    "credit": "Tracked Excavator by Polyfork (https://polyfork.dev/asset/tracked-excavator-8ebd3c), CC BY 4.0"
+  },
+  {
+    "assetId": "mini-excavator-cbe1ae",
+    "wordId": "mini_excavator",
+    "title": "Mini Excavator",
+    "previewUrl": "https://polyfork.dev/cdn/mini-excavator-cbe1ae-preview.glb",
+    "triangles": 2586,
+    "credit": "Mini Excavator by Polyfork (https://polyfork.dev/asset/mini-excavator-cbe1ae), CC BY 4.0"
+  },
+  {
+    "assetId": "crawler-bulldozer-b851fb",
+    "wordId": "bulldozer",
+    "title": "Crawler Bulldozer",
+    "previewUrl": "https://polyfork.dev/cdn/crawler-bulldozer-b851fb-preview.glb",
+    "triangles": 3586,
+    "credit": "Crawler Bulldozer by Polyfork (https://polyfork.dev/asset/crawler-bulldozer-b851fb), CC BY 4.0"
+  },
+  {
+    "assetId": "wheeled-loader-29dc45",
+    "wordId": "wheel_loader",
+    "title": "Wheeled Loader",
+    "previewUrl": "https://polyfork.dev/cdn/wheeled-loader-29dc45-preview.glb",
+    "triangles": 3016,
+    "credit": "Wheeled Loader by Polyfork (https://polyfork.dev/asset/wheeled-loader-29dc45), CC BY 4.0"
+  },
+  {
+    "assetId": "backhoe-loader-66dccb",
+    "wordId": "backhoe_loader",
+    "title": "Backhoe Loader",
+    "previewUrl": "https://polyfork.dev/cdn/backhoe-loader-66dccb-preview.glb",
+    "triangles": 2980,
+    "credit": "Backhoe Loader by Polyfork (https://polyfork.dev/asset/backhoe-loader-66dccb), CC BY 4.0"
+  },
+  {
+    "assetId": "articulated-dump-truck-ee50f3",
+    "wordId": "dump_truck",
+    "title": "Articulated Dump Truck",
+    "previewUrl": "https://polyfork.dev/cdn/articulated-dump-truck-ee50f3-preview.glb",
+    "triangles": 3078,
+    "credit": "Articulated Dump Truck by Polyfork (https://polyfork.dev/asset/articulated-dump-truck-ee50f3), CC BY 4.0"
+  },
+  {
+    "assetId": "rigid-site-dumper-224eb0",
+    "wordId": "dumper",
+    "title": "Rigid Site Dumper",
+    "previewUrl": "https://polyfork.dev/cdn/rigid-site-dumper-224eb0-preview.glb",
+    "triangles": 2701,
+    "credit": "Rigid Site Dumper by Polyfork (https://polyfork.dev/asset/rigid-site-dumper-224eb0), CC BY 4.0"
+  },
+  {
+    "assetId": "concrete-mixer-truck-4a8d94",
+    "wordId": "mixer_truck",
+    "title": "Concrete Mixer Truck",
+    "previewUrl": "https://polyfork.dev/cdn/concrete-mixer-truck-4a8d94-preview.glb",
+    "triangles": 3090,
+    "credit": "Concrete Mixer Truck by Polyfork (https://polyfork.dev/asset/concrete-mixer-truck-4a8d94), CC BY 4.0"
+  },
+  {
+    "assetId": "concrete-pump-c073ef",
+    "wordId": "concrete_pump",
+    "title": "Concrete Pump",
+    "previewUrl": "https://polyfork.dev/cdn/concrete-pump-c073ef-preview.glb",
+    "triangles": 3122,
+    "credit": "Concrete Pump by Polyfork (https://polyfork.dev/asset/concrete-pump-c073ef), CC BY 4.0"
+  },
+  {
+    "assetId": "flatbed-delivery-lorry-571458",
+    "wordId": "lorry",
+    "title": "Flatbed Delivery Lorry",
+    "previewUrl": "https://polyfork.dev/cdn/flatbed-delivery-lorry-571458-preview.glb",
+    "triangles": 2602,
+    "credit": "Flatbed Delivery Lorry by Polyfork (https://polyfork.dev/asset/flatbed-delivery-lorry-571458), CC BY 4.0"
+  },
+  {
+    "assetId": "telehandler-88c668",
+    "wordId": "telehandler",
+    "title": "Telehandler",
+    "previewUrl": "https://polyfork.dev/cdn/telehandler-88c668-preview.glb",
+    "triangles": 2583,
+    "credit": "Telehandler by Polyfork (https://polyfork.dev/asset/telehandler-88c668), CC BY 4.0"
+  },
+  {
+    "assetId": "tandem-road-roller-f7d8f3",
+    "wordId": "road_roller",
+    "title": "Tandem Road Roller",
+    "previewUrl": "https://polyfork.dev/cdn/tandem-road-roller-f7d8f3-preview.glb",
+    "triangles": 2426,
+    "credit": "Tandem Road Roller by Polyfork (https://polyfork.dev/asset/tandem-road-roller-f7d8f3), CC BY 4.0"
+  },
+  {
+    "assetId": "chain-trencher-215857",
+    "wordId": "trencher",
+    "title": "Chain Trencher",
+    "previewUrl": "https://polyfork.dev/cdn/chain-trencher-215857-preview.glb",
+    "triangles": 3278,
+    "credit": "Chain Trencher by Polyfork (https://polyfork.dev/asset/chain-trencher-215857), CC BY 4.0"
+  },
+  {
+    "assetId": "mobile-crane-671d3f",
+    "wordId": "crane",
+    "title": "Mobile Crane",
+    "previewUrl": "https://polyfork.dev/cdn/mobile-crane-671d3f-preview.glb",
+    "triangles": 3091,
+    "credit": "Mobile Crane by Polyfork (https://polyfork.dev/asset/mobile-crane-671d3f), CC BY 4.0"
+  },
+  {
+    "assetId": "tower-crane-top-d8d9c9",
+    "wordId": "tower_crane",
+    "title": "Tower Crane Top",
+    "previewUrl": "https://polyfork.dev/cdn/tower-crane-top-d8d9c9-preview.glb",
+    "triangles": 2521,
+    "credit": "Tower Crane Top by Polyfork (https://polyfork.dev/asset/tower-crane-top-d8d9c9), CC BY 4.0"
+  },
+  {
+    "assetId": "tower-crane-mast-1784a3",
+    "wordId": "",
+    "title": "Tower Crane Mast",
+    "previewUrl": "https://polyfork.dev/cdn/tower-crane-mast-1784a3-preview.glb",
+    "triangles": 1242,
+    "credit": "Tower Crane Mast by Polyfork (https://polyfork.dev/asset/tower-crane-mast-1784a3), CC BY 4.0"
+  },
+  {
+    "assetId": "cherry-picker-38c4af",
+    "wordId": "cherry_picker",
+    "title": "Cherry Picker",
+    "previewUrl": "https://polyfork.dev/cdn/cherry-picker-38c4af-preview.glb",
+    "triangles": 2424,
+    "credit": "Cherry Picker by Polyfork (https://polyfork.dev/asset/cherry-picker-38c4af), CC BY 4.0"
+  },
+  {
+    "assetId": "scissor-lift-platform-3eae3f",
+    "wordId": "scissor_lift",
+    "title": "Scissor Lift Platform",
+    "previewUrl": "https://polyfork.dev/cdn/scissor-lift-platform-3eae3f-preview.glb",
+    "triangles": 2337,
+    "credit": "Scissor Lift Platform by Polyfork (https://polyfork.dev/asset/scissor-lift-platform-3eae3f), CC BY 4.0"
+  },
+  {
+    "assetId": "skid-steer-loader-268f4d",
+    "wordId": "",
+    "title": "Skid-Steer Loader",
+    "previewUrl": "https://polyfork.dev/cdn/skid-steer-loader-268f4d-preview.glb",
+    "triangles": 2626,
+    "credit": "Skid-Steer Loader by Polyfork (https://polyfork.dev/asset/skid-steer-loader-268f4d), CC BY 4.0"
+  },
+  {
+    "assetId": "site-cabin-e9ee10",
+    "wordId": "site_cabin",
+    "title": "Site Cabin",
+    "previewUrl": "https://polyfork.dev/cdn/site-cabin-e9ee10-preview.glb",
+    "triangles": 1056,
+    "credit": "Site Cabin by Polyfork (https://polyfork.dev/asset/site-cabin-e9ee10), CC BY 4.0"
+  },
+  {
+    "assetId": "scaffold-bay-4e051b",
+    "wordId": "scaffolding",
+    "title": "Scaffold Bay",
+    "previewUrl": "https://polyfork.dev/cdn/scaffold-bay-4e051b-preview.glb",
+    "triangles": 762,
+    "credit": "Scaffold Bay by Polyfork (https://polyfork.dev/asset/scaffold-bay-4e051b), CC BY 4.0"
+  },
+  {
+    "assetId": "steel-frame-bay-91d3b6",
+    "wordId": "steel_frame",
+    "title": "Steel Frame Bay",
+    "previewUrl": "https://polyfork.dev/cdn/steel-frame-bay-91d3b6-preview.glb",
+    "triangles": 1578,
+    "credit": "Steel Frame Bay by Polyfork (https://polyfork.dev/asset/steel-frame-bay-91d3b6), CC BY 4.0"
+  },
+  {
+    "assetId": "metal-deck-floor-plate-6cdd1c",
+    "wordId": "floor",
+    "title": "Metal Deck Floor Plate",
+    "previewUrl": "https://polyfork.dev/cdn/metal-deck-floor-plate-6cdd1c-preview.glb",
+    "triangles": 1329,
+    "credit": "Metal Deck Floor Plate by Polyfork (https://polyfork.dev/asset/metal-deck-floor-plate-6cdd1c), CC BY 4.0"
+  },
+  {
+    "assetId": "open-trench-bay-45eddb",
+    "wordId": "trench",
+    "title": "Open Trench Bay",
+    "previewUrl": "https://polyfork.dev/cdn/open-trench-bay-45eddb-preview.glb",
+    "triangles": 1303,
+    "credit": "Open Trench Bay by Polyfork (https://polyfork.dev/asset/open-trench-bay-45eddb), CC BY 4.0"
+  },
+  {
+    "assetId": "pedestrian-walkway-tunnel-0b194e",
+    "wordId": "tunnel",
+    "title": "Pedestrian Walkway Tunnel",
+    "previewUrl": "https://polyfork.dev/cdn/pedestrian-walkway-tunnel-0b194e-preview.glb",
+    "triangles": 1317,
+    "credit": "Pedestrian Walkway Tunnel by Polyfork (https://polyfork.dev/asset/pedestrian-walkway-tunnel-0b194e), CC BY 4.0"
+  },
+  {
+    "assetId": "portable-toilet-a3f1a2",
+    "wordId": "portable_toilet",
+    "title": "Portable Toilet",
+    "previewUrl": "https://polyfork.dev/cdn/portable-toilet-a3f1a2-preview.glb",
+    "triangles": 836,
+    "credit": "Portable Toilet by Polyfork (https://polyfork.dev/asset/portable-toilet-a3f1a2), CC BY 4.0"
+  },
+  {
+    "assetId": "site-hoarding-run-0273b4",
+    "wordId": "hoarding",
+    "title": "Site Hoarding Run",
+    "previewUrl": "https://polyfork.dev/cdn/site-hoarding-run-0273b4-preview.glb",
+    "triangles": 1004,
+    "credit": "Site Hoarding Run by Polyfork (https://polyfork.dev/asset/site-hoarding-run-0273b4), CC BY 4.0"
+  },
+  {
+    "assetId": "mesh-site-fence-run-a798a0",
+    "wordId": "fence",
+    "title": "Mesh Site Fence Run",
+    "previewUrl": "https://polyfork.dev/cdn/mesh-site-fence-run-a798a0-preview.glb",
+    "triangles": 1522,
+    "credit": "Mesh Site Fence Run by Polyfork (https://polyfork.dev/asset/mesh-site-fence-run-a798a0), CC BY 4.0"
+  },
+  {
+    "assetId": "wheel-wash-d1ca0f",
+    "wordId": "wheel_wash",
+    "title": "Wheel Wash",
+    "previewUrl": "https://polyfork.dev/cdn/wheel-wash-d1ca0f-preview.glb",
+    "triangles": 874,
+    "credit": "Wheel Wash by Polyfork (https://polyfork.dev/asset/wheel-wash-d1ca0f), CC BY 4.0"
+  },
+  {
+    "assetId": "site-lighting-tower-674c45",
+    "wordId": "light_tower",
+    "title": "Site Lighting Tower",
+    "previewUrl": "https://polyfork.dev/cdn/site-lighting-tower-674c45-preview.glb",
+    "triangles": 942,
+    "credit": "Site Lighting Tower by Polyfork (https://polyfork.dev/asset/site-lighting-tower-674c45), CC BY 4.0"
+  },
+  {
+    "assetId": "loading-gantry-34460f",
+    "wordId": "",
+    "title": "Loading Gantry",
+    "previewUrl": "https://polyfork.dev/cdn/loading-gantry-34460f-preview.glb",
+    "triangles": 1596,
+    "credit": "Loading Gantry by Polyfork (https://polyfork.dev/asset/loading-gantry-34460f), CC BY 4.0"
+  },
+  {
+    "assetId": "concrete-core-section-39af7c",
+    "wordId": "",
+    "title": "Concrete Core Section",
+    "previewUrl": "https://polyfork.dev/cdn/concrete-core-section-39af7c-preview.glb",
+    "triangles": 572,
+    "credit": "Concrete Core Section by Polyfork (https://polyfork.dev/asset/concrete-core-section-39af7c), CC BY 4.0"
+  },
+  {
+    "assetId": "formwork-wall-panel-run-52e9f5",
+    "wordId": "",
+    "title": "Formwork Wall Panel Run",
+    "previewUrl": "https://polyfork.dev/cdn/formwork-wall-panel-run-52e9f5-preview.glb",
+    "triangles": 1934,
+    "credit": "Formwork Wall Panel Run by Polyfork (https://polyfork.dev/asset/formwork-wall-panel-run-52e9f5), CC BY 4.0"
+  },
+  {
+    "assetId": "smoking-shelter-7e149f",
+    "wordId": "",
+    "title": "Smoking Shelter",
+    "previewUrl": "https://polyfork.dev/cdn/smoking-shelter-7e149f-preview.glb",
+    "triangles": 1564,
+    "credit": "Smoking Shelter by Polyfork (https://polyfork.dev/asset/smoking-shelter-7e149f), CC BY 4.0"
+  },
+  {
+    "assetId": "crane-banksman-3994e0",
+    "wordId": "banksman",
+    "title": "Crane Banksman",
+    "previewUrl": "https://polyfork.dev/cdn/crane-banksman-3994e0-preview.glb",
+    "triangles": 3831,
+    "credit": "Crane Banksman by Polyfork (https://polyfork.dev/asset/crane-banksman-3994e0), CC BY 4.0"
+  },
+  {
+    "assetId": "groundworker-083f5c",
+    "wordId": "groundworker",
+    "title": "Groundworker",
+    "previewUrl": "https://polyfork.dev/cdn/groundworker-083f5c-preview.glb",
+    "triangles": 4969,
+    "credit": "Groundworker by Polyfork (https://polyfork.dev/asset/groundworker-083f5c), CC BY 4.0"
+  },
+  {
+    "assetId": "site-manager-d60b95",
+    "wordId": "site_manager",
+    "title": "Site Manager",
+    "previewUrl": "https://polyfork.dev/cdn/site-manager-d60b95-preview.glb",
+    "triangles": 4701,
+    "credit": "Site Manager by Polyfork (https://polyfork.dev/asset/site-manager-d60b95), CC BY 4.0"
+  },
+  {
+    "assetId": "steel-erector-124bef",
+    "wordId": "steel_erector",
+    "title": "Steel Erector",
+    "previewUrl": "https://polyfork.dev/cdn/steel-erector-124bef-preview.glb",
+    "triangles": 3975,
+    "credit": "Steel Erector by Polyfork (https://polyfork.dev/asset/steel-erector-124bef), CC BY 4.0"
+  },
+  {
+    "assetId": "surveyor-82e5c7",
+    "wordId": "surveyor",
+    "title": "Surveyor",
+    "previewUrl": "https://polyfork.dev/cdn/surveyor-82e5c7-preview.glb",
+    "triangles": 4341,
+    "credit": "Surveyor by Polyfork (https://polyfork.dev/asset/surveyor-82e5c7), CC BY 4.0"
+  },
+  {
+    "assetId": "site-traffic-cone-d3ce94",
+    "wordId": "traffic_cone",
+    "title": "Site Traffic Cone",
+    "previewUrl": "https://polyfork.dev/cdn/site-traffic-cone-d3ce94-preview.glb",
+    "triangles": 122,
+    "credit": "Site Traffic Cone by Polyfork (https://polyfork.dev/asset/site-traffic-cone-d3ce94), CC BY 4.0"
+  },
+  {
+    "assetId": "temporary-traffic-light-04c866",
+    "wordId": "traffic_light",
+    "title": "Temporary Traffic Light",
+    "previewUrl": "https://polyfork.dev/cdn/temporary-traffic-light-04c866-preview.glb",
+    "triangles": 872,
+    "credit": "Temporary Traffic Light by Polyfork (https://polyfork.dev/asset/temporary-traffic-light-04c866), CC BY 4.0"
+  },
+  {
+    "assetId": "crash-barrier-run-b47d1d",
+    "wordId": "barrier",
+    "title": "Crash Barrier Run",
+    "previewUrl": "https://polyfork.dev/cdn/crash-barrier-run-b47d1d-preview.glb",
+    "triangles": 749,
+    "credit": "Crash Barrier Run by Polyfork (https://polyfork.dev/asset/crash-barrier-run-b47d1d), CC BY 4.0"
+  },
+  {
+    "assetId": "site-safety-sign-board-5408d5",
+    "wordId": "sign",
+    "title": "Site Safety Sign Board",
+    "previewUrl": "https://polyfork.dev/cdn/site-safety-sign-board-5408d5-preview.glb",
+    "triangles": 454,
+    "credit": "Site Safety Sign Board by Polyfork (https://polyfork.dev/asset/site-safety-sign-board-5408d5), CC BY 4.0"
+  },
+  {
+    "assetId": "arrow-board-2eea6b",
+    "wordId": "arrow_sign",
+    "title": "Arrow Board",
+    "previewUrl": "https://polyfork.dev/cdn/arrow-board-2eea6b-preview.glb",
+    "triangles": 964,
+    "credit": "Arrow Board by Polyfork (https://polyfork.dev/asset/arrow-board-2eea6b), CC BY 4.0"
+  },
+  {
+    "assetId": "site-tool-vault-200e38",
+    "wordId": "toolbox",
+    "title": "Site Tool Vault",
+    "previewUrl": "https://polyfork.dev/cdn/site-tool-vault-200e38-preview.glb",
+    "triangles": 893,
+    "credit": "Site Tool Vault by Polyfork (https://polyfork.dev/asset/site-tool-vault-200e38), CC BY 4.0"
+  },
+  {
+    "assetId": "site-generator-298792",
+    "wordId": "generator",
+    "title": "Site Generator",
+    "previewUrl": "https://polyfork.dev/cdn/site-generator-298792-preview.glb",
+    "triangles": 772,
+    "credit": "Site Generator by Polyfork (https://polyfork.dev/asset/site-generator-298792), CC BY 4.0"
+  },
+  {
+    "assetId": "cement-mixer-on-a-8fb979",
+    "wordId": "cement_mixer",
+    "title": "Cement Mixer on a Stand",
+    "previewUrl": "https://polyfork.dev/cdn/cement-mixer-on-a-8fb979-preview.glb",
+    "triangles": 976,
+    "credit": "Cement Mixer on a Stand by Polyfork (https://polyfork.dev/asset/cement-mixer-on-a-8fb979), CC BY 4.0"
+  },
+  {
+    "assetId": "material-pallet-6af263",
+    "wordId": "pallet",
+    "title": "Material Pallet",
+    "previewUrl": "https://polyfork.dev/cdn/material-pallet-6af263-preview.glb",
+    "triangles": 542,
+    "credit": "Material Pallet by Polyfork (https://polyfork.dev/asset/material-pallet-6af263), CC BY 4.0"
+  },
+  {
+    "assetId": "builder-s-skip-191d35",
+    "wordId": "skip",
+    "title": "Builder's Skip",
+    "previewUrl": "https://polyfork.dev/cdn/builder-s-skip-191d35-preview.glb",
+    "triangles": 328,
+    "credit": "Builder's Skip by Polyfork (https://polyfork.dev/asset/builder-s-skip-191d35), CC BY 4.0"
+  },
+  {
+    "assetId": "rebar-assembly-889031",
+    "wordId": "rebar",
+    "title": "Rebar Assembly",
+    "previewUrl": "https://polyfork.dev/cdn/rebar-assembly-889031-preview.glb",
+    "triangles": 892,
+    "credit": "Rebar Assembly by Polyfork (https://polyfork.dev/asset/rebar-assembly-889031), CC BY 4.0"
+  },
+  {
+    "assetId": "trench-plate-30c3a3",
+    "wordId": "steel_plate",
+    "title": "Trench Plate",
+    "previewUrl": "https://polyfork.dev/cdn/trench-plate-30c3a3-preview.glb",
+    "triangles": 476,
+    "credit": "Trench Plate by Polyfork (https://polyfork.dev/asset/trench-plate-30c3a3), CC BY 4.0"
+  },
+  {
+    "assetId": "spoil-heap-9aaa11",
+    "wordId": "soil_pile",
+    "title": "Spoil Heap",
+    "previewUrl": "https://polyfork.dev/cdn/spoil-heap-9aaa11-preview.glb",
+    "triangles": 516,
+    "credit": "Spoil Heap by Polyfork (https://polyfork.dev/asset/spoil-heap-9aaa11), CC BY 4.0"
+  },
+  {
+    "assetId": "towed-air-compressor-11f9ea",
+    "wordId": "",
+    "title": "Towed Air Compressor",
+    "previewUrl": "https://polyfork.dev/cdn/towed-air-compressor-11f9ea-preview.glb",
+    "triangles": 1371,
+    "credit": "Towed Air Compressor by Polyfork (https://polyfork.dev/asset/towed-air-compressor-11f9ea), CC BY 4.0"
+  },
+  {
+    "assetId": "compactor-plate-e76b28",
+    "wordId": "",
+    "title": "Compactor Plate",
+    "previewUrl": "https://polyfork.dev/cdn/compactor-plate-e76b28-preview.glb",
+    "triangles": 845,
+    "credit": "Compactor Plate by Polyfork (https://polyfork.dev/asset/compactor-plate-e76b28), CC BY 4.0"
+  },
+  {
+    "assetId": "water-bowser-f6768c",
+    "wordId": "",
+    "title": "Water Bowser",
+    "previewUrl": "https://polyfork.dev/cdn/water-bowser-f6768c-preview.glb",
+    "triangles": 941,
+    "credit": "Water Bowser by Polyfork (https://polyfork.dev/asset/water-bowser-f6768c), CC BY 4.0"
+  },
+  {
+    "assetId": "builder-s-dumpy-bag-89fd1b",
+    "wordId": "",
+    "title": "Builder's Dumpy Bag",
+    "previewUrl": "https://polyfork.dev/cdn/builder-s-dumpy-bag-89fd1b-preview.glb",
+    "triangles": 660,
+    "credit": "Builder's Dumpy Bag by Polyfork (https://polyfork.dev/asset/builder-s-dumpy-bag-89fd1b), CC BY 4.0"
+  },
+  {
+    "assetId": "precast-concrete-stack-8945ac",
+    "wordId": "",
+    "title": "Precast Concrete Stack",
+    "previewUrl": "https://polyfork.dev/cdn/precast-concrete-stack-8945ac-preview.glb",
+    "triangles": 584,
+    "credit": "Precast Concrete Stack by Polyfork (https://polyfork.dev/asset/precast-concrete-stack-8945ac), CC BY 4.0"
+  },
+  {
+    "assetId": "scaffold-material-stack-836dd2",
+    "wordId": "",
+    "title": "Scaffold Material Stack",
+    "previewUrl": "https://polyfork.dev/cdn/scaffold-material-stack-836dd2-preview.glb",
+    "triangles": 782,
+    "credit": "Scaffold Material Stack by Polyfork (https://polyfork.dev/asset/scaffold-material-stack-836dd2), CC BY 4.0"
+  },
+  {
+    "assetId": "mud-and-rut-tile-858785",
+    "wordId": "mud",
+    "title": "Mud and Rut Tile",
+    "previewUrl": "https://polyfork.dev/cdn/mud-and-rut-tile-858785-preview.glb",
+    "triangles": 642,
+    "credit": "Mud and Rut Tile by Polyfork (https://polyfork.dev/asset/mud-and-rut-tile-858785), CC BY 4.0"
+  },
+  {
+    "assetId": "fresh-concrete-slab-tile-66b6a8",
+    "wordId": "concrete",
+    "title": "Fresh Concrete Slab Tile",
+    "previewUrl": "https://polyfork.dev/cdn/fresh-concrete-slab-tile-66b6a8-preview.glb",
+    "triangles": 330,
+    "credit": "Fresh Concrete Slab Tile by Polyfork (https://polyfork.dev/asset/fresh-concrete-slab-tile-66b6a8), CC BY 4.0"
+  },
+  {
+    "assetId": "compacted-hardcore-tile-a7a8ee",
+    "wordId": "gravel",
+    "title": "Compacted Hardcore Tile",
+    "previewUrl": "https://polyfork.dev/cdn/compacted-hardcore-tile-a7a8ee-preview.glb",
+    "triangles": 694,
+    "credit": "Compacted Hardcore Tile by Polyfork (https://polyfork.dev/asset/compacted-hardcore-tile-a7a8ee), CC BY 4.0"
+  },
+  {
+    "assetId": "broken-out-road-tile-c9e990",
+    "wordId": "road",
+    "title": "Broken-Out Road Tile",
+    "previewUrl": "https://polyfork.dev/cdn/broken-out-road-tile-c9e990-preview.glb",
+    "triangles": 499,
+    "credit": "Broken-Out Road Tile by Polyfork (https://polyfork.dev/asset/broken-out-road-tile-c9e990), CC BY 4.0"
+  }
+]

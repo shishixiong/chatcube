@@ -48,6 +48,7 @@ import readAloudMatcherTest from './utils/ReadAloudMatcher.test';
 import readAloudScorerTest from './utils/ReadAloudScorer.test';
 import sceneWordPickerTest from './utils/SceneWordPicker.test';
 import christmasEnglishValidationTest from './utils/ChristmasEnglishValidation.test';
+import constructionSiteEnglishValidationTest from './utils/ConstructionSiteEnglishValidation.test';
 
 export default function testsuite() {
   abilityTest();
@@ -100,4 +101,5 @@ export default function testsuite() {
   readAloudScorerTest();
   sceneWordPickerTest();
   christmasEnglishValidationTest();
+  constructionSiteEnglishValidationTest();
 }
