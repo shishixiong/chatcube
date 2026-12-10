@@ -1,0 +1,9 @@
+# Blender / Python 缓存
+__pycache__/
+
+# 构建产物：模型和预览图可由 blender/build_character.py 重新生成，App 用的是 rawfile/character3d 里的内嵌副本
+out/character.glb
+out/character.blend
+out/character.blend1
+out/preview/
+out/verify_report.json

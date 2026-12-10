@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#DCECF7" />
+  <meta name="color-scheme" content="light" />
+  <title>3D 人物 Character</title>
+  <link rel="stylesheet" href="./assets/character.css" />
+  <link rel="stylesheet" href="./assets/character-panel.css" />
+  <link rel="stylesheet" href="./assets/character-host.css" />
+</head>
+<body>
+  <div class="app" id="app">
+    <header class="topbar" id="webTopbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M5 20c1.5-3.5 4-5 7-5s5.5 1.5 7 5"/></svg>
+        </span>
+        <span class="brand-text">
+          <strong>3D 人物</strong>
+          <span>Character</span>
+        </span>
+      </div>
+      <div class="topbar-meta">
+        <span class="meta-pill" id="metaPill">3 类 · 31 个单词</span>
+        <button class="btn" id="resetBtn" type="button" aria-label="重置视角">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3.5 4.5V10H9"/></svg>
+          <span>重置视角</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <main class="stage" id="stage">
+        <canvas id="stageCanvas" aria-label="3D 人物，可单指拖动旋转、双指缩放；点身体部位、动作或表情按钮学单词"></canvas>
+
+        <div class="stage-ui">
+          <div class="mode-tabs" id="modeTabs" role="tablist" aria-label="单词类别"></div>
+          <span class="gesture-hint">拖动旋转 · 双指缩放 · 点一点学单词</span>
+        </div>
+
+        <div class="label-layer" id="labelLayer" aria-hidden="true">
+          <div class="part-label" id="partLabel" hidden></div>
+        </div>
+        <div class="scene-toast" id="sceneToast" role="status" aria-live="polite"></div>
+
+        <div class="load-screen" id="loadScreen">
+          <div class="load-art" aria-hidden="true">
+            <svg viewBox="0 0 240 120">
+              <ellipse cx="120" cy="106" rx="70" ry="8" fill="#9FB6C6" opacity=".28"/>
+              <circle cx="120" cy="48" r="26" fill="#FFD9B8"/>
+              <path d="M94 44c2-18 16-26 28-26s24 8 26 24c-10-6-20-8-30-6-8 1-16 4-24 8Z" fill="#5B3A29"/>
+              <circle cx="111" cy="52" r="3.4" fill="#3A2618"/><circle cx="129" cy="52" r="3.4" fill="#3A2618"/>
+              <path d="M112 62c5 4 11 4 16 0" stroke="#9B2C3A" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+              <rect x="98" y="74" width="44" height="32" rx="12" fill="#4FB3F6"/>
+            </svg>
+          </div>
+          <p class="load-text" id="loadText">正在叫醒小星…</p>
+          <div class="load-bar"><span id="loadBar"></span></div>
+        </div>
+
+        <div class="fail-card" id="failCard" hidden>
+          <h2>3D 人物没能打开</h2>
+          <p>当前 WebView 可能不支持 WebGL，或可用显存不足。单词表和发音仍然可以正常使用。</p>
+          <div class="fail-actions">
+            <button class="primary-btn" id="failRetryBtn" type="button">重试</button>
+          </div>
+          <pre id="failReason" class="fail-reason"></pre>
+        </div>
+      </main>
+
+      <aside class="panel" id="panel" data-state="expanded" aria-label="学习面板">
+        <div class="panel-head">
+          <div class="panel-head-main">
+            <span class="panel-mode" id="panelMode">身体</span>
+            <span class="panel-count" id="panelCount">0 / 16</span>
+          </div>
+          <button class="panel-toggle" id="panelToggle" type="button" aria-expanded="true" aria-controls="panelBody">
+            <span class="sr-only">展开或收起学习面板</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+          </button>
+        </div>
+        <p class="panel-peek" id="panelPeek">点一点小星的身体、动作或表情，听一听英文。</p>
+
+        <div class="panel-body" id="panelBody">
+          <div class="word-chips" id="wordChips" role="list" aria-label="单词"></div>
+
+          <article class="word-card" id="wordCard" hidden>
+            <header class="card-top">
+              <span class="cat-chip" id="cardCat"></span>
+              <span class="card-index" id="cardIndex">1 / 16</span>
+            </header>
+            <h2 class="card-word" id="cardWord">nose</h2>
+            <div class="card-zh" id="cardZh">鼻子</div>
+            <div class="card-actions">
+              <button class="primary-btn" id="cardSpeak" type="button" aria-label="听发音">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/><path d="M19 6a8.5 8.5 0 0 1 0 12"/></svg>
+                <span>听发音</span>
+              </button>
+              <div class="card-nav">
+                <button class="nav-btn" id="cardPrev" type="button" aria-label="上一个单词">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>
+                </button>
+                <button class="nav-btn" id="cardNext" type="button" aria-label="下一个单词">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+                </button>
+              </div>
+            </div>
+          </article>
+
+          <div class="empty-state" id="emptyState">
+            <p>选一个单词，小星会演示给你看。</p>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <div id="selftestResult" hidden></div>
+
+  <script src="./assets/vendor/three.min.js"></script>
+  <script src="./assets/vendor/GLTFLoader.js"></script>
+  <script src="./assets/character-data.js"></script>
+  <script src="./assets/character-viewer.js"></script>
+  <script src="./assets/character-scene.js"></script>
+  <script src="./assets/character-app.js"></script>
+</body>
+</html>

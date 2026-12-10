@@ -22,6 +22,7 @@ import { validateChristmasEnglishArgs } from '../utils/ChristmasEnglishValidatio
 import { validateCozyFarmEnglishArgs } from '../utils/CozyFarmEnglishValidation'
 import { validateConstructionSiteEnglishArgs } from '../utils/ConstructionSiteEnglishValidation'
 import { validateNumberBlocksArgs } from '../utils/NumberBlocksValidation'
+import { validateCharacterEnglishArgs } from '../utils/CharacterEnglishValidation'
 import { getToolRegistry, RegisteredTool, ToolRegistry } from './ToolRegistry'
 import {
   ASK_USER_TOOL_ID,
@@ -77,6 +78,7 @@ import {
   isCityEnglishFunctionName,
   isFarmEnglishFunctionName,
   isAirportEnglishFunctionName,
+  isCharacterEnglishFunctionName,
   isChristmasEnglishFunctionName,
   isNumberBlocksFunctionName,
   isMapQuizFunctionName,
@@ -91,6 +93,7 @@ import {
   CHRISTMAS_ENGLISH_TOOL_ID,
   COZY_FARM_ENGLISH_TOOL_ID,
   CONSTRUCTION_SITE_ENGLISH_TOOL_ID,
+  CHARACTER_ENGLISH_TOOL_ID,
   NUMBER_BLOCKS_TOOL_ID,
   PLAY_CARTOON_TOOL_ID,
   isScrapeWebFunctionName,
@@ -553,7 +556,7 @@ export class ToolExecutionService {
       // hanzi_card 与 chinese_quiz(word_build) 共用 zh:char:<字> 键,
       // pinyin_card 与 pinyin_quiz 共用 zh:pinyin:<音节> 键, 同 key 必撞门禁。
       const taughtOnly = toolId === 'room_english' || toolId === 'city_english' || toolId === 'farm_english' || toolId === 'airport_english' || toolId === 'christmas_english'
-        || toolId === 'cozy_farm_english' || toolId === 'construction_site_english'
+        || toolId === 'cozy_farm_english' || toolId === 'construction_site_english' || toolId === 'character_english'
         || toolId === HANZI_CARD_TOOL_ID || toolId === PINYIN_CARD_TOOL_ID
         || toolId === PICTURE_TALK_TOOL_ID
       const ledger = getLearningLedgerService()
@@ -2329,6 +2332,97 @@ export class ToolExecutionService {
     toolCall.approvalState = 'answered'
     toolCall.approvalReason = answerJson
     console.info('ToolExecutionService', `airport_english answered: ${toolCall.id}`)
+    return new ToolResult(
+      toolCall.id,
+      answerJson,
+      false,
+      toolCall.displayName,
+      toolCall.sourceLabel
+    )
+  }
+
+  // character_english 特殊路径: 3D 人物英语（讲解型）。
+  // 前端 CharacterEnglishCard 用 Web 容器承载 3D 人物, 收集孩子点开的单词; 点「我学会了」完成回执。
+  // 讲解型工具: 不授星（与 airport_english / farm_english 一致）——星星由后续 english_quiz 给。
+  private async handleCharacterEnglish(toolCall: ToolCall, context: ToolExecutionContext): Promise<ToolResult> {
+    toolCall.toolId = CHARACTER_ENGLISH_TOOL_ID
+    if (toolCall.displayName.trim() === '') {
+      toolCall.displayName = '3D 人物英语'
+    }
+    toolCall.sourceType = ToolSourceType.BUILTIN
+    if (toolCall.sourceLabel.trim() === '') {
+      toolCall.sourceLabel = '内置工具'
+    }
+    toolCall.permissionLevel = ToolPermissionLevel.READ
+
+    // 0. 预校验: skill_key / mode 枚举 / words 必须命中该类别的人物单词表
+    const cardValidation = validateCharacterEnglishArgs(toolCall.arguments)
+    if (!cardValidation.ok) {
+      console.warn('ToolExecutionService', `character_english validation failed: ${cardValidation.error}`)
+      toolCall.approvalState = 'denied'
+      return new ToolResult(
+        toolCall.id,
+        JSON.stringify({
+          error: 'validation_failed',
+          message: cardValidation.error,
+          should_retry: true
+        }),
+        true,
+        toolCall.displayName,
+        toolCall.sourceLabel
+      )
+    }
+
+    // 1. 立即设置 pending 状态, 让卡片立即出现
+    toolCall.approvalState = 'pending'
+    this.recordLedgerServed('character_english', toolCall, context)
+
+    let answerJson: string | null = null
+    try {
+      answerJson = await new Promise<string | null>((resolve) => {
+        const existing = this.pendingAnswers.get(toolCall.id)
+        if (existing !== undefined) {
+          existing.resolve(null)
+          this.pendingAnswers.delete(toolCall.id)
+        }
+        const snapshot = this.buildAskUserSnapshot(toolCall, context)
+        snapshot.kind = PendingToolInteractionKind.ASK_USER
+        snapshot.toolId = CHARACTER_ENGLISH_TOOL_ID
+        this.pendingAnswers.set(toolCall.id, new PendingToolAnswerRuntime(snapshot, resolve))
+        this.publishPendingInteractionChanged()
+      })
+    } catch (error) {
+      console.error('ToolExecutionService', `character_english answer callback failed: ${JSON.stringify(error)}`)
+      toolCall.approvalState = 'denied'
+      return new ToolResult(
+        toolCall.id,
+        JSON.stringify({ error: `character_english 失败: ${JSON.stringify(error)}`, cancelled: true }),
+        true,
+        toolCall.displayName,
+        toolCall.sourceLabel
+      )
+    }
+
+    if (this.isCancelled()) {
+      console.info('ToolExecutionService', 'character_english cancelled by external stop')
+      toolCall.approvalState = 'denied'
+      return this.buildCancelledResult(toolCall, toolCall.displayName, toolCall.sourceLabel)
+    }
+
+    if (answerJson === null) {
+      toolCall.approvalState = 'denied'
+      return new ToolResult(
+        toolCall.id,
+        JSON.stringify({ cancelled: true, error: '小朋友未完成本课学习' }),
+        true,
+        toolCall.displayName,
+        toolCall.sourceLabel
+      )
+    }
+
+    toolCall.approvalState = 'answered'
+    toolCall.approvalReason = answerJson
+    console.info('ToolExecutionService', `character_english answered: ${toolCall.id}`)
     return new ToolResult(
       toolCall.id,
       answerJson,
@@ -4496,6 +4590,12 @@ export class ToolExecutionService {
     // 3D 机场英语探索讲解卡, 由 AirportEnglishCard 收集「我学会了」完成回执。
     if (isAirportEnglishFunctionName(normalizedFunctionName)) {
       return await this.handleAirportEnglish(toolCall, context)
+    }
+
+    // === character_english 特殊路径 ===
+    // 3D 人物英语讲解卡, 由 CharacterEnglishCard 收集「我学会了」完成回执。
+    if (isCharacterEnglishFunctionName(normalizedFunctionName)) {
+      return await this.handleCharacterEnglish(toolCall, context)
     }
 
     // === christmas_english 特殊路径 ===

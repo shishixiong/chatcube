@@ -49,6 +49,7 @@ import readAloudScorerTest from './utils/ReadAloudScorer.test';
 import sceneWordPickerTest from './utils/SceneWordPicker.test';
 import christmasEnglishValidationTest from './utils/ChristmasEnglishValidation.test';
 import constructionSiteEnglishValidationTest from './utils/ConstructionSiteEnglishValidation.test';
+import characterEnglishValidationTest from './utils/CharacterEnglishValidation.test';
 import pinyinDataTest from './utils/PinyinData.test';
 import pinyinDataExpansionTest from './utils/PinyinDataExpansion.test';
 import strokeOrderCoverageTest from './utils/StrokeOrderCoverage.test';
@@ -108,6 +109,7 @@ export default function testsuite() {
   sceneWordPickerTest();
   christmasEnglishValidationTest();
   constructionSiteEnglishValidationTest();
+  characterEnglishValidationTest();
   pinyinDataTest();
   pinyinDataExpansionTest();
   strokeOrderCoverageTest();

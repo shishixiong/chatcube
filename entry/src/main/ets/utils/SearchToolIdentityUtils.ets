@@ -73,6 +73,9 @@ export const NUMBER_BLOCKS_TOOL_ID: string = 'number_blocks'
 // 工厂预置大半机关链, 孩子只补 2-4 个缺口; 按下开始看球按他想的路线跑完。
 // 离散格子确定性递推（非物理引擎）—— 5-8 岁建立因果模型需要「同一摆法永远同一结果」。
 export const CHAIN_FACTORY_TOOL_ID: string = 'chain_factory'
+// 3D 人物英语（2026-12-10）：讲解型人物工具。点身体部位学单词（nose / eye / hand…），
+// 看动作（run / walk / sit / stand…）和表情（laugh / cry / angry…），带 TTS 发音。
+export const CHARACTER_ENGLISH_TOOL_ID: string = 'character_english'
 
 
 export function normalizeToolFunctionName(raw: string): string {
@@ -258,6 +261,10 @@ export function isConstructionSiteEnglishFunctionName(functionName: string): boo
   return normalizeToolFunctionName(functionName) === CONSTRUCTION_SITE_ENGLISH_TOOL_ID
 }
 
+export function isCharacterEnglishFunctionName(functionName: string): boolean {
+  return normalizeToolFunctionName(functionName) === CHARACTER_ENGLISH_TOOL_ID
+}
+
 export function isPlayCartoonFunctionName(functionName: string): boolean {
   return normalizeToolFunctionName(functionName) === PLAY_CARTOON_TOOL_ID
 }
@@ -354,6 +361,7 @@ export function isInteractiveQuizFunctionName(functionName: string): boolean {
     isChristmasEnglishFunctionName(functionName) ||
     isCozyFarmEnglishFunctionName(functionName) ||
     isConstructionSiteEnglishFunctionName(functionName) ||
+    isCharacterEnglishFunctionName(functionName) ||
     isNumberBlocksFunctionName(functionName)
 }
 

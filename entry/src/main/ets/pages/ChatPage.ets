@@ -152,6 +152,7 @@ import { RoomEnglishAnswerPayload, RoomEnglishCard } from '../components/room/Ro
 import { CityEnglishAnswerPayload, CityEnglishCard } from '../components/city/CityEnglishCard'
 import { FarmEnglishAnswerPayload, FarmEnglishCard } from '../components/farm/FarmEnglishCard'
 import { AirportEnglishAnswerPayload, AirportEnglishCard } from '../components/airport/AirportEnglishCard'
+import { CharacterEnglishAnswerPayload, CharacterEnglishCard } from '../components/character/CharacterEnglishCard'
 import {
   ConstructionSiteEnglishAnswerPayload,
   ConstructionSiteEnglishCard
@@ -358,6 +359,9 @@ export struct ChatPage {
   @Local showAirportEnglishSheet: boolean = false
   @Local airportEnglishToolCall: ToolCall = new ToolCall()
   @Local airportEnglishAnswered: boolean = false
+  @Local showCharacterEnglishSheet: boolean = false
+  @Local characterEnglishToolCall: ToolCall = new ToolCall()
+  @Local characterEnglishAnswered: boolean = false
   @Local showConstructionSiteEnglishSheet: boolean = false
   @Local constructionSiteEnglishToolCall: ToolCall = new ToolCall()
   @Local constructionSiteEnglishAnswered: boolean = false
@@ -380,6 +384,7 @@ export struct ChatPage {
   private cityEnglishDismissPayload: (() => string) | null = null
   private farmEnglishDismissPayload: (() => string) | null = null
   private airportEnglishDismissPayload: (() => string) | null = null
+  private characterEnglishDismissPayload: (() => string) | null = null
   private constructionSiteEnglishDismissPayload: (() => string) | null = null
   private christmasEnglishDismissPayload: (() => string) | null = null
   private cozyFarmEnglishDismissPayload: (() => string) | null = null
@@ -2645,6 +2650,12 @@ export struct ChatPage {
             this.airportEnglishDismissPayload = null
             this.showAirportEnglishSheet = true
           },
+          onOpenCharacterEnglishSheet: (toolCall: ToolCall): void => {
+            this.characterEnglishToolCall = toolCall
+            this.characterEnglishAnswered = false
+            this.characterEnglishDismissPayload = null
+            this.showCharacterEnglishSheet = true
+          },
           onOpenConstructionSiteEnglishSheet: (toolCall: ToolCall): void => {
             this.constructionSiteEnglishToolCall = toolCall
             this.constructionSiteEnglishAnswered = false
@@ -3307,6 +3318,41 @@ export struct ChatPage {
                 this.handleAskUserAnswer(this.airportEnglishToolCall.id, resultJson)
               }
               this.showAirportEnglishSheet = false
+            }
+          })
+
+        Column()
+          .width(0)
+          .height(0)
+          .bindSheet($$this.showCharacterEnglishSheet, this.CharacterEnglishSheetBuilder(), {
+            height: SheetSize.LARGE,
+            dragBar: true,
+            showClose: true,
+            blurStyle: BlurStyle.Thick,
+            backgroundColor: this.themeBackground,
+            preferType: SheetType.BOTTOM,
+            onDisappear: () => {
+              if (this.showCharacterEnglishSheet && !this.characterEnglishAnswered) {
+                const provider = this.characterEnglishDismissPayload
+                let resultJson: string = ''
+                if (provider !== null) {
+                  resultJson = provider()
+                }
+                if (resultJson === '') {
+                  const dismissResult: CharacterEnglishAnswerPayload = {
+                    completed: false,
+                    explored_count: 0,
+                    words: [],
+                    mode: 'body',
+                    skill_key: 'english_vocab',
+                    cancelled: false
+                  }
+                  resultJson = JSON.stringify(dismissResult)
+                }
+                this.characterEnglishAnswered = true
+                this.handleAskUserAnswer(this.characterEnglishToolCall.id, resultJson)
+              }
+              this.showCharacterEnglishSheet = false
             }
           })
 
@@ -4115,6 +4161,27 @@ export struct ChatPage {
       },
       onRegisterDismissPayload: (provider: () => string): void => {
         this.airportEnglishDismissPayload = provider
+      }
+    })
+  }
+
+  @Builder
+  CharacterEnglishSheetBuilder() {
+    CharacterEnglishCard({
+      toolCall: this.characterEnglishToolCall,
+      isAnswered: false,
+      answeredPayload: '',
+      largeSize: true,
+      onAnswer: (toolCallId: string, answerJson: string): void => {
+        this.characterEnglishAnswered = true
+        this.handleAskUserAnswer(toolCallId, answerJson)
+        this.showCharacterEnglishSheet = false
+      },
+      onRequestClose: (): void => {
+        this.showCharacterEnglishSheet = false
+      },
+      onRegisterDismissPayload: (provider: () => string): void => {
+        this.characterEnglishDismissPayload = provider
       }
     })
   }

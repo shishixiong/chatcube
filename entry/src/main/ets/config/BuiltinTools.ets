@@ -58,7 +58,8 @@ import {
   COZY_FARM_ENGLISH_TOOL_ID,
   CONSTRUCTION_SITE_ENGLISH_TOOL_ID,
   NUMBER_BLOCKS_TOOL_ID,
-  CHAIN_FACTORY_TOOL_ID
+  CHAIN_FACTORY_TOOL_ID,
+  CHARACTER_ENGLISH_TOOL_ID
 } from '../utils/SearchToolIdentityUtils'
 import { getPinyinCharsJoined } from './PinyinData'
 import { getXieziCharsJoined } from './StrokeOrderData'
@@ -4538,6 +4539,91 @@ function createAirportEnglishToolConfig(): ToolConfig {
 
 
 
+// ===== character_english 工具 =====
+// 3D 人物英语（讲解型）：一个可旋转的 Q 版小朋友，身体部位可以点（head / hair / eye / eyebrow / ear /
+// nose / mouth / cheek / arm / hand / leg / foot / shirt / shorts / hat / glasses），还能做动作
+// （stand / walk / run / jump / sit / lie / wave）和表情（laugh / smile / cry / angry / surprised /
+// sleepy / wink / love）。每个词都会在人物身上演示并朗读（先中文后英文）。交互由前端
+// CharacterEnglishCard（Web 容器）处理，后台 ToolExecutionService.handleCharacterEnglish 拦截。
+// 讲解型工具不授星。
+
+interface CharacterEnglishArgs {
+  mode?: string
+  words?: string[]
+  skill_key: string
+}
+
+class CharacterEnglishExecutor implements ToolExecutor {
+  async execute(_args: string): Promise<string> {
+    // character_english 的交互由前端 CharacterEnglishCard 组件处理。
+    // 后台由 ToolExecutionService.handleCharacterEnglish 拦截处理。
+    try {
+      const params = JSON.parse(_args) as CharacterEnglishArgs
+      return JSON.stringify({
+        opened: true,
+        mode: params.mode ?? 'body',
+        words: params.words ?? [],
+        skill_key: 'english_vocab'
+      })
+    } catch (error) {
+      return JSON.stringify(new ErrorOutput(`character_english error: ${JSON.stringify(error)}`))
+    }
+  }
+}
+
+function createCharacterEnglishToolDefinition(): ToolDefinition {
+  const rawSchemaJson: string = `{
+    "type": "object",
+    "properties": {
+      "mode": {
+        "type": "string",
+        "enum": ["body", "action", "expression"],
+        "description": "必填。这次教哪一类：body=身体部位（nose / eye / hand…），action=动作（run / walk / sit / stand…），expression=表情（laugh / cry / angry…）。"
+      },
+      "words": {
+        "type": "array",
+        "items": { "type": "string" },
+        "description": "可选。本次想重点教的英文单词，最多 8 个，传了会按顺序逐个演示并朗读。合法单词：身体 head hair eye eyebrow ear nose mouth cheek arm hand leg foot shirt shorts hat glasses；动作 stand walk run jump sit lie wave；表情 laugh smile cry angry surprised sleepy wink love。words 必须属于本次的 mode。不传则让孩子自由点。"
+      },
+      "skill_key": {
+        "type": "string",
+        "enum": ["english_vocab"],
+        "description": "固定传 english_vocab（英语词汇）。"
+      }
+    },
+    "required": ["mode", "skill_key"]
+  }`
+
+  const parameters = new ToolParameters()
+  parameters.setRawSchema(JSON.parse(rawSchemaJson) as Object)
+
+  const func = new ToolFunction(
+    CHARACTER_ENGLISH_TOOL_ID,
+    'Open the 3D character (3D 人物英语): a rotatable cartoon kid whose body parts can be tapped (head, hair, eye, eyebrow, ear, nose, mouth, cheek, arm, hand, leg, foot, shirt, shorts, hat, glasses), who can perform actions (stand, walk, run, jump, sit, lie, wave) and show expressions (laugh, smile, cry, angry, surprised, sleepy, wink, love). Each word is demonstrated on the character and read aloud (Chinese then English), and the child can tap the body or the word chips to explore. Use this INSTEAD of describing in plain text when teaching body-part, action or expression vocabulary. Pass mode (body, action or expression) and optionally words (max 8 words of that mode) to have them demonstrated one by one. After the receipt, follow up with english_quiz read_aloud to check 2-3 target words and award stars — character_english itself awards no stars.',
+    parameters
+  )
+
+  return new ToolDefinition(func)
+}
+
+function createCharacterEnglishToolConfig(): ToolConfig {
+  return new ToolConfig(
+    CHARACTER_ENGLISH_TOOL_ID,
+    '3D 人物英语',
+    '认识 3D 小朋友：点一点鼻子、眼睛、小手，听英文发音、看单词卡；还能看他跑步、坐下、做表情，学会 31 个身体、动作和表情单词。',
+    null,
+    true,
+    false,
+    ToolSourceType.BUILTIN,
+    'builtin',
+    CHARACTER_ENGLISH_TOOL_ID,
+    '内置工具',
+    ToolPermissionLevel.READ
+  )
+}
+
+
+
 // ===== christmas_english 工具 =====
 // 3D 圣诞村英语探索（讲解型）：polyfork Christmas Village kit 的 33 个可点击实体
 // （地点 7 / 人物 7 / 动物 2 / 礼物 5 / 雪地玩乐 3 / 圣诞树 4 / 装饰 5），5 个分区镜头
@@ -5287,6 +5373,17 @@ export function registerBuiltinTools(): void {
     registeredNow += 1
   }
 
+  if (!registry.isToolRegistered(CHARACTER_ENGLISH_TOOL_ID)) {
+    const characterEnglishTool = new RegisteredTool(
+      CHARACTER_ENGLISH_TOOL_ID,
+      createCharacterEnglishToolConfig(),
+      createCharacterEnglishToolDefinition(),
+      new CharacterEnglishExecutor()
+    )
+    registry.registerTool(characterEnglishTool)
+    registeredNow += 1
+  }
+
   if (!registry.isToolRegistered(CHRISTMAS_ENGLISH_TOOL_ID)) {
     const christmasEnglishTool = new RegisteredTool(
       CHRISTMAS_ENGLISH_TOOL_ID,
@@ -5350,5 +5447,5 @@ export function registerBuiltinTools(): void {
 
 // 获取所有内置工具 ID
 export function getBuiltinToolIds(): string[] {
-  return [LEGACY_WEB_SEARCH_TOOL_ID, SEARCH_WEB_TOOL_ID, SCRAPE_WEB_TOOL_ID, ASK_USER_TOOL_ID, GET_TIME_INFO_TOOL_ID, IMAGE_GENERATION_TOOL_ID, CHILD_PROFILE_TOOL_ID, MATH_VERIFY_TOOL_ID, MATH_QUIZ_TOOL_ID, MATH_TEACH_TOOL_ID, ENGLISH_QUIZ_TOOL_ID, NUMBER_PUZZLE_TOOL_ID, HANDWRITING_PRACTICE_TOOL_ID, CATEGORIZATION_TOOL_ID, VERTICAL_MATH_TOOL_ID, MAZE_TOOL_ID, SUDOKU_TOOL_ID, PICTURE_VOCAB_TOOL_ID, LISTENING_QUIZ_TOOL_ID, PINYIN_QUIZ_TOOL_ID, MATCHING_PAIRS_TOOL_ID, MEMORY_MATCH_TOOL_ID, SNAKE_GAME_TOOL_ID, MUSIC_EAR_TOOL_ID, GRANT_STAR_TOOL_ID, HANZI_CARD_TOOL_ID, PINYIN_CARD_TOOL_ID, PICTURE_TALK_TOOL_ID, CHINESE_QUIZ_TOOL_ID, MAP_CARD_TOOL_ID, MAP_QUIZ_TOOL_ID, MAP_PUZZLE_TOOL_ID, ROOM_ENGLISH_TOOL_ID, CITY_ENGLISH_TOOL_ID, FARM_ENGLISH_TOOL_ID, AIRPORT_ENGLISH_TOOL_ID, CHRISTMAS_ENGLISH_TOOL_ID, COZY_FARM_ENGLISH_TOOL_ID, CONSTRUCTION_SITE_ENGLISH_TOOL_ID, NUMBER_BLOCKS_TOOL_ID, PLAY_CARTOON_TOOL_ID, CHAIN_FACTORY_TOOL_ID]
+  return [LEGACY_WEB_SEARCH_TOOL_ID, SEARCH_WEB_TOOL_ID, SCRAPE_WEB_TOOL_ID, ASK_USER_TOOL_ID, GET_TIME_INFO_TOOL_ID, IMAGE_GENERATION_TOOL_ID, CHILD_PROFILE_TOOL_ID, MATH_VERIFY_TOOL_ID, MATH_QUIZ_TOOL_ID, MATH_TEACH_TOOL_ID, ENGLISH_QUIZ_TOOL_ID, NUMBER_PUZZLE_TOOL_ID, HANDWRITING_PRACTICE_TOOL_ID, CATEGORIZATION_TOOL_ID, VERTICAL_MATH_TOOL_ID, MAZE_TOOL_ID, SUDOKU_TOOL_ID, PICTURE_VOCAB_TOOL_ID, LISTENING_QUIZ_TOOL_ID, PINYIN_QUIZ_TOOL_ID, MATCHING_PAIRS_TOOL_ID, MEMORY_MATCH_TOOL_ID, SNAKE_GAME_TOOL_ID, MUSIC_EAR_TOOL_ID, GRANT_STAR_TOOL_ID, HANZI_CARD_TOOL_ID, PINYIN_CARD_TOOL_ID, PICTURE_TALK_TOOL_ID, CHINESE_QUIZ_TOOL_ID, MAP_CARD_TOOL_ID, MAP_QUIZ_TOOL_ID, MAP_PUZZLE_TOOL_ID, ROOM_ENGLISH_TOOL_ID, CITY_ENGLISH_TOOL_ID, FARM_ENGLISH_TOOL_ID, AIRPORT_ENGLISH_TOOL_ID, CHRISTMAS_ENGLISH_TOOL_ID, COZY_FARM_ENGLISH_TOOL_ID, CONSTRUCTION_SITE_ENGLISH_TOOL_ID, NUMBER_BLOCKS_TOOL_ID, PLAY_CARTOON_TOOL_ID, CHAIN_FACTORY_TOOL_ID, CHARACTER_ENGLISH_TOOL_ID]
 }
