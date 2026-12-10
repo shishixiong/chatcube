@@ -22,7 +22,7 @@ window.CozyFarmModelManifest = [
   {
     "id": "chicken",
     "file": "assets/models/chicken.js",
-    "triangles": 0
+    "triangles": 2836
   },
   {
     "id": "clothes-line",
@@ -47,32 +47,36 @@ window.CozyFarmModelManifest = [
   {
     "id": "cow",
     "file": "assets/models/cow.js",
-    "triangles": 0
+    "triangles": 2538
   },
   {
     "id": "dirt-ground-tile",
     "file": "assets/models/dirt-ground-tile.js",
-    "triangles": 518
+    "triangles": 518,
+    "lod": {
+      "file": "assets/models/dirt-ground-tile.lod.js",
+      "triangles": 64
+    }
   },
   {
     "id": "farm-dog",
     "file": "assets/models/farm-dog.js",
-    "triangles": 0
+    "triangles": 2204
   },
   {
     "id": "farm-duck",
     "file": "assets/models/farm-duck.js",
-    "triangles": 0
+    "triangles": 2958
   },
   {
     "id": "farm-goat",
     "file": "assets/models/farm-goat.js",
-    "triangles": 0
+    "triangles": 2446
   },
   {
     "id": "farm-pig",
     "file": "assets/models/farm-pig.js",
-    "triangles": 0
+    "triangles": 2890
   },
   {
     "id": "farm-stand",
@@ -127,7 +131,11 @@ window.CozyFarmModelManifest = [
   {
     "id": "grass-ground-tile",
     "file": "assets/models/grass-ground-tile.js",
-    "triangles": 663
+    "triangles": 663,
+    "lod": {
+      "file": "assets/models/grass-ground-tile.lod.js",
+      "triangles": 64
+    }
   },
   {
     "id": "greenhouse",
@@ -177,7 +185,11 @@ window.CozyFarmModelManifest = [
   {
     "id": "plank-walkway-tile",
     "file": "assets/models/plank-walkway-tile.js",
-    "triangles": 182
+    "triangles": 182,
+    "lod": {
+      "file": "assets/models/plank-walkway-tile.lod.js",
+      "triangles": 104
+    }
   },
   {
     "id": "plum-tree",
@@ -217,7 +229,7 @@ window.CozyFarmModelManifest = [
   {
     "id": "sheep",
     "file": "assets/models/sheep.js",
-    "triangles": 0
+    "triangles": 2460
   },
   {
     "id": "signpost",
@@ -227,7 +239,11 @@ window.CozyFarmModelManifest = [
   {
     "id": "stone-path-tile",
     "file": "assets/models/stone-path-tile.js",
-    "triangles": 532
+    "triangles": 532,
+    "lod": {
+      "file": "assets/models/stone-path-tile.lod.js",
+      "triangles": 120
+    }
   },
   {
     "id": "stone-well",
@@ -247,7 +263,11 @@ window.CozyFarmModelManifest = [
   {
     "id": "tilled-soil-tile",
     "file": "assets/models/tilled-soil-tile.js",
-    "triangles": 426
+    "triangles": 426,
+    "lod": {
+      "file": "assets/models/tilled-soil-tile.lod.js",
+      "triangles": 64
+    }
   },
   {
     "id": "tipping-trailer",

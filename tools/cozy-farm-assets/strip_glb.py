@@ -1,14 +1,26 @@
 #!/usr/bin/env python3
-"""Strip animations and NORMAL attributes from the kit's GLBs.
+"""Strip animations, skins and NORMAL attributes from the kit's GLBs, then weld.
 
 Usage: python3 tools/cozy-farm-assets/strip_glb.py
 
 Input : tools/cozy-farm-assets/raw/kit/<part>.glb   (60 parts)
 Output: tools/cozy-farm-assets/raw/stripped/<part>.glb
 
-Kept: geometry, vertex colours, indices, skins (bind pose). Dropped: animation
-tracks, NORMAL (flat shading supplies normals from shader derivatives) and every
-accessor / bufferView only those used.
+Kept: geometry, vertex colours, indices.
+
+Dropped:
+  * NORMAL - flat shading supplies normals from shader derivatives.
+  * animation tracks - the scene only rocks whole objects, never drives bones.
+  * skins + JOINTS_0 + WEIGHTS_0 - with no animation left, the skeleton can
+    never leave its bind pose, so skinning is a no-op that costs 24 bytes per
+    vertex. Removing it is geometrically lossless; see
+    test/deskin-equivalence.test.mjs, which pins that equivalence numerically.
+  * unused accessors / bufferViews.
+
+Welded: vertices are merged when their POSITION and COLOR_0 bit patterns are
+identical. Flat shading derives normals per-fragment, so shared vertices do not
+change shading. The kit ships most parts unindexed or with one vertex per
+corner, so this roughly quarters the vertex count.
 """
 import json
 import struct
@@ -22,6 +34,14 @@ KIT_ID = 'cozy-farm-cc979f'
 GLB_MAGIC = 0x46546C67
 CHUNK_JSON = 0x4E4F534A
 CHUNK_BIN = 0x004E4942
+
+COMPONENT_SIZE = {5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125: 4, 5126: 4}
+TYPE_COUNT = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4, 'MAT4': 16}
+
+# The parts the kit ships with a skeleton. Mirrors SKINNED in
+# test/deskin-equivalence.test.mjs.
+SKINNED_PARTS = {'cow', 'farm-pig', 'sheep', 'farm-goat', 'chicken', 'farm-duck',
+                 'farm-dog', 'farmer'}
 
 
 def read_glb(path: Path):
@@ -46,75 +66,167 @@ def read_glb(path: Path):
     return doc, bin_chunk
 
 
-def used_accessors(doc: dict) -> list[int]:
-    used: set[int] = set()
-    for mesh in doc.get('meshes', []):
-        for prim in mesh.get('primitives', []):
-            for idx in prim.get('attributes', {}).values():
-                used.add(idx)
-            if 'indices' in prim:
-                used.add(prim['indices'])
-            for target in prim.get('targets', []):
-                for idx in target.values():
-                    used.add(idx)
-    for skin in doc.get('skins', []):
-        if 'inverseBindMatrices' in skin:
-            used.add(skin['inverseBindMatrices'])
-    return sorted(used)
+def accessor_elements(doc: dict, bin_chunk: bytes, acc_index: int) -> list[bytes]:
+    """Raw bytes of every element of an accessor, honouring byteStride."""
+    acc = doc['accessors'][acc_index]
+    if 'bufferView' not in acc:
+        raise ValueError('sparse accessor without bufferView is not supported')
+    bv = doc['bufferViews'][acc['bufferView']]
+    size = COMPONENT_SIZE[acc['componentType']] * TYPE_COUNT[acc['type']]
+    start = bv.get('byteOffset', 0) + acc.get('byteOffset', 0)
+    stride = bv.get('byteStride') or size
+    return [bin_chunk[start + i * stride:start + i * stride + size]
+            for i in range(acc['count'])]
 
 
-def strip(doc: dict, bin_chunk: bytes) -> tuple[dict, bytes]:
-    for mesh in doc.get('meshes', []):
-        for prim in mesh.get('primitives', []):
-            prim.get('attributes', {}).pop('NORMAL', None)
-    doc.pop('animations', None)
+def weld(doc: dict, bin_chunk: bytes, keep_skins: bool = False) -> tuple[dict, bytes]:
+    """Merge bit-identical (POSITION, COLOR_0) vertices and rebuild the buffers.
 
-    keep = used_accessors(doc)
-    acc_map = {old: new for new, old in enumerate(keep)}
+    Every primitive gets a welded POSITION / COLOR_0 pair plus an index
+    accessor. Accessors with identical content are shared again, so parts that
+    reused a mesh (the tractor's mirrored wheels) keep sharing it.
 
-    # Accessor indices are compacted, so every reference must be remapped too.
-    for mesh in doc.get('meshes', []):
-        for prim in mesh.get('primitives', []):
-            attrs = prim.get('attributes', {})
-            for name in list(attrs.keys()):
-                attrs[name] = acc_map[attrs[name]]
-            if 'indices' in prim:
-                prim['indices'] = acc_map[prim['indices']]
-            for target in prim.get('targets', []):
-                for name in list(target.keys()):
-                    target[name] = acc_map[target[name]]
-    for skin in doc.get('skins', []):
-        if 'inverseBindMatrices' in skin:
-            skin['inverseBindMatrices'] = acc_map[skin['inverseBindMatrices']]
-
-    old_to_new_bv: dict[int, int] = {}
-    new_views = []
+    With keep_skins the JOINTS_0 / WEIGHTS_0 attributes are carried through the
+    same vertex remap, and the skin's inverseBindMatrices accessor is copied
+    verbatim. That output only feeds test/deskin-equivalence.test.mjs.
+    """
     new_bin = bytearray()
-    new_accessors = []
-    for old in keep:
-        acc = dict(doc['accessors'][old])
-        if 'bufferView' in acc:
-            old_bv = acc['bufferView']
-            if old_bv not in old_to_new_bv:
-                bv = dict(doc['bufferViews'][old_bv])
-                start = bv.get('byteOffset', 0)
-                length = bv['byteLength']
-                while len(new_bin) % 4 != 0:
-                    new_bin.append(0)
-                bv['byteOffset'] = len(new_bin)
-                new_bin.extend(bin_chunk[start:start + length])
-                old_to_new_bv[old_bv] = len(new_views)
-                new_views.append(bv)
-            acc['bufferView'] = old_to_new_bv[old_bv]
-        else:
-            raise ValueError('sparse accessor without bufferView is not supported')
+    new_views: list[dict] = []
+    new_accessors: list[dict] = []
+    by_content: dict[bytes, int] = {}
+
+    def add_accessor(payload: bytes, count: int, ctype: int, atype: str,
+                    minmax: tuple[list[float], list[float]] | None = None,
+                    normalized: bool = False) -> int:
+        key = struct.pack('<HH', ctype, len(atype)) + atype.encode() + payload
+        if key in by_content:
+            return by_content[key]
+        while len(new_bin) % 4 != 0:
+            new_bin.append(0)
+        new_views.append({'buffer': 0, 'byteOffset': len(new_bin),
+                          'byteLength': len(payload)})
+        new_bin.extend(payload)
+        acc = {'bufferView': len(new_views) - 1, 'componentType': ctype,
+               'count': count, 'type': atype}
+        if normalized:
+            acc['normalized'] = True
+        if minmax is not None:
+            acc['min'], acc['max'] = minmax
         new_accessors.append(acc)
+        by_content[key] = len(new_accessors) - 1
+        return len(new_accessors) - 1
+
+    for mesh in doc.get('meshes', []):
+        for prim in mesh.get('primitives', []):
+            if prim.get('targets'):
+                raise ValueError('morph targets are not supported')
+            attrs = prim.get('attributes', {})
+            positions = accessor_elements(doc, bin_chunk, attrs['POSITION'])
+            colors = accessor_elements(doc, bin_chunk, attrs['COLOR_0'])
+
+            if 'indices' in prim:
+                index_acc = doc['accessors'][prim['indices']]
+                if index_acc['type'] != 'SCALAR':
+                    raise ValueError('index accessor is not SCALAR')
+                corner = [int.from_bytes(raw, 'little')
+                          for raw in accessor_elements(doc, bin_chunk, prim['indices'])]
+            else:
+                corner = list(range(len(positions)))
+
+            remap: dict[int, int] = {}
+            unique_pos: list[bytes] = []
+            unique_col: list[bytes] = []
+            # Per carried-through attribute: (source elements, source accessor,
+            # picked elements in welded order).
+            carried: dict[str, tuple[list[bytes], dict, list[bytes]]] = {}
+            if keep_skins:
+                for name in ('JOINTS_0', 'WEIGHTS_0'):
+                    if name in attrs:
+                        carried[name] = (
+                            accessor_elements(doc, bin_chunk, attrs[name]),
+                            doc['accessors'][attrs[name]],
+                            [])
+            indices: list[int] = []
+            for old_index in corner:
+                key = positions[old_index] + colors[old_index]
+                new_index = remap.get(key)
+                if new_index is None:
+                    new_index = len(unique_pos)
+                    remap[key] = new_index
+                    unique_pos.append(positions[old_index])
+                    unique_col.append(colors[old_index])
+                    for name, (elems, _, picked) in carried.items():
+                        picked.append(elems[old_index])
+                indices.append(new_index)
+
+            pos_acc = doc['accessors'][attrs['POSITION']]
+            col_acc = doc['accessors'][attrs['COLOR_0']]
+            floats = [struct.unpack('<3f', p) for p in unique_pos]
+            lo = [min(f[i] for f in floats) for i in range(3)]
+            hi = [max(f[i] for f in floats) for i in range(3)]
+            attrs.clear()
+            attrs['POSITION'] = add_accessor(
+                b''.join(unique_pos), len(unique_pos),
+                pos_acc['componentType'], pos_acc['type'], (lo, hi))
+            attrs['COLOR_0'] = add_accessor(
+                b''.join(unique_col), len(unique_col),
+                col_acc['componentType'], col_acc['type'])
+
+            for name, (_, src_acc, picked) in carried.items():
+                attrs[name] = add_accessor(
+                    b''.join(picked), len(picked),
+                    src_acc['componentType'], src_acc['type'],
+                    normalized=bool(src_acc.get('normalized')))
+
+            if len(unique_pos) <= 0xFFFF:
+                index_bytes = struct.pack(f'<{len(indices)}H', *indices)
+                index_type = 5123
+            else:
+                index_bytes = struct.pack(f'<{len(indices)}I', *indices)
+                index_type = 5125
+            prim['indices'] = add_accessor(index_bytes, len(indices), index_type, 'SCALAR')
+            prim.pop('targets', None)
+
+    if keep_skins:
+        # The skin's inverse bind matrices live in an accessor the primitives do
+        # not reference, so nothing above copied them. Move them into the rebuilt
+        # buffer and repoint the skin.
+        for skin in doc.get('skins', []):
+            if 'inverseBindMatrices' not in skin:
+                continue
+            src = doc['accessors'][skin['inverseBindMatrices']]
+            payload = b''.join(accessor_elements(doc, bin_chunk,
+                                                skin['inverseBindMatrices']))
+            skin['inverseBindMatrices'] = add_accessor(
+                payload, src['count'], src['componentType'], src['type'])
 
     doc['accessors'] = new_accessors
     doc['bufferViews'] = new_views
     doc['buffers'] = [{'byteLength': len(new_bin)}]
-    doc.pop('animations', None)
     return doc, bytes(new_bin)
+
+
+def strip(doc: dict, bin_chunk: bytes, keep_skins: bool = False) -> tuple[dict, bytes]:
+    """Drop NORMAL and animations, then weld.
+
+    With keep_skins the skin, its JOINTS_0/WEIGHTS_0 attributes and every node's
+    `skin` reference survive. That output is not shippable: it exists only as the
+    pre-deskin reference for test/deskin-equivalence.test.mjs, which needs a
+    skinned mesh to compare against the shipped static one.
+    """
+    for mesh in doc.get('meshes', []):
+        for prim in mesh.get('primitives', []):
+            attrs = prim.get('attributes', {})
+            attrs.pop('NORMAL', None)
+            if not keep_skins:
+                for name in ('JOINTS_0', 'WEIGHTS_0'):
+                    attrs.pop(name, None)
+    doc.pop('animations', None)
+    if not keep_skins:
+        doc.pop('skins', None)
+        for node in doc.get('nodes', []):
+            node.pop('skin', None)
+    return weld(doc, bin_chunk, keep_skins)
 
 
 def write_glb(path: Path, doc: dict, bin_chunk: bytes) -> None:
@@ -138,17 +250,53 @@ def assert_stripped(path: Path) -> None:
     doc, _ = read_glb(path)
     if 'animations' in doc:
         raise ValueError(f'{path.name}: animations survived')
+    if 'skins' in doc:
+        raise ValueError(f'{path.name}: skins survived')
+    for node in doc.get('nodes', []):
+        if 'skin' in node:
+            raise ValueError(f'{path.name}: a node still references a skin')
     for mesh in doc.get('meshes', []):
         for prim in mesh.get('primitives', []):
-            if 'NORMAL' in prim.get('attributes', {}):
-                raise ValueError(f'{path.name}: NORMAL survived')
+            attrs = prim.get('attributes', {})
+            for name in ('NORMAL', 'JOINTS_0', 'WEIGHTS_0'):
+                if name in attrs:
+                    raise ValueError(f'{path.name}: {name} survived')
+            if 'indices' not in prim:
+                raise ValueError(f'{path.name}: primitive was not indexed by the weld')
+            index_acc = doc['accessors'][prim['indices']]
+            vertex_acc = doc['accessors'][attrs['POSITION']]
+            if index_acc['count'] % 3:
+                raise ValueError(f'{path.name}: index count is not a triangle multiple')
+            if vertex_acc['count'] > index_acc['count']:
+                raise ValueError(f'{path.name}: weld did not reduce vertices')
 
 
 def main() -> int:
+    # --keep-skins writes the pre-deskin intermediate that
+    # test/deskin-equivalence.test.mjs compares against. It is never packed:
+    # pack.py reads raw/stripped, and this mode writes raw/stripped.bak instead.
+    keep_skins = '--keep-skins' in sys.argv[1:]
+    if keep_skins and len(sys.argv) > 2:
+        raise SystemExit('--keep-skins takes no other arguments')
+
     files = sorted(SRC.glob('*.glb'))
     files = [f for f in files if f.name != 'scene.glb']
     if len(files) != 60:
         raise SystemExit(f'expected 60 part GLBs in {SRC}, found {len(files)}')
+
+    if keep_skins:
+        # Only the skinned parts need a pre-deskin reference, and it must go to
+        # raw/stripped.bak: raw/stripped is what pack.py ships.
+        bak = HERE / 'raw' / 'stripped.bak'
+        bak.mkdir(parents=True, exist_ok=True)
+        files = [f for f in files if f.stem in SKINNED_PARTS]
+        for path in files:
+            doc, bin_chunk = read_glb(path)
+            kept, new_bin = strip(doc, bin_chunk, keep_skins=True)
+            write_glb(bak / path.name, kept, new_bin)
+        print(f'STRIP (keep-skins) OK {len(files)} parts -> {bak}')
+        return 0
+
     OUT.mkdir(parents=True, exist_ok=True)
 
     total_before = 0

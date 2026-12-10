@@ -317,7 +317,8 @@
     sessionIds: function () { return sessionIds.slice(); },
     parseDiscovered: parseDiscovered,
     serializeDiscovered: serializeDiscovered,
-    notifyNativeReady: notifyNativeReady
+    notifyNativeReady: notifyNativeReady,
+    stats: function () { return scene ? scene.stats() : null; }
   };
 
   global.CozyFarmApp = api;

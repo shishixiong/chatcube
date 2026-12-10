@@ -12,6 +12,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 RAW = HERE / 'raw' / 'stripped'
+LOD = HERE / 'raw' / 'lod'
 API = HERE / 'raw' / 'kit' / 'parts-api.json'
 OUT = ROOT / 'entry/src/main/resources/rawfile/cozyfarm3d'
 MODELS = OUT / 'assets' / 'models'
@@ -69,8 +70,13 @@ def main() -> int:
         "Source: the kit's whole-kit scene (scene.glb); placements read from its node transforms. "
         'polyfork LAYOUT.json data is not used or redistributed.',
         'Changes: bundled offline as base64, repacked as JS data files, animations and normals '
-        'removed, rendered with flat shading, authored variation knobs (season / colorway / seed) '
-        'not reproduced.',
+        'removed, skins and skin weights removed (no animation tracks remain, so the skeleton '
+        'stays at its bind pose), duplicate vertices welded, rendered with flat shading, '
+        'ground tiles additionally ship a resampled low-poly level of detail, '
+        'cow / goat / sheep re-baked from the kit\'s own parametric modules with adjusted '
+        'shape proportions (larger head and ears, shorter cow horns), brightened zone '
+        'colours, and the goat\'s horns shortened along their arc after baking, '
+        'other authored variation knobs (season / colorway / seed) not reproduced.',
         '',
     ]
 
@@ -82,11 +88,23 @@ def main() -> int:
         js = ("window.COZY_FARM_MODELS = window.COZY_FARM_MODELS || {};\n"
               f"window.COZY_FARM_MODELS['{part}'] = '{b64}';\n")
         (MODELS / f'{part}.js').write_text(js, encoding='ascii')
-        manifest.append({
+        entry = {
             'id': part,
             'file': f'assets/models/{part}.js',
             'triangles': triangles(path),
-        })
+        }
+        lod_path = LOD / f'{part}.glb'
+        if lod_path.exists():
+            lod_b64 = base64.b64encode(lod_path.read_bytes()).decode('ascii')
+            total += len(lod_b64)
+            lod_js = ("window.COZY_FARM_MODELS_LOD = window.COZY_FARM_MODELS_LOD || {};\n"
+                      f"window.COZY_FARM_MODELS_LOD['{part}'] = '{lod_b64}';\n")
+            (MODELS / f'{part}.lod.js').write_text(lod_js, encoding='ascii')
+            entry['lod'] = {
+                'file': f'assets/models/{part}.lod.js',
+                'triangles': triangles(lod_path),
+            }
+        manifest.append(entry)
         row = by_slug.get(part) or by_slug.get(TITLE_ALIASES.get(part, ''))
         if row is None:
             raise SystemExit(f'no polyfork asset row for part {part}')
@@ -98,7 +116,8 @@ def main() -> int:
         encoding='utf-8')
     (OUT / 'credits.txt').write_text('\n'.join(credits) + '\n', encoding='utf-8')
 
-    print(f'PACK OK {len(manifest)} models, {total / 1e6:.2f} MB base64')
+    lods = sum(1 for m in manifest if 'lod' in m)
+    print(f'PACK OK {len(manifest)} models ({lods} with LOD), {total / 1e6:.2f} MB base64')
     return 0
 
 

@@ -3,7 +3,38 @@
 (function (global) {
   'use strict';
 
-  var SKINNED_PARTS = ['cow', 'farm-pig', 'sheep', 'farm-goat', 'chicken', 'farm-duck', 'farm-dog', 'farmer'];
+  // Parts whose own nodes must stay addressable per placement, because the
+  // scene animates a sub-node (the windpump's fan wheel). Everything else is
+  // instanced. The kit ships animals and the farmer with skins, but their
+  // animation tracks were stripped, so they render as static meshes and are
+  // instanced like any other part.
+  var CLONED_PARTS = ['windpump-tower'];
+
+  // Parts rocked as a whole by the render loop. Instanced parts animate by
+  // rewriting their instance matrices, so they stay in the instanced bucket.
+  var WOBBLE_PARTS = { 'chicken': 'peck', 'farm-duck': 'peck', 'lantern': 'sway' };
+
+  // Ground tiles carry a resampled low-poly level of detail (see
+  // tools/cozy-farm-assets/make_tile_lod.py). They are 284 of the scene's
+  // placements and roughly a third of its triangles, almost all of it in
+  // bevels and slab walls that cannot be seen from above.
+  //
+  // A placement switches to the LOD once it is further than `switchOut` from
+  // the camera and back to the full model once it is closer than `switchIn`.
+  // The gap between the two is hysteresis: without it a tile sitting near the
+  // threshold would flicker between levels while the camera eases, and each
+  // swap is a visible pop.
+  //
+  // Mutable on purpose. The host can widen the band for a slow device, and the
+  // asset tests flip it to prove the LOD does not change what is drawn.
+  var LOD_PARTS = {
+    'stone-path-tile': true,
+    'tilled-soil-tile': true,
+    'dirt-ground-tile': true,
+    'plank-walkway-tile': true,
+    'grass-ground-tile': true
+  };
+  var LOD_CONFIG = { switchOut: 34, switchIn: 27 };
 
 
   function centerOfPlacement(center, p) {
@@ -40,10 +71,10 @@
     return best;
   }
 
-  function buildInstancingPlan(layout, skinnedParts) {
-    var skinnedSet = {};
-    var list = skinnedParts || SKINNED_PARTS;
-    for (var i = 0; i < list.length; i++) skinnedSet[list[i]] = true;
+  function buildInstancingPlan(layout, clonedParts) {
+    var clonedSet = {};
+    var list = clonedParts || CLONED_PARTS;
+    for (var i = 0; i < list.length; i++) clonedSet[list[i]] = true;
 
     var instanced = {};
     var cloned = {};
@@ -51,7 +82,7 @@
     var key;
     for (var j = 0; j < layout.length; j++) {
       var p = layout[j];
-      var bucket = skinnedSet[p.p] ? cloned : instanced;
+      var bucket = clonedSet[p.p] ? cloned : instanced;
       if (!bucket[p.p]) {
         bucket[p.p] = { part: p.p, placements: [] };
         if (bucket === instanced) order.push(p.p);
@@ -65,6 +96,18 @@
       if (Object.prototype.hasOwnProperty.call(cloned, key)) clonedList.push(cloned[key]);
     }
     return { instanced: instancedList, cloned: clonedList };
+  }
+
+  // Decide whether one placement should draw its LOD this frame.
+  //
+  // `wasLod` is the level it drew last frame, which is what makes the two
+  // thresholds a hysteresis band rather than a single flip point.
+  function lodForPlacement(camera, p, wasLod) {
+    var dx = p.x - camera.x;
+    var dy = (p.y || 0) - camera.y;
+    var dz = p.z - camera.z;
+    var dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    return wasLod ? dist > LOD_CONFIG.switchIn : dist > LOD_CONFIG.switchOut;
   }
 
   function wordIdForPart(data, part) {
@@ -89,7 +132,11 @@
   }
 
   var api = {
-    SKINNED_PARTS: SKINNED_PARTS,
+    CLONED_PARTS: CLONED_PARTS,
+    WOBBLE_PARTS: WOBBLE_PARTS,
+    LOD_PARTS: LOD_PARTS,
+    LOD_CONFIG: LOD_CONFIG,
+    lodForPlacement: lodForPlacement,
     buildInstancingPlan: buildInstancingPlan,
     wordIdForPart: wordIdForPart,
     centerOfPlacement: centerOfPlacement,
