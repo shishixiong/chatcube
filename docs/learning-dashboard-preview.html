@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>学习看板 · 真实数据</title>
+<style>
+  :root {
+    --bg:#FAF8F3; --surface:#FFFDF8; --fg:#24211C; --muted:#6F6A60;
+    --subtle:#746E64; --border:#DED8CC; --math:#1D64BE; --english:#22735D;
+    --chinese:#B53917; --primary:#4E6F9E;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:18px 14px 40px; background:var(--bg); color:var(--fg);
+    font-family:-apple-system,"PingFang SC","HarmonyOS Sans SC",sans-serif; -webkit-font-smoothing:antialiased; }
+  .wrap { max-width:420px; margin:0 auto; }
+  .topbar { display:flex; align-items:center; gap:6px; margin-bottom:14px; }
+  .title { font-size:16px; font-weight:700; }
+  .spacer { flex:1; }
+  .pill { font-size:11px; padding:3px 9px; border-radius:9px; border:1px solid var(--border); color:var(--muted); }
+  .pill.on { background:var(--primary); color:#fff; border-color:var(--primary); }
+  .card { background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:14px; margin-bottom:12px; }
+  .chead { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
+  .ctitle { font-size:13px; font-weight:600; }
+  .chint { font-size:11px; color:var(--subtle); }
+
+  .warn { background:#FFF8E8; border-color:#E8D9B5; }
+  .warnrow { display:flex; align-items:center; gap:6px; font-size:12px; color:#7A5A18; }
+  .warnsub { font-size:11px; color:#94743A; margin-top:4px; }
+
+  .ov { display:flex; align-items:center; }
+  .ovc { flex:1; text-align:center; }
+  .ovv { font-size:20px; font-weight:700; }
+  .ovl { font-size:11px; color:var(--muted); }
+  .ovh { font-size:10px; color:var(--subtle); }
+  .sep { width:1px; height:28px; background:var(--border); }
+  .laston { display:flex; align-items:center; gap:4px; font-size:10px; color:var(--subtle); margin-top:10px; }
+
+  .subs { display:flex; gap:10px; margin-bottom:12px; }
+  .sub { flex:1; padding:10px; border-radius:12px; background:var(--bg); }
+  .sname { display:flex; align-items:center; gap:5px; font-size:13px; font-weight:600; margin-bottom:6px; }
+  .dot { width:8px; height:8px; border-radius:2px; }
+  .sacc { font-size:18px; font-weight:700; }
+  .saccl { font-size:10px; color:var(--subtle); margin-left:3px; }
+  .shint { font-size:9px; color:var(--subtle); margin-top:2px; }
+  .sprac { font-size:11px; color:var(--muted); margin-top:3px; }
+  .sfoot { font-size:10px; color:var(--subtle); margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+
+  .bars { display:flex; gap:2px; align-items:flex-end; height:56px; }
+  .bcol { flex:1; height:100%; display:flex; align-items:flex-end; }
+  .btrack { width:100%; height:100%; display:flex; align-items:flex-end; }
+  .bfill { width:100%; background:var(--math); border-radius:2px; }
+  .axis { display:flex; justify-content:space-between; font-size:9px; color:var(--subtle); margin-top:4px; }
+
+  .radarbox { display:flex; justify-content:center; }
+  .legend { display:flex; flex-wrap:wrap; gap:4px 10px; margin-top:2px; font-size:10px; color:var(--subtle); }
+  .note { font-size:10px; color:var(--subtle); margin-top:6px; line-height:1.5; }
+
+  .arow { display:flex; align-items:center; gap:8px; padding:4px 0; }
+  .alab { font-size:12px; width:18px; }
+  .alab.off { color:var(--subtle); }
+  .atrack { flex:1; height:6px; border-radius:3px; background:var(--bg); position:relative; overflow:hidden; }
+  .afill { position:absolute; left:0; top:0; height:6px; border-radius:3px; }
+  .aval { font-size:11px; color:var(--muted); width:66px; text-align:right; }
+  .aval.off { color:var(--subtle); }
+
+  .track { padding:5px 0; }
+  .trow { display:flex; align-items:center; gap:8px; font-size:12px; }
+  .tname { width:52px; flex:none; }
+  .tsub { flex:1; font-size:10px; color:var(--subtle); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .tlv { font-size:10px; flex:none; }
+  .trow2 { display:flex; align-items:center; gap:8px; margin-top:4px; }
+  .ttrack { flex:1; height:5px; border-radius:3px; background:var(--bg); position:relative; overflow:hidden; }
+  .tfill { position:absolute; left:0; top:0; height:5px; border-radius:3px; }
+  .tcnt { font-size:10px; color:var(--subtle); width:52px; text-align:right; flex:none; }
+
+  .foot { max-width:420px; margin:20px auto 0; font-size:11px; color:var(--subtle); line-height:1.75; }
+  .foot b { color:var(--muted); }
+  .badge { display:inline-block; font-size:10px; color:#1F5C46; background:#E3F3EC; border-radius:4px; padding:1px 6px; margin-left:6px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <span class="title">学习看板</span>
+    <span class="spacer"></span>
+    <span class="pill">7天</span>
+    <span class="pill on">30天</span>
+    <span class="pill">90天</span>
+  </div>
+
+  <div class="card warn">
+    <div class="warnrow">⏱ 最后练习：5 天前</div>
+    <div class="warnsub">2026-11-28 之后没有新记录。下面的能力数据来自更早的练习。</div>
+  </div>
+
+  <div class="card">
+    <div class="ov">
+      <div class="ovc"><div class="ovv">107</div><div class="ovl">次练习</div><div class="ovh">近 30 天</div></div>
+      <div class="sep"></div>
+      <div class="ovc"><div class="ovv">59%</div><div class="ovl">正确率</div><div class="ovh">有对错的活动</div></div>
+      <div class="sep"></div>
+      <div class="ovc"><div class="ovv">0</div><div class="ovl">天连续</div><div class="ovh">今天练一次?</div></div>
+    </div>
+    <div class="laston">⏱ 最后练习：5 天前</div>
+  </div>
+
+  <div class="subs">
+    <div class="sub">
+      <div class="sname"><span class="dot" style="background:var(--math)"></span>数学</div>
+      <div><span class="sacc" style="color:var(--math)">74%</span><span class="saccl">正确率</span></div>
+      <div class="shint">25/34 题</div>
+      <div class="sprac">34 次</div>
+      <div class="sfoot">7/8 轨道练过</div>
+    </div>
+    <div class="sub">
+      <div class="sname"><span class="dot" style="background:var(--english)"></span>英语</div>
+      <div><span class="sacc" style="color:var(--english)">47%</span><span class="saccl">正确率</span></div>
+      <div class="shint">28/59 题</div>
+      <div class="sprac">59 次</div>
+      <div class="sfoot">练过 47 条</div>
+    </div>
+    <div class="sub">
+      <div class="sname"><span class="dot" style="background:var(--chinese)"></span>语文</div>
+      <div><span class="sacc" style="color:var(--chinese)">100%</span><span class="saccl">正确率</span></div>
+      <div class="shint">4/4 题</div>
+      <div class="sprac">14 次</div>
+      <div class="sfoot">练过 1 条</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="chead"><span class="ctitle">练习节奏</span><span class="chint">活跃 16 天</span></div>
+    <div class="bars">
+        <div class="bcol" title="11-05: 0 次"><div class="btrack"><div class="bfill" style="height:0%"></div></div></div>
+        <div class="bcol" title="11-06: 4 次"><div class="btrack"><div class="bfill" style="height:22%"></div></div></div>
+        <div class="bcol" title="11-07: 14 次"><div class="btrack"><div class="bfill" style="height:78%"></div></div></div>
+        <div class="bcol" title="11-08: 5 次"><div class="btrack"><div class="bfill" style="height:28%"></div></div></div>
+        <div class="bcol" title="11-09: 0 次"><div class="btrack"><div class="bfill" style="height:0%"></div></div></div>
+        <div class="bcol" title="11-10: 0 次"><div class="btrack"><div class="bfill" style="height:0%"></div></div></div>
+        <div class="bcol" title="11-11: 0 次"><div class="btrack"><div class="bfill" style="height:0%"></div></div></div>
+        <div class="bcol" title="11-12: 4 次"><div class="btrack"><div class="bfill" style="height:22%"></div></div></div>
+        <div class="bcol" title="11-13: 8 次"><div class="btrack"><div class="bfill" style="height:44%"></div></div></div>
+        <div class="bcol" title="11-14: 7 次"><div class="btrack"><div class="bfill" style="height:39%"></div></div></div>
+        <div class="bcol" title="11-15: 2 次"><div class="btrack"><div class="bfill" style="height:11%"></div></div></div>
+        <div class="bcol" title="11-16: 0 次"><div class="btrack"><div class="bfill" style="height:0%"></div></div></div>
+        <div class="bcol" title="11-17: 10 次"><div class="btrack"><div class="bfill" style="height:56%"></div></div></div>
+        <div class="bcol" title="11-18: 7 次"><div class="btrack"><div class="bfill" style="height:39%"></div></div></div>
+        <div class="bcol" title="11-19: 0 次"><div class="btrack"><div class="bfill" style="height:0%"></div></div></div>
+        <div class="bcol" title="11-20: 13 次"><div class="btrack"><div class="bfill" style="height:72%"></div></div></div>
+        <div class="bcol" title="11-21: 18 次"><div class="btrack"><div class="bfill" style="height:100%"></div></div></div>
+        <div class="bcol" title="11-22: 0 次"><div class="btrack"><div class="bfill" style="height:0%"></div></div></div>
+        <div class="bcol" title="11-23: 5 次"><div class="btrack"><div class="bfill" style="height:28%"></div></div></div>
+        <div class="bcol" title="11-24: 1 次"><div class="btrack"><div class="bfill" style="height:8%"></div></div></div>
+        <div class="bcol" title="11-25: 1 次"><div class="btrack"><div class="bfill" style="height:8%"></div></div></div>
+        <div class="bcol" title="11-26: 4 次"><div class="btrack"><div class="bfill" style="height:22%"></div></div></div>
+        <div class="bcol" title="11-27: 0 次"><div class="btrack"><div class="bfill" style="height:0%"></div></div></div>
+        <div class="bcol" title="11-28: 4 次"><div class="btrack"><div class="bfill" style="height:22%"></div></div></div>
+        <div class="bcol" title="11-29: 0 次"><div class="btrack"><div class="bfill" style="height:0%"></div></div></div>
+        <div class="bcol" title="11-30: 0 次"><div class="btrack"><div class="bfill" style="height:0%"></div></div></div>
+        <div class="bcol" title="12-01: 0 次"><div class="btrack"><div class="bfill" style="height:0%"></div></div></div>
+        <div class="bcol" title="12-02: 0 次"><div class="btrack"><div class="bfill" style="height:0%"></div></div></div>
+        <div class="bcol" title="12-03: 0 次"><div class="btrack"><div class="bfill" style="height:0%"></div></div></div>
+        <div class="bcol" title="12-04: 0 次"><div class="btrack"><div class="bfill" style="height:0%"></div></div></div>
+    </div>
+    <div class="axis"><span>11/05</span><span>12/04</span></div>
+    <div class="note">柱高 = 当天三科总练习量（含完成型活动）。11-28 之后整段为空。</div>
+  </div>
+
+  <div class="card">
+    <div class="chead"><span class="ctitle">英语四维能力</span><span class="chint">3/4 维已测</span></div>
+    <div class="radarbox">
+      <svg width="380" height="180" viewBox="0 0 380 180" xmlns="http://www.w3.org/2000/svg">
+        <g stroke="#E5E0D6" stroke-width="1" fill="none">
+          <polygon points="190,12 316,90 190,168 64,90"/>
+          <polygon points="190,38 274,90 190,142 106,90"/>
+          <polygon points="190,64 232,90 190,116 148,90"/>
+          <line x1="190" y1="90" x2="190" y2="12"/>
+          <line x1="190" y1="90" x2="316" y2="90"/>
+          <line x1="190" y1="90" x2="190" y2="168"/>
+          <line x1="190" y1="90" x2="64" y2="90"/>
+        </g>
+        <!-- 认3 听4 读2 写0 -->
+        <polygon points="190,43 291,90 190,137 190,90"
+                 fill="rgba(34,115,93,0.20)" stroke="#22735D" stroke-width="2"/>
+        <g fill="#22735D">
+          <circle cx="190" cy="43" r="3"/>
+          <circle cx="291" cy="90" r="3"/>
+          <circle cx="190" cy="137" r="3"/>
+        </g>
+        <circle cx="190" cy="90" r="3" fill="#CFC8BA"/>
+        <g font-size="12" fill="#6F6A60" text-anchor="middle" font-family="-apple-system,PingFang SC,sans-serif">
+          <text x="190" y="7">认 3</text>
+          <text x="337" y="94">听 4</text>
+          <text x="190" y="179">读 2</text>
+          <text x="43" y="94" fill="#CFC8BA">写 0</text>
+        </g>
+      </svg>
+    </div>
+    <div class="legend"><span>认 5/7</span><span>听 12/14</span><span>读 18/46</span><span>写 未测</span></div>
+    <div class="note">「写」还没考过，雷达上贴着中心 —— 不代表不会。读的 46 次里只对了 18 次，是最需要补的一维。</div>
+  </div>
+
+  <div class="card">
+    <div class="chead"><span class="ctitle">语文能力</span><span class="chint">识字 · 书写</span></div>
+    <div class="arow">
+      <span class="alab">认</span>
+      <div class="atrack"></div>
+      <span class="aval off">未测</span>
+    </div>
+    <div class="arow">
+      <span class="alab off">听</span>
+      <div class="atrack"></div>
+      <span class="aval off">未上线</span>
+    </div>
+    <div class="arow">
+      <span class="alab off">读</span>
+      <div class="atrack"></div>
+      <span class="aval off">未上线</span>
+    </div>
+    <div class="arow">
+      <span class="alab">写</span>
+      <div class="atrack"><div class="afill" style="width:40%;background:var(--chinese)"></div></div>
+      <span class="aval">2/5 · 1/1</span>
+    </div>
+    <div class="note">「听」「读」暂无对应练习，不计入评价。「认」有 45 个汉字学过但从未被考过。</div>
+  </div>
+
+  <div class="card">
+    <div class="chead"><span class="ctitle">数学进阶</span><span class="chint">本级答对 10 题进 1 级</span></div>
+      <div class="track">
+        <div class="trow">
+          <span class="tname" style="color:var(--fg)">加法</span>
+          <span class="tsub">1000 以内进位/退位</span>
+          <span class="tlv" style="color:var(--muted)">Lv.8/15</span>
+        </div>
+        <div class="trow2">
+          <div class="ttrack"><div class="tfill" style="width:53%;background:var(--math)"></div></div>
+          <span class="tcnt">9 题</span>
+        </div>
+      </div>
+      <div class="track">
+        <div class="trow">
+          <span class="tname" style="color:var(--fg)">减法</span>
+          <span class="tsub">10000 以内进位/退位</span>
+          <span class="tlv" style="color:var(--muted)">Lv.11/15</span>
+        </div>
+        <div class="trow2">
+          <div class="ttrack"><div class="tfill" style="width:73%;background:var(--math)"></div></div>
+          <span class="tcnt">10 题</span>
+        </div>
+      </div>
+      <div class="track">
+        <div class="trow">
+          <span class="tname" style="color:var(--fg)">乘除</span>
+          <span class="tsub">已到顶（仅 1 题）</span>
+          <span class="tlv" style="color:var(--muted)">Lv.10/10</span>
+        </div>
+        <div class="trow2">
+          <div class="ttrack"><div class="tfill" style="width:100%;background:var(--math)"></div></div>
+          <span class="tcnt">1 题</span>
+        </div>
+      </div>
+      <div class="track">
+        <div class="trow">
+          <span class="tname" style="color:var(--subtle)">比较</span>
+          <span class="tsub">未练·按画像估</span>
+          <span class="tlv" style="color:var(--subtle)">Lv.1/6</span>
+        </div>
+        <div class="trow2">
+          <div class="ttrack"><div class="tfill" style="width:17%;background:#CFC8BA"></div></div>
+          <span class="tcnt">0 题</span>
+        </div>
+      </div>
+      <div class="track">
+        <div class="trow">
+          <span class="tname" style="color:var(--fg)">认钟</span>
+          <span class="tsub">整点与半点</span>
+          <span class="tlv" style="color:var(--muted)">Lv.2/4</span>
+        </div>
+        <div class="trow2">
+          <div class="ttrack"><div class="tfill" style="width:50%;background:var(--math)"></div></div>
+          <span class="tcnt">6 题</span>
+        </div>
+      </div>
+      <div class="track">
+        <div class="trow">
+          <span class="tname" style="color:var(--fg)">经过时间</span>
+          <span class="tsub">整点间经过多久</span>
+          <span class="tlv" style="color:var(--muted)">Lv.3/4</span>
+        </div>
+        <div class="trow2">
+          <div class="ttrack"><div class="tfill" style="width:75%;background:var(--math)"></div></div>
+          <span class="tcnt">1 题</span>
+        </div>
+      </div>
+      <div class="track">
+        <div class="trow">
+          <span class="tname" style="color:var(--fg)">图形</span>
+          <span class="tsub">数边数角</span>
+          <span class="tlv" style="color:var(--muted)">Lv.4/5</span>
+        </div>
+        <div class="trow2">
+          <div class="ttrack"><div class="tfill" style="width:80%;background:var(--math)"></div></div>
+          <span class="tcnt">1 题</span>
+        </div>
+      </div>
+      <div class="track">
+        <div class="trow">
+          <span class="tname" style="color:var(--fg)">分数</span>
+          <span class="tsub">看图认分数</span>
+          <span class="tlv" style="color:var(--muted)">Lv.1/5</span>
+        </div>
+        <div class="trow2">
+          <div class="ttrack"><div class="tfill" style="width:20%;background:var(--math)"></div></div>
+          <span class="tcnt">6 题</span>
+        </div>
+      </div>
+    <div class="note">「0 题」的轨道（比较），等级是按孩子画像估的起点，不是真练出来的。</div>
+  </div>
+</div>
+
+<div class="foot">
+  <b>这份看板用的是你家孩子的真实数据</b><span class="badge">来自设备 chatbox.db</span><br>
+  统计窗口 30 天（11/05–12/04），共 148 条三科练习事件、280 条词汇台账、34 道数学题。<br><br>
+  <b>三个刻意的取舍，都是为了不骗家长：</b><br>
+  · <b>语文的 100% 只建立在 4 道题上</b>（14 次练习里其余 10 次是「练完就授星」的写字/识字活动，没有对错之分）。所以我把正确率的分母改成「有对错的活动」，并在数字下方标出真实样本量 4/4。<br>
+  · <b>英语「写」一次没考过</b>，雷达上贴着中心。这跟「写得差」是两件事，所以标签写「未测」而不是 0 分，并单独提示。<br>
+  · <b>数学「乘除」显示 Lv.10/10 但只有 1 道题</b>，那是按画像估的起点。轨道右侧直接标「1 题」，避免误读成已经练到顶。<br><br>
+  <b>还有一个事实值得你注意：</b>最后一条记录是 11-28，到今天已经 5 天没有新练习了。看板顶部会明确提示这一点，而不是安静地显示「本期 0 次」让人以为记录丢了。
+</div>
+</body>
+</html>

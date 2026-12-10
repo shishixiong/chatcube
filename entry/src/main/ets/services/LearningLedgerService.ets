@@ -352,6 +352,20 @@ export class LearningLedgerService {
     }
   }
 
+  /**
+   * 生词本页数据源（2026-11-28）：按学科整体取，不限定 item_type。
+   * 语文的条目分散在 char/phrase/pinyin/sentence 四类，按类型取会漏。
+   */
+  async listItemsBySubject(subject: string, limit: number): Promise<LearningItem[]> {
+    try {
+      return await this.databaseService.queryLedgerItemsBySubject(subject, limit)
+    } catch (error) {
+      hilog.warn(DOMAIN, TAG, `listItemsBySubject failed: ${String(error)}`)
+      const empty: LearningItem[] = []
+      return empty
+    }
+  }
+
   // ---------- 会话内近期出题环形缓冲 (内存) ----------
 
   private pushRecentServed(sessionId: string, itemKey: string, mode: string, servedAt: number): void {

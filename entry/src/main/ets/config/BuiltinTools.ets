@@ -61,7 +61,7 @@ import {
   CHAIN_FACTORY_TOOL_ID
 } from '../utils/SearchToolIdentityUtils'
 import { getPinyinCharsJoined } from './PinyinData'
-import { getStrokeOrderCharsJoined } from './StrokeOrderData'
+import { getXieziCharsJoined } from './StrokeOrderData'
 import { i18n } from '@kit.LocalizationKit'
 import {
   GeneratedMedia,
@@ -3421,7 +3421,9 @@ class HanziCardExecutor implements ToolExecutor {
 }
 
 function createHanziCardToolDefinition(): ToolDefinition {
-  const supportedChars = getStrokeOrderCharsJoined()
+  // 用写字表字表而非全量字表：省名用字（冀/皖/赣…）对低年级认字没有教学价值，
+  // 放进 schema 只会诱导 AI 挑到孩子用不上的字。
+  const supportedChars = getXieziCharsJoined()
   const rawSchemaJson: string = `{
     "type": "object",
     "properties": {

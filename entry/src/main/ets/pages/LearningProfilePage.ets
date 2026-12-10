@@ -18,6 +18,9 @@ import { SkillLevelDots } from '../components/SkillLevelDots'
 import { formatRelativeTime } from '../utils/TimeFormatUtils'
 import { getLearningLedgerService } from '../services/LearningLedgerService'
 import { RepeatStat, TOP_REPEATED_WINDOW_MS } from '../models/LearningLedgerModels'
+import { getLearningDashboardService, DASHBOARD_WINDOW_DAYS } from '../services/LearningDashboardService'
+import { LearningDashboard } from '../models/LearningDashboardModels'
+import { LearningDashboardCard } from '../components/learning/LearningDashboardCard'
 import { SettingsRouteName } from '../config/SettingsRouteName'
 
 const TAG = 'LearningProfilePage'
@@ -140,6 +143,10 @@ struct LearningProfilePage {
   @Local isLoading: boolean = true
   @Local ledgerMasteredCount: number = 0
   @Local ledgerTopRepeated: string[] = []
+  @Local dashboard: LearningDashboard = new LearningDashboard()
+  @Local isDashboardLoading: boolean = true
+  /** 看板统计窗口（天），默认 30 —— 真实数据里 7 天常常全空 */
+  @Local dashboardWindowDays: number = DASHBOARD_WINDOW_DAYS
 
   private compactScroller: Scroller = new Scroller()
   private loadToken: number = 0
@@ -151,6 +158,27 @@ struct LearningProfilePage {
   aboutToAppear(): void {
     this.loadProfile()
     this.loadLedgerStats()
+    this.loadDashboard()
+  }
+
+  private async loadDashboard(): Promise<void> {
+    this.isDashboardLoading = true
+    try {
+      this.dashboard = await getLearningDashboardService().loadDashboard(this.dashboardWindowDays)
+    } catch (error) {
+      console.warn(TAG, `loadDashboard failed (ignored): ${String(error)}`)
+    } finally {
+      this.isDashboardLoading = false
+    }
+  }
+
+  /** 切换统计窗口：改窗口后重新取数 */
+  private async switchDashboardWindow(days: number): Promise<void> {
+    if (this.dashboardWindowDays === days) {
+      return
+    }
+    this.dashboardWindowDays = days
+    await this.loadDashboard()
   }
 
   private async loadProfile(): Promise<void> {
@@ -207,6 +235,24 @@ struct LearningProfilePage {
       }
     }
     return true
+  }
+
+  /**
+   * 画像空不代表没练过：孩子可能已经做了题，但画像还没被 AI 更新。
+   * 这时看板里有真实练习记录，就该展示看板而不是「空状态」。
+   */
+  private hasDashboardData(): boolean {
+    const caps = this.dashboard.subjects
+    for (let i = 0; i < caps.length; i++) {
+      if (caps[i].lastPracticedAt > 0 || caps[i].itemCount > 0) {
+        return true
+      }
+    }
+    return false
+  }
+
+  private showEmptyState(): boolean {
+    return this.isEmpty() && !this.isLoading && !this.hasDashboardData()
   }
 
   private findSkillByKey(key: string): SkillDimension | null {
@@ -594,7 +640,7 @@ struct LearningProfilePage {
 
       Button() {
         Row({ space: 2 }) {
-          Text('查看单词库')
+          Text('查看生词本')
             .fontSize(13)
             .fontColor(Color.White)
           SymbolGlyph($r('sys.symbol.chevron_right'))
@@ -653,10 +699,24 @@ struct LearningProfilePage {
               .height(this.getCompactContentTopPadding())
           }
 
-          if (this.isEmpty() && !this.isLoading) {
+          if (this.showEmptyState()) {
             this.EmptyState()
           } else {
             this.ChildHeaderCard()
+
+            // 学习看板：先说「三科什么水平」，再往下才是 23 维技能点细则
+            Column() {
+              LearningDashboardCard({
+                dashboard: this.dashboard,
+                isLoading: this.isDashboardLoading,
+                onWindowChange: (days: number) => {
+                  this.switchDashboardWindow(days)
+                }
+              })
+            }
+            .width('100%')
+            .margin({ top: 14 })
+            .alignItems(HorizontalAlign.Start)
 
             if (this.profile.overallNote !== '') {
               Column() {

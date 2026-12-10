@@ -77,14 +77,16 @@ export const KIDS_SUBJECTS: KidsSubjectItem[] = [
     assistantId: 'kids_chinese',
     label: '学语文',
     teacher: '小星语文老师',
-    subtitle: '拼音 · 识字 · 写字',
+    subtitle: '识字 · 拼音 · 写字',
     iconPath: 'kids/chinese.svg',
     color: KIDS_CHINESE,
     ink: KIDS_CHINESE_INK,
     countUnit: '题',
     dailyLimit: 10,
-    startPrompt: '我想学语文：拼音认读和学写字换着练，请给我安排吧',
-    activityTypes: ['pinyin_quiz', 'handwriting_practice', 'hanzi_card', 'pinyin_card', 'picture_talk', 'chinese_quiz', 'map_card', 'map_quiz', 'map_puzzle']
+    startPrompt: '我想学语文：认汉字、学拼音、看图说话、练写字都可以，请换着花样给我安排吧',
+    // 去掉 map_*：地理题不该算进「今日语文 N 题」；补 picture_vocab（看图选中文词）
+    activityTypes: ['pinyin_quiz', 'handwriting_practice', 'hanzi_card', 'pinyin_card', 'picture_talk',
+      'chinese_quiz', 'picture_vocab']
   },
   {
     id: 'games',

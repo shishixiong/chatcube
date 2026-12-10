@@ -14,7 +14,7 @@
  *  - correct_answer 在 options 里
  */
 
-import { getPinyin } from '../config/PinyinData'
+import { getPinyin, getPinyinReadings, isPinyinOf } from '../config/PinyinData'
 
 export interface PinyinQuizValidationResult {
   ok: boolean
@@ -59,8 +59,13 @@ export function validatePinyinQuizArgs(args: string): PinyinQuizValidationResult
   if (correct === '') {
     return fail(`pinyin_quiz 题缺少 correct_answer,「${character}」的正确拼音是「${dictPinyin}」`)
   }
-  if (correct !== dictPinyin) {
-    return fail(`pinyin_quiz 题的 correct_answer「${correct}」与字典读音不符,「${character}」的正确拼音是「${dictPinyin}」, 请修正后重新出题`)
+  // 多音字（长 cháng/zhǎng、行 xíng/háng）任一读音都合法，不能只认主读音
+  if (!isPinyinOf(character, correct)) {
+    const readings = getPinyinReadings(character)
+    const hint = readings.length > 1
+      ? `「${character}」是多音字, 合法读音只有 ${readings.join(' / ')}`
+      : `「${character}」的正确拼音是「${dictPinyin}」`
+    return fail(`pinyin_quiz 题的 correct_answer「${correct}」与字典读音不符, ${hint}, 请修正后重新出题`)
   }
 
   const optionsRaw = parsed['options']
@@ -89,6 +94,22 @@ export function validatePinyinQuizArgs(args: string): PinyinQuizValidationResult
 
   if (options.indexOf(correct) < 0) {
     return fail(`pinyin_quiz 题的正确答案「${correct}」不在选项里, 请把正确答案放进 options 后重新出题`)
+  }
+
+  // 多音字陷阱：若干扰项恰好是该字的另一个合法读音，这道题就有两个正确答案。
+  // 例：考「长」cháng，干扰项放 zhǎng —— 孩子选 zhǎng 不能算错。
+  const readings = getPinyinReadings(character)
+  if (readings.length > 1) {
+    for (let i = 0; i < options.length; i++) {
+      const opt = options[i]
+      if (opt === correct) {
+        continue
+      }
+      if (readings.indexOf(opt) >= 0) {
+        return fail('pinyin_quiz 题的选项「' + opt + '」是「' + character + '」的另一个合法读音（多音字）, ' +
+          '会造成一题多解。干扰项请用韵母相近或声调不同的错误读音。')
+      }
+    }
   }
   return pass()
 }

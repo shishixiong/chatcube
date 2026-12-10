@@ -12,8 +12,71 @@ import {
  *   j/q/x/y 后省两点 (jū 而非 jǖ)、零声母前加 y (yú)、n/l 后保留两点 (nǚ / lǜ)。
  * 修正前一律拼成 jǖ/qǘ/xǚ/yǜ, 会把规范拼音判为错误并要求模型改成错拼。
  *
+ * ArkTS 严格模式约束 (2026-11-28 修正):
+ *   - 对象字面量必须有显式声明的接口类型 (arkts-no-untyped-obj-literals)
+ *   - 数组字面量元素类型必须可推断 (arkts-no-noninferrable-arr-literals)
+ *   - 不支持嵌套函数 (arkts-no-nested-funcs)，base 构造器一律提到模块级
+ *
  * 运行: DevEco Studio → 右键该文件 → Run 'hypium test'
  */
+
+/** 四声示范条目 */
+interface PinyinExample {
+  tone: number
+  syllable: string
+  char: string
+  word: string
+}
+
+/** pinyin_card 工具参数 */
+interface PinyinCardArgs {
+  initial: string
+  final: string
+  tone: number
+  syllable: string
+  examples: PinyinExample[]
+  mnemonic: string
+  difficulty: number
+  skill_key: string
+}
+
+function buildArgs(args: PinyinCardArgs): string {
+  return JSON.stringify(args)
+}
+
+/** shān 的合法基线 */
+function shanBase(): PinyinCardArgs {
+  return {
+    initial: 'sh',
+    final: 'an',
+    tone: 1,
+    syllable: 'shān',
+    examples: [
+      { tone: 1, syllable: 'shān', char: '山', word: '高山' },
+      { tone: 4, syllable: 'shàn', char: '扇', word: '扇子' }
+    ],
+    mnemonic: 'sh 像小蛇，an 是安',
+    difficulty: 1,
+    skill_key: 'pinyin'
+  }
+}
+
+/** jū（居）的合法基线，用于回归 ü 省写规则 */
+function juBase(syllable: string, mnemonic: string): PinyinCardArgs {
+  return {
+    initial: 'j',
+    final: 'ü',
+    tone: 1,
+    syllable: syllable,
+    examples: [
+      { tone: 1, syllable: 'jū', char: '居', word: '居住' },
+      { tone: 4, syllable: 'jù', char: '句', word: '句子' }
+    ],
+    mnemonic: mnemonic,
+    difficulty: 2,
+    skill_key: 'pinyin'
+  }
+}
 
 export default function pinyinCardValidationTest() {
   describe('applyToneMark - 标调位置', () => {
@@ -119,82 +182,42 @@ export default function pinyinCardValidationTest() {
   })
 
   describe('validatePinyinCardArgs - 拼合一致性', () => {
-    function base(): Record<string, Object> {
-      return {
-        initial: 'sh',
-        final: 'an',
-        tone: 1,
-        syllable: 'shān',
-        examples: [
-          { tone: 1, syllable: 'shān', char: '山', word: '高山' },
-          { tone: 4, syllable: 'shàn', char: '扇', word: '扇子' }
-        ],
-        mnemonic: 'sh 像小蛇，an 是安',
-        difficulty: 1,
-        skill_key: 'pinyin'
-      }
-    }
-
     it('合法基线通过', 0, () => {
-      const r = validatePinyinCardArgs(JSON.stringify(base()))
+      const r = validatePinyinCardArgs(buildArgs(shanBase()))
       expect(r.ok).assertTrue()
     })
 
     it('jū 不再被判为拼合错误 (回归: 修正前会要求改成 jǖ)', 0, () => {
-      const r = validatePinyinCardArgs(JSON.stringify({
-        initial: 'j',
-        final: 'ü',
-        tone: 1,
-        syllable: 'jū',
-        examples: [
-          { tone: 1, syllable: 'jū', char: '居', word: '居住' },
-          { tone: 4, syllable: 'jù', char: '句', word: '句子' }
-        ],
-        mnemonic: 'j 和 ü 相拼，ü 要去掉两点',
-        difficulty: 2,
-        skill_key: 'pinyin'
-      }))
+      const r = validatePinyinCardArgs(buildArgs(juBase('jū', 'j 和 ü 相拼，ü 要去掉两点')))
       expect(r.ok).assertTrue()
     })
 
     it('错拼 jǖ 被拒绝并提示应为 jū', 0, () => {
-      const r = validatePinyinCardArgs(JSON.stringify({
-        initial: 'j',
-        final: 'ü',
-        tone: 1,
-        syllable: 'jǖ',
-        examples: [
-          { tone: 1, syllable: 'jū', char: '居', word: '居住' },
-          { tone: 4, syllable: 'jù', char: '句', word: '句子' }
-        ],
-        mnemonic: 'j 和 ü 相拼',
-        difficulty: 2,
-        skill_key: 'pinyin'
-      }))
+      const r = validatePinyinCardArgs(buildArgs(juBase('jǖ', 'j 和 ü 相拼')))
       expect(r.ok).assertFalse()
       expect(r.error.includes('jū')).assertTrue()
     })
 
     it('syllable 与拼合结果不符被拒绝', 0, () => {
-      const args = base()
-      args['syllable'] = 'shàn'
-      const r = validatePinyinCardArgs(JSON.stringify(args))
+      const args = shanBase()
+      args.syllable = 'shàn'
+      const r = validatePinyinCardArgs(buildArgs(args))
       expect(r.ok).assertFalse()
       expect(r.error.includes('不符')).assertTrue()
     })
 
     it('examples 少于 2 条被拒绝', 0, () => {
-      const args = base()
-      args['examples'] = [{ tone: 1, syllable: 'shān', char: '山', word: '高山' }]
-      const r = validatePinyinCardArgs(JSON.stringify(args))
+      const args = shanBase()
+      args.examples = [{ tone: 1, syllable: 'shān', char: '山', word: '高山' }]
+      const r = validatePinyinCardArgs(buildArgs(args))
       expect(r.ok).assertFalse()
       expect(r.error.includes('2')).assertTrue()
     })
 
     it('final 为空被拒绝', 0, () => {
-      const args = base()
-      args['final'] = ''
-      const r = validatePinyinCardArgs(JSON.stringify(args))
+      const args = shanBase()
+      args.final = ''
+      const r = validatePinyinCardArgs(buildArgs(args))
       expect(r.ok).assertFalse()
       expect(r.error.includes('final')).assertTrue()
     })

@@ -1,10 +1,14 @@
 /**
- * LearningWordLibraryPage - 家长端「英语单词库」页 (2026-11-03)
+ * LearningWordLibraryPage - 家长端「生词本」页 (2026-11-03 英语, 2026-11-28 加语文)
  *
- * 数据源: learning_items (subject='en', item_type='vocab'), 按最近教学时间倒序。
- * 每行: 英文词 / 中文释义 (本地词库命中才有) / 教学次数 / 最近教学时间 / 四维掌握状态 / 弱项标签。
- * 四维: 认 (看图认词) · 听 (听音选词/辨音) · 读 (跟读) · 写 (默写/拼写), 各 0-5 级。
- * 单字母条目 (letter_trace 写入的 en:vocab:a) 不属于单词库, 过滤掉。
+ * 数据源: learning_items。英语取 subject='en' 全量（旧版限定 item_type='vocab'），
+ * 语文取 subject='zh' 全量——语文条目分散在 char / phrase / pinyin / sentence 四类。
+ * 按最近教学时间倒序。
+ *
+ * 每行: 词条 / 释义或读音（英语查本地词库，语文按条目类型展示） /
+ *       教学次数 / 最近教学时间 / 四维掌握状态 / 弱项标签。
+ * 四维: 认 · 听 · 读 · 写，各 0-5 级。语文只考察「认/写」（见 ledgerDimensionsForSubject）。
+ * 单字母条目 (letter_trace 写入的 en:vocab:a) 不属于生词本, 过滤掉。
  */
 
 import { HdsNavigation, HdsNavigationTitleBarOptions, HdsNavigationTitleMode } from '@kit.UIDesignKit'
@@ -21,13 +25,14 @@ import {
 import { getLearningLedgerService } from '../services/LearningLedgerService'
 import {
   LearningItem,
-  LEDGER_DIMENSIONS,
+  ledgerDimensionsForSubject,
   dimensionLabel,
   dimensionCountsOf,
   skillDimensionLevel,
   weakDimensionsFor
 } from '../models/LearningLedgerModels'
 import { findLocalVocabEntry } from '../utils/LocalVocabCatalog'
+import { getPinyinReadings } from '../config/PinyinData'
 import { formatRelativeTime } from '../utils/TimeFormatUtils'
 import { withColorAlpha } from '../utils/ColorAlphaUtils'
 
@@ -37,6 +42,11 @@ const FILTER_DUE: number = 1
 const FILTER_WEAK: number = 2
 const FILTERS: number[] = [FILTER_ALL, FILTER_DUE, FILTER_WEAK]
 const WORD_LIBRARY_LIMIT: number = 500
+
+/** 学科切换（2026-11-28）：英语 / 语文 */
+const SUBJECT_EN: number = 0
+const SUBJECT_ZH: number = 1
+const SUBJECT_TABS: number[] = [SUBJECT_EN, SUBJECT_ZH]
 
 let learningWordLibraryPagePathStack: NavPathStack | null = null
 
@@ -77,6 +87,8 @@ struct LearningWordLibraryPage {
   @Local words: LearningItem[] = []
   @Local isLoading: boolean = true
   @Local filterIndex: number = FILTER_ALL
+  /** 当前学科（2026-11-28）：SUBJECT_EN / SUBJECT_ZH */
+  @Local subjectIndex: number = SUBJECT_EN
 
   private compactScroller: Scroller = new Scroller()
 
@@ -88,16 +100,40 @@ struct LearningWordLibraryPage {
     this.loadWords()
   }
 
+  /** 学科 tab → 台账 subject 代号 */
+  private currentSubject(): string {
+    return this.subjectIndex === SUBJECT_ZH ? 'zh' : 'en'
+  }
+
+  private subjectLabel(index: number): string {
+    return index === SUBJECT_ZH ? '语文' : '英语'
+  }
+
+  private switchSubject(index: number): void {
+    if (this.subjectIndex === index) {
+      return
+    }
+    this.subjectIndex = index
+    // 切学科时筛选条件保留，但列表要重新拉
+    this.loadWords()
+  }
+
   private async loadWords(): Promise<void> {
     this.isLoading = true
+    const subject = this.currentSubject()
     try {
-      const rows = await getLearningLedgerService().listWords('en', 'vocab', WORD_LIBRARY_LIMIT)
+      const rows = await getLearningLedgerService().listItemsBySubject(subject, WORD_LIBRARY_LIMIT)
       const filtered: LearningItem[] = []
       for (let i = 0; i < rows.length; i++) {
-        // 单字母条目是字母描红留下的, 不属于单词库
-        if (rows[i].display.trim().length >= 2) {
-          filtered.push(rows[i])
+        const display = rows[i].display.trim()
+        if (display.length === 0) {
+          continue
         }
+        // 单字母条目是字母描红留下的, 不属于生词本
+        if (subject === 'en' && display.length < 2) {
+          continue
+        }
+        filtered.push(rows[i])
       }
       this.words = filtered
     } catch (error) {
@@ -152,15 +188,46 @@ struct LearningWordLibraryPage {
     return out
   }
 
+  /** 英语词的中文释义（本地词库命中才有） */
   private zhOf(word: string): string {
     const entry = findLocalVocabEntry(word)
     return entry !== null ? entry.zh : ''
   }
 
+  /**
+   * 行副标题（2026-11-28）。英语显示本地词库的中文释义；
+   * 语文按条目类型给不同信息：
+   *   char   汉字 → 读音（告诉家长这个字怎么读）
+   *   pinyin 音节 → 该读音对应哪些字（台账只记了音节，反查 PinyinData）
+   *   phrase 词语 → 不额外展示
+   *   sentence 句子 → 不额外展示
+   */
+  private rowSubtitle(item: LearningItem): string {
+    if (item.subject === 'zh') {
+      if (item.itemType === 'char') {
+        const readings = getPinyinReadings(item.display)
+        return readings.length > 0 ? readings.join(' / ') : ''
+      }
+      if (item.itemType === 'pinyin') {
+        return '拼音'
+      }
+      if (item.itemType === 'phrase') {
+        return '词语'
+      }
+      if (item.itemType === 'sentence') {
+        return '句子'
+      }
+      return ''
+    }
+    return this.zhOf(item.display)
+  }
+
+  /** 四维摘要：只列该学科会考察的维度 */
   private dimensionSummary(item: LearningItem): string {
+    const dims = ledgerDimensionsForSubject(item.subject)
     const parts: string[] = []
-    for (let i = 0; i < LEDGER_DIMENSIONS.length; i++) {
-      const dim = LEDGER_DIMENSIONS[i]
+    for (let i = 0; i < dims.length; i++) {
+      const dim = dims[i]
       const counts = dimensionCountsOf(item, dim)
       parts.push(`${dimensionLabel(dim)} ${skillDimensionLevel(counts.ok, counts.tries)}`)
     }
@@ -192,7 +259,7 @@ struct LearningWordLibraryPage {
   @Builder
   private CompactTitleStackBuilder() {
     SettingsCompactTitleBarContent({
-      title: '单词库',
+      title: '生词本',
       onBack: () => {
         this.handleBack()
       }
@@ -203,7 +270,7 @@ struct LearningWordLibraryPage {
   private DetailPaneHeader() {
     Column() {
       Row() {
-        Text('单词库')
+        Text('生词本')
           .fontSize(18)
           .fontWeight(FontWeight.Bold)
           .fontColor($r('app.color.text_primary'))
@@ -217,6 +284,26 @@ struct LearningWordLibraryPage {
     .width('100%')
     .backgroundColor(this.themeBackground)
     .border({ width: { bottom: 1 }, color: $r('app.color.divider') })
+  }
+
+  /** 学科切换：英语 / 语文（2026-11-28） */
+  @Builder
+  private SubjectBar() {
+    Row({ space: 6 }) {
+      ForEach(SUBJECT_TABS, (index: number) => {
+        Text(this.subjectLabel(index))
+          .fontSize(13)
+          .fontWeight(this.subjectIndex === index ? FontWeight.Medium : FontWeight.Normal)
+          .fontColor(this.subjectIndex === index ? Color.White : $r('app.color.text_secondary'))
+          .backgroundColor(this.subjectIndex === index ? this.themePrimary : this.themeSurface)
+          .padding({ left: 16, right: 16, top: 8, bottom: 8 })
+          .borderRadius(18)
+          .onClick(() => {
+            this.switchSubject(index)
+          })
+      }, (index: number) => `subject_${index}`)
+    }
+    .width('100%')
   }
 
   @Builder
@@ -242,12 +329,13 @@ struct LearningWordLibraryPage {
   private WordRow(item: LearningItem) {
     Column({ space: 4 }) {
       Row({ space: 8 }) {
+        // 汉字用略大字重，和英文词的视觉重量对齐
         Text(item.display)
-          .fontSize(16)
+          .fontSize(item.subject === 'zh' && item.itemType === 'char' ? 20 : 16)
           .fontWeight(FontWeight.Medium)
           .fontColor($r('app.color.text_primary'))
-        if (this.zhOf(item.display) !== '') {
-          Text(this.zhOf(item.display))
+        if (this.rowSubtitle(item) !== '') {
+          Text(this.rowSubtitle(item))
             .fontSize(12)
             .fontColor($r('app.color.text_secondary'))
         }
@@ -291,13 +379,11 @@ struct LearningWordLibraryPage {
         .fontSize(44)
         .fontColor([$r('app.color.text_tertiary')])
         .margin({ bottom: 4 })
-      Text(this.words.length === 0 && !this.isLoading ? '还没有教过的单词' : '这个筛选下没有单词')
+      Text(this.emptyTitle())
         .fontSize(15)
         .fontWeight(FontWeight.Medium)
         .fontColor($r('app.color.text_secondary'))
-      Text(this.words.length === 0 && !this.isLoading
-        ? '和小星老师上一节英语课，学过的词会自动收进这里'
-        : '换个筛选看看，或者先学几个新词')
+      Text(this.emptyHint())
         .fontSize(12)
         .fontColor($r('app.color.text_tertiary'))
         .textAlign(TextAlign.Center)
@@ -306,6 +392,24 @@ struct LearningWordLibraryPage {
     .width('100%')
     .padding({ top: 56, bottom: 56 })
     .alignItems(HorizontalAlign.Center)
+  }
+
+  private emptyTitle(): string {
+    const nothing = this.words.length === 0 && !this.isLoading
+    if (!nothing) {
+      return this.subjectIndex === SUBJECT_ZH ? '这个筛选下没有字词' : '这个筛选下没有单词'
+    }
+    return this.subjectIndex === SUBJECT_ZH ? '还没有学过的字词' : '还没有教过的单词'
+  }
+
+  private emptyHint(): string {
+    const nothing = this.words.length === 0 && !this.isLoading
+    if (!nothing) {
+      return '换个筛选看看，或者先学几个新的'
+    }
+    return this.subjectIndex === SUBJECT_ZH
+      ? '和小星语文老师上一节识字课，讲过的字会自动收进这里'
+      : '和小星老师上一节英语课，学过的词会自动收进这里'
   }
 
   @Builder
@@ -318,6 +422,8 @@ struct LearningWordLibraryPage {
               .width('100%')
               .height(this.getCompactContentTopPadding())
           }
+
+          this.SubjectBar()
 
           this.FilterBar()
 

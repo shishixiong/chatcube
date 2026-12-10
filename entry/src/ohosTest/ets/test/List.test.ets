@@ -49,6 +49,12 @@ import readAloudScorerTest from './utils/ReadAloudScorer.test';
 import sceneWordPickerTest from './utils/SceneWordPicker.test';
 import christmasEnglishValidationTest from './utils/ChristmasEnglishValidation.test';
 import constructionSiteEnglishValidationTest from './utils/ConstructionSiteEnglishValidation.test';
+import pinyinDataTest from './utils/PinyinData.test';
+import pinyinDataExpansionTest from './utils/PinyinDataExpansion.test';
+import strokeOrderCoverageTest from './utils/StrokeOrderCoverage.test';
+import strokeOrderExpansionTest from './utils/StrokeOrderExpansion.test';
+import chineseLedgerDimensionsTest from './utils/ChineseLedgerDimensions.test';
+import learningDashboardModelsTest from './utils/LearningDashboardModels.test';
 
 export default function testsuite() {
   abilityTest();
@@ -102,4 +108,10 @@ export default function testsuite() {
   sceneWordPickerTest();
   christmasEnglishValidationTest();
   constructionSiteEnglishValidationTest();
+  pinyinDataTest();
+  pinyinDataExpansionTest();
+  strokeOrderCoverageTest();
+  strokeOrderExpansionTest();
+  chineseLedgerDimensionsTest();
+  learningDashboardModelsTest();
 }

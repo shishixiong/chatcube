@@ -1,172 +1,164 @@
 /**
- * 拼音字典 (供 pinyin_quiz 使用)
+ * 拼音字典（供 pinyin_quiz / hanzi_card / pinyin_card 使用）
  *
- * 一年级常用单音节汉字 → 带调拼音。
- * 字集优先与 StrokeOrderData 重叠——这些字已有写字练习支持, 可以「先认读后书写」跨功能协同。
- * 全部为单音节、常用读音 (多音字取一年级最常用读音)。
+ * 字集：统编版一年级识字表 700 字（上册 300 + 下册 400），与课标「一年级认识 700 字」一致。
+ * 读音：pinyin-pro 全读音。readings[0] 是主读音（低年级教材优先），
+ *       其余为多音字读音——校验时命中任一即通过。
+ *
+ * 历史变更：2026-11-28 从 111 字扩到 700 字并支持多音字。
+ * 之前「长/行/重/了/着」等只能按单一读音处理，一出题就可能判错。
+ *
+ * 数据由 tools/hanzi-assets/build-pinyin.mjs 生成，分片在 config/pinyin/。
  */
 
-export interface PinyinEntry {
-  char: string
-  pinyin: string
+import { PinyinEntry } from './pinyin/Types'
+import { PINYIN_SHARDS, PINYIN_BUCKETS } from './pinyin/Shards'
+
+export { PinyinEntry }
+
+/** 每个桶的 Map 惰性构建 */
+const bucketMaps: (Map<string, PinyinEntry> | null)[] = []
+for (let i = 0; i < PINYIN_BUCKETS; i++) {
+  bucketMaps.push(null)
 }
 
-const PINYIN_ENTRIES: [string, string][] = [
-  ['一', 'yī'],
-  ['二', 'èr'],
-  ['三', 'sān'],
-  ['四', 'sì'],
-  ['五', 'wǔ'],
-  ['六', 'liù'],
-  ['七', 'qī'],
-  ['八', 'bā'],
-  ['九', 'jiǔ'],
-  ['十', 'shí'],
-  ['人', 'rén'],
-  ['大', 'dà'],
-  ['小', 'xiǎo'],
-  ['山', 'shān'],
-  ['水', 'shuǐ'],
-  ['火', 'huǒ'],
-  ['土', 'tǔ'],
-  ['日', 'rì'],
-  ['月', 'yuè'],
-  ['口', 'kǒu'],
-  ['手', 'shǒu'],
-  ['上', 'shàng'],
-  ['下', 'xià'],
-  ['中', 'zhōng'],
-  ['田', 'tián'],
-  ['目', 'mù'],
-  ['天', 'tiān'],
-  ['木', 'mù'],
-  ['子', 'zǐ'],
-  ['女', 'nǚ'],
-  ['白', 'bái'],
-  ['石', 'shí'],
-  ['心', 'xīn'],
-  ['王', 'wáng'],
-  ['生', 'shēng'],
-  ['花', 'huā'],
-  ['鸟', 'niǎo'],
-  ['鱼', 'yú'],
-  ['马', 'mǎ'],
-  ['云', 'yún'],
-  ['风', 'fēng'],
-  ['牛', 'niú'],
-  ['羊', 'yáng'],
-  ['虫', 'chóng'],
-  ['竹', 'zhú'],
-  ['雨', 'yǔ'],
-  ['电', 'diàn'],
-  ['耳', 'ěr'],
-  ['衣', 'yī'],
-  ['几', 'jǐ'],
-  ['力', 'lì'],
-  ['工', 'gōng'],
-  ['米', 'mǐ'],
-  ['头', 'tóu'],
-  ['不', 'bù'],
-  ['飞', 'fēi'],
-  ['万', 'wàn'],
-  ['千', 'qiān'],
-  ['百', 'bǎi'],
-  ['干', 'gān'],
-  ['士', 'shì'],
-  ['元', 'yuán'],
-  ['开', 'kāi'],
-  ['久', 'jiǔ'],
-  ['出', 'chū'],
-  ['门', 'mén'],
-  ['半', 'bàn'],
-  ['习', 'xí'],
-  ['东', 'dōng'],
-  ['两', 'liǎng'],
-  ['明', 'míng'],
-  ['林', 'lín'],
+function getBucketMap(index: number): Map<string, PinyinEntry> {
+  const existing = bucketMaps[index]
+  if (existing !== null && existing !== undefined) {
+    return existing
+  }
+  const entries = PINYIN_SHARDS[index]
+  const built = new Map<string, PinyinEntry>()
+  for (let i = 0; i < entries.length; i++) {
+    built.set(entries[i].char, entries[i])
+  }
+  bucketMaps[index] = built
+  return built
+}
 
-  // === 一年级高频识字字补充 (2026-11-19): 与 StrokeOrderData 新补字集对齐 ===
-  ['地', 'dì'],
-  ['你', 'nǐ'],
-  ['我', 'wǒ'],
-  ['他', 'tā'],
-  ['足', 'zú'],
-  ['站', 'zhàn'],
-  ['坐', 'zuò'],
-  ['禾', 'hé'],
-  ['对', 'duì'],
-  ['爸', 'bà'],
-  ['妈', 'mā'],
-  ['画', 'huà'],
-  ['打', 'dǎ'],
-  ['棋', 'qí'],
-  ['鸡', 'jī'],
-  ['字', 'zì'],
-  ['词', 'cí'],
-  ['语', 'yǔ'],
-  ['句', 'jù'],
-  ['桌', 'zhuō'],
-  ['纸', 'zhǐ'],
-  ['文', 'wén'],
-  ['数', 'shù'],
-  ['学', 'xué'],
-  ['音', 'yīn'],
-  ['乐', 'lè'],
-  ['妹', 'mèi'],
-  ['奶', 'nǎi'],
-  ['皮', 'pí'],
-  ['桥', 'qiáo'],
-  ['雪', 'xuě'],
-  ['儿', 'ér'],
-  ['草', 'cǎo'],
-  ['是', 'shì'],
-  ['车', 'chē'],
-  ['走', 'zǒu'],
-  ['台', 'tái'],
-  ['家', 'jiā'],
-  ['也', 'yě'],
-
-]
-
-const PINYIN_MAP: Map<string, string> = new Map<string, string>(PINYIN_ENTRIES)
-
-/**
- * 查询单字的拼音。不在字典内返回 null。
- */
-export function getPinyin(char: string): string | null {
-  const pinyin = PINYIN_MAP.get(char)
-  if (pinyin === undefined) {
+function findEntry(char: string): PinyinEntry | null {
+  if (char.length !== 1) {
     return null
   }
-  return pinyin
+  const entry = getBucketMap(char.charCodeAt(0) % PINYIN_BUCKETS).get(char)
+  if (entry === undefined) {
+    return null
+  }
+  return entry
+}
+
+/**
+ * 查询单字的主读音（readings[0]）。不在字典内返回 null。
+ * 出题时「正确拼音」应当用这个，但校验要按 isPinyinOf 判全读音。
+ */
+export function getPinyin(char: string): string | null {
+  const entry = findEntry(char)
+  if (entry === null || entry.readings.length === 0) {
+    return null
+  }
+  return entry.readings[0]
+}
+
+/**
+ * 查询单字的全部读音。不在字典内返回空数组。
+ */
+export function getPinyinReadings(char: string): string[] {
+  const entry = findEntry(char)
+  if (entry === null) {
+    return []
+  }
+  return entry.readings
+}
+
+/**
+ * 该读音是否是这个字的合法读音之一。
+ * 多音字校验用：「长」的 cháng 和 zhǎng 都算对。
+ */
+export function isPinyinOf(char: string, reading: string): boolean {
+  const entry = findEntry(char)
+  if (entry === null) {
+    return false
+  }
+  const needle = reading.trim()
+  for (let i = 0; i < entry.readings.length; i++) {
+    if (entry.readings[i] === needle) {
+      return true
+    }
+  }
+  return false
+}
+
+/** 是否多音字 */
+export function isPolyphonic(char: string): boolean {
+  const entry = findEntry(char)
+  if (entry === null) {
+    return false
+  }
+  return entry.readings.length > 1
 }
 
 /**
  * 判断单字是否在拼音字典内。
  */
 export function hasPinyin(char: string): boolean {
-  return PINYIN_MAP.has(char)
+  return findEntry(char) !== null
 }
 
 /**
- * 字典内所有汉字 (供 AI 参考 / 测试)。
+ * 字典内所有汉字（按分片顺序）。
  */
+let pinyinChars: string[] | null = null
+
 export function getPinyinChars(): string[] {
-  const chars: string[] = []
-  for (let i = 0; i < PINYIN_ENTRIES.length; i++) {
-    chars.push(PINYIN_ENTRIES[i][0])
+  if (pinyinChars === null) {
+    const chars: string[] = []
+    for (let i = 0; i < PINYIN_SHARDS.length; i++) {
+      const entries = PINYIN_SHARDS[i]
+      for (let j = 0; j < entries.length; j++) {
+        chars.push(entries[j].char)
+      }
+    }
+    pinyinChars = chars
   }
-  return chars
+  return pinyinChars
 }
 
 /**
  * 拼接字典内所有汉字为「一 二 三 ...」空格分隔字符串。
- * 用于嵌入 tool schema description, 让 AI 只从支持的字表里出题 (防字典外字符重试死循环)。
+ * 用于嵌入 tool schema description，让 AI 只从支持的字表里出题（防字典外字符重试死循环）。
  */
+let pinyinCharsJoined: string | null = null
+
 export function getPinyinCharsJoined(): string {
-  const parts: string[] = []
-  for (let i = 0; i < PINYIN_ENTRIES.length; i++) {
-    parts.push(PINYIN_ENTRIES[i][0])
+  if (pinyinCharsJoined === null) {
+    pinyinCharsJoined = getPinyinChars().join(' ')
   }
-  return parts.join(' ')
+  return pinyinCharsJoined
+}
+
+/** 统计信息，供测试与自查 */
+export interface PinyinDataStats {
+  charCount: number
+  polyphonicCount: number
+  readingTotal: number
+}
+
+export function getPinyinDataStats(): PinyinDataStats {
+  let polyphonic = 0
+  let readingTotal = 0
+  for (let i = 0; i < PINYIN_SHARDS.length; i++) {
+    const entries = PINYIN_SHARDS[i]
+    for (let j = 0; j < entries.length; j++) {
+      const n = entries[j].readings.length
+      readingTotal += n
+      if (n > 1) {
+        polyphonic++
+      }
+    }
+  }
+  return {
+    charCount: getPinyinChars().length,
+    polyphonicCount: polyphonic,
+    readingTotal: readingTotal
+  }
 }

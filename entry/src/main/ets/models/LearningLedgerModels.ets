@@ -266,17 +266,38 @@ export function dimensionCountsOf(item: LearningItem, dimension: string): Dimens
 }
 
 /**
+ * 该学科实际会考察的维度 (2026-11-28)。
+ *
+ * 英语四维齐全（认/听/读/写都有对应题型）；语文目前没有「听」类工具
+ * （听写 dictation 尚未实现），若按四维判弱项，每个汉字都会因为「听未测」
+ * 被永久标成弱项，家长端满屏橙色标签等于没有标签。
+ * 所以弱项判定要按学科收窄到真正能测的维度。
+ *
+ * 语文的「读」目前也只在 sentence_order 上出现过，尚未常态化；
+ * 等朗读题（read_aloud）和听写（dictation）落地后，把维度补回来即可。
+ */
+export function ledgerDimensionsForSubject(subject: string): string[] {
+  if (subject === 'zh') {
+    return [LEDGER_DIM_RECOGNIZE, LEDGER_DIM_WRITE]
+  }
+  return LEDGER_DIMENSIONS
+}
+
+/**
  * 一个词当前最该练的维度 (最多 2 个):
  * 1. 未测维度优先 (按 认/听/读/写 固定顺序)
  * 2. 其次已测但 level ≤ 2 的维度, 按 level 升序 (同级按固定顺序)
  * 全部维度都 ≥ 3 时返回空数组 (无明显弱项)。
+ *
+ * 只在该学科会考察的维度里挑 (见 ledgerDimensionsForSubject)。
  */
 export function weakDimensionsFor(item: LearningItem): string[] {
   const untested: string[] = []
   const weak: string[] = []
   const levels: number[] = []
-  for (let i = 0; i < LEDGER_DIMENSIONS.length; i++) {
-    const dim = LEDGER_DIMENSIONS[i]
+  const candidates = ledgerDimensionsForSubject(item.subject)
+  for (let i = 0; i < candidates.length; i++) {
+    const dim = candidates[i]
     const counts = dimensionCountsOf(item, dim)
     if (counts.tries <= 0) {
       untested.push(dim)

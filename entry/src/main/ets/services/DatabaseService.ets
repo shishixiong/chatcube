@@ -142,6 +142,14 @@ export interface PuzzleRecord {
   createdAt: number
 }
 
+/** math_quiz_records 按轨道聚合的一行（看板用，2026-12-04） */
+export interface MathQuizTrackStatRow {
+  track: string
+  questions: number
+  correct: number
+  firstTry: number
+}
+
 // 模型数据接口（用于 JSON 序列化，兼容扩展格式）
 interface ModelJsonData {
   id: string
@@ -3533,6 +3541,38 @@ export class DatabaseService {
     return records
   }
 
+  /**
+   * 按轨道汇总 math_quiz_records（看板「这条轨道真的练过几题」用，2026-12-04）。
+   *
+   * 存在的理由：math_quiz_progress.current_level 可能是「画像推导的起点」而非练出来的。
+   * 真实数据里 muldiv 是 Lv.10 但只有 1 道题。看板必须能说出「练过几题」，
+   * 否则会把推导等级当成真实水平展示。
+   */
+  async getMathQuizTrackStats(): Promise<MathQuizTrackStatRow[]> {
+    await this.waitForInitialization()
+    const rows: MathQuizTrackStatRow[] = []
+    if (this.rdbStore === null) {
+      return rows
+    }
+    try {
+      const sql = `SELECT track, COUNT(*) AS questions, SUM(correct) AS correct,
+        SUM(first_try) AS first_try FROM math_quiz_records GROUP BY track`
+      const rs = await this.rdbStore.querySql(sql)
+      while (rs.goToNextRow()) {
+        rows.push({
+          track: rs.getString(rs.getColumnIndex('track')),
+          questions: rs.getLong(rs.getColumnIndex('questions')),
+          correct: rs.getLong(rs.getColumnIndex('correct')),
+          firstTry: rs.getLong(rs.getColumnIndex('first_try'))
+        })
+      }
+      rs.close()
+    } catch (error) {
+      console.warn('DatabaseService', `getMathQuizTrackStats failed: ${String(error)}`)
+    }
+    return rows
+  }
+
   async countMathQuizPurposeInSession(sessionId: string, purpose: string): Promise<number> {
     await this.waitForInitialization()
     if (this.rdbStore === null) {
@@ -4084,6 +4124,17 @@ export class DatabaseService {
     return await this.queryLedgerItems(predicates)
   }
 
+  /**
+   * 生词本页多类型版 (2026-11-28)：语文的条目分散在 char / phrase / pinyin / sentence
+   * 四类 item_type 里，单一 item_type 取不全，故按学科整体取。
+   */
+  async queryLedgerItemsBySubject(subject: string, limit: number): Promise<LearningItem[]> {
+    const predicates = new relationalStore.RdbPredicates(TableNames.LEARNING_ITEMS)
+    predicates.equalTo('subject', subject)
+      .orderByDesc('last_seen_at').limitAs(limit)
+    return await this.queryLedgerItems(predicates)
+  }
+
   async insertLearningItemEvent(event: LedgerEventInsert): Promise<boolean> {
     await this.waitForInitialization()
     if (this.rdbStore === null) {
@@ -4159,6 +4210,58 @@ export class DatabaseService {
       return await this.rdbStore.delete(predicates)
     } catch (error) {
       console.warn('DatabaseService', `deleteLedgerEventsBefore failed: ${String(error)}`)
+      return 0
+    }
+  }
+
+  /**
+   * 某学科台账行数（看板「学了多少条目」用，2026-12-04）。
+   * 与 countLedgerMastered 同源同口径，只是不带 mastery 过滤。
+   */
+  async countLedgerItemsBySubject(subject: string): Promise<number> {
+    await this.waitForInitialization()
+    if (this.rdbStore === null) {
+      return 0
+    }
+    try {
+      const sql = `SELECT COUNT(*) AS cnt FROM learning_items WHERE subject = ?`
+      const rs = await this.rdbStore.querySql(sql, [subject])
+      let count = 0
+      if (rs.goToFirstRow()) {
+        count = rs.getLong(rs.getColumnIndex('cnt'))
+      }
+      rs.close()
+      return count
+    } catch (error) {
+      console.warn('DatabaseService', `countLedgerItemsBySubject failed: ${String(error)}`)
+      return 0
+    }
+  }
+
+  /**
+   * 某学科「真正被考过」的条目数：任一维度 tries > 0。
+   *
+   * 与 countLedgerItemsBySubject 的区别很关键：台账里大量条目只是曝光
+   * （3D 场景讲过、计划种子），从没被出题考过。真实数据里 280 条台账
+   * 只有约 20 条有作答 —— 家长端若把 280 当「学了 280 个词」会严重失真。
+   */
+  async countLedgerPracticedBySubject(subject: string): Promise<number> {
+    await this.waitForInitialization()
+    if (this.rdbStore === null) {
+      return 0
+    }
+    try {
+      const sql = `SELECT COUNT(*) AS cnt FROM learning_items WHERE subject = ? AND
+        (recognize_tries > 0 OR listen_tries > 0 OR read_tries > 0 OR write_tries > 0)`
+      const rs = await this.rdbStore.querySql(sql, [subject])
+      let count = 0
+      if (rs.goToFirstRow()) {
+        count = rs.getLong(rs.getColumnIndex('cnt'))
+      }
+      rs.close()
+      return count
+    } catch (error) {
+      console.warn('DatabaseService', `countLedgerPracticedBySubject failed: ${String(error)}`)
       return 0
     }
   }

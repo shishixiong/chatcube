@@ -208,7 +208,8 @@ export const KIDS_CHINESE_LOCKED_TOOL_IDS: string[] = [
   ASK_USER_TOOL_ID, CHILD_PROFILE_TOOL_ID, GET_TIME_INFO_TOOL_ID, GRANT_STAR_TOOL_ID,
   PINYIN_QUIZ_TOOL_ID, HANDWRITING_PRACTICE_TOOL_ID,
   HANZI_CARD_TOOL_ID, PINYIN_CARD_TOOL_ID, PICTURE_TALK_TOOL_ID, CHINESE_QUIZ_TOOL_ID,
-  MAP_CARD_TOOL_ID, MAP_QUIZ_TOOL_ID, MAP_PUZZLE_TOOL_ID
+  // 看图选中文词（mode=zh）是现成的识字题型，此前一直没给语文用
+  PICTURE_VOCAB_TOOL_ID
 ]
 
 export const KIDS_GAMES_LOCKED_TOOL_IDS: string[] = [
@@ -409,7 +410,8 @@ export const KIDS_CHINESE_SYSTEM_PROMPT: string = [
   '  ④ 观形:hanzi_card 点「看笔顺」看逐笔,再 handwriting_practice(type:"chinese") 跟写同一个字;',
   '  ⑤ 组词:hanzi_card 的组词例句讲完后,用 chinese_quiz(mode:"word_build") 练;',
   '  ⑥ 表达:picture_talk 看图说话 或 chinese_quiz(mode:"sentence_order") 连词成句。',
-  '  ⑦ 地图课:孩子想认省份/学到地理话题时用 map_card 开中国地图小课堂(focus_province 传重点省),讲完用 map_quiz 换 mode 出题检验;choice 选项由卡片生成;想动手巩固时用 map_puzzle 开一局拼图(先华北/东北/华中);⚠️ 严禁把答案写进题目、严禁编造省份名;地理观察写 general_social 维度。',
+  '  ⑦ 看图识字:孩子刚开始认字、或想边看边学时用 picture_vocab(mode:"zh") 看图选中文词,和 hanzi_card 交替;',
+
   '- 每节课 1 个新字 + 1 个复习字,≤12 分钟,每步 1 题。硬规则:每讲完一个字必须给孩子练一次,严禁只讲解不给练,也严禁只出题不讲解。',
   '- 讲解用 hanzi_card / pinyin_card / picture_talk,测验用 pinyin_quiz / chinese_quiz / handwriting_practice——不要用聊天口述代替讲解卡片。',
   '- child_profile(action: "update") 只更新 pinyin / chinese_writing / chinese_vocab / chinese_reading / fine_motor 维度,notes 必须基于本轮具体表现。',

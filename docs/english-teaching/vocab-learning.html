@@ -1,0 +1,1123 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>小星英语老师 · 词汇乐园</title>
+<style>
+  /* ─── tokens（与 english-teaching-suite 品牌规范一致）───────────── */
+  :root {
+    --bg:      oklch(98% 0.004 240);
+    --surface: oklch(100% 0 0);
+    --fg:      oklch(22% 0.02 240);
+    --muted:   oklch(50% 0.018 240);
+    --border:  oklch(90% 0.006 240);
+    --accent:  oklch(74% 0.16 62);
+    --ok:      oklch(62% 0.15 150);
+    --bad:     oklch(58% 0.19 25);
+    --info:    oklch(58% 0.11 250);
+    --accent-soft: color-mix(in oklch, var(--accent) 14%, transparent);
+    --fg-soft:     color-mix(in oklch, var(--fg) 6%, transparent);
+    --font-display: 'Yuanti SC', 'Hiragino Maru Gothic ProN', 'PingFang SC', 'Hiragino Sans GB', system-ui, sans-serif;
+    --font-body:    'PingFang SC', 'Hiragino Sans GB', system-ui, -apple-system, sans-serif;
+    --font-mono:    ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, monospace;
+    --radius: 12px; --radius-lg: 18px;
+    --shadow: 0 1px 2px color-mix(in oklch, var(--fg) 6%, transparent), 0 8px 24px color-mix(in oklch, var(--fg) 5%, transparent);
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
+  img, svg { display: block; max-width: 100%; }
+  button { font: inherit; cursor: pointer; color: inherit; }
+  h1, h2, h3, h4, p { margin: 0; text-wrap: pretty; }
+  :focus-visible { outline: 2px solid var(--info); outline-offset: 2px; border-radius: 8px; }
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+  /* ─── primitives ───────────────────────────────────────────────── */
+  .stack { display: flex; flex-direction: column; }
+  .stack > * + * { margin-top: 18px; }
+  .row { display: flex; align-items: center; gap: 12px; }
+  .row-between { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; }
+  .h2 { font-family: var(--font-display); font-size: clamp(24px, 2.4vw, 30px); font-weight: 700; line-height: 1.3; }
+  .h3 { font-family: var(--font-display); font-size: 17px; font-weight: 700; }
+  .lead { font-size: 14.5px; color: var(--muted); max-width: 64ch; line-height: 1.75; }
+  .meta { font-family: var(--font-mono); font-size: 11.5px; color: var(--muted); }
+  .eyebrow { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+  .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+  .muted { color: var(--muted); }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 20px; }
+  .tag { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); font-size: 11.5px; background: var(--surface); }
+  .tag svg { width: 13px; height: 13px; }
+  .tag.ok { border-color: color-mix(in oklch, var(--ok) 45%, var(--border)); color: color-mix(in oklch, var(--ok) 70%, var(--fg)); }
+  .tag.info { border-color: color-mix(in oklch, var(--info) 40%, var(--border)); color: color-mix(in oklch, var(--info) 66%, var(--fg)); }
+  .tag.hot { border-color: color-mix(in oklch, var(--accent) 55%, var(--border)); color: color-mix(in oklch, var(--accent) 62%, var(--fg)); }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 10px 18px; border-radius: var(--radius); border: 1px solid transparent; font-size: 14.5px; font-weight: 600; transition: background .15s ease, border-color .15s ease, transform .06s ease; }
+  .btn:active { transform: translateY(1px); }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .btn svg { width: 16px; height: 16px; }
+  .btn-primary { background: var(--accent); color: oklch(24% 0.03 62); border-color: var(--accent); }
+  .btn-primary:hover:not(:disabled) { background: color-mix(in oklch, var(--accent) 88%, black); }
+  .btn-secondary { background: var(--surface); color: var(--fg); border-color: var(--border); }
+  .btn-secondary:hover:not(:disabled) { border-color: var(--fg); }
+  .btn-play { background: color-mix(in oklch, var(--info) 12%, var(--surface)); color: color-mix(in oklch, var(--info) 78%, var(--fg)); border-color: color-mix(in oklch, var(--info) 30%, var(--border)); }
+  .btn-play:hover:not(:disabled) { background: color-mix(in oklch, var(--info) 20%, var(--surface)); }
+  .btn-sm { min-height: 38px; padding: 7px 13px; font-size: 13px; }
+  .rule { border: 0; border-top: 1px solid var(--border); margin: 0; }
+
+  /* ─── shell ────────────────────────────────────────────────────── */
+  .topbar { position: sticky; top: 0; z-index: 30; background: color-mix(in oklch, var(--bg) 88%, transparent); backdrop-filter: blur(12px); border-bottom: 1px solid var(--border); }
+  .topbar-inner { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 24px; max-width: 1100px; margin: 0 auto; flex-wrap: wrap; }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand-mark { width: 38px; height: 38px; border-radius: 12px; background: var(--accent); color: oklch(24% 0.03 62); display: grid; place-items: center; flex: none; }
+  .brand-mark svg { width: 21px; height: 21px; }
+  .brand-name { font-family: var(--font-display); font-weight: 700; font-size: 16.5px; display: block; line-height: 1.3; }
+  .brand-sub { font-family: var(--font-mono); font-size: 10px; color: var(--muted); letter-spacing: 0.08em; }
+  .hud { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .hud .tag { min-height: 30px; font-size: 12px; }
+  .hud .tag b { font-family: var(--font-mono); font-size: 12.5px; }
+
+  .tabs { display: flex; gap: 8px; padding: 12px 24px 0; max-width: 1100px; margin: 0 auto; overflow-x: auto; }
+  .tab { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 10px 18px; border-radius: 14px 14px 0 0; border: 1px solid transparent; border-bottom: 0; background: transparent; font-size: 14.5px; font-weight: 600; color: var(--muted); white-space: nowrap; transition: background .15s ease, color .15s ease; }
+  .tab svg { width: 18px; height: 18px; }
+  .tab:hover { background: var(--fg-soft); color: var(--fg); }
+  .tab[aria-current="true"] { background: var(--surface); border-color: var(--border); color: var(--fg); box-shadow: inset 0 3px 0 var(--accent); }
+  .tab small { font-family: var(--font-mono); font-size: 9.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+
+  .main { max-width: 1100px; margin: 0 auto; padding: 26px 24px 80px; }
+  .screen[hidden] { display: none; }
+  .screen-head { margin-bottom: 24px; }
+  .screen-head .eyebrow { display: block; margin-bottom: 8px; }
+  .screen-head .lead { margin-top: 8px; }
+
+  /* ─── flip card ────────────────────────────────────────────────── */
+  .card-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--surface); }
+  .seg button { min-height: 40px; padding: 8px 14px; border: 0; background: transparent; font-size: 13px; font-weight: 600; color: var(--muted); }
+  .seg button[aria-pressed="true"] { background: color-mix(in oklch, var(--info) 12%, var(--surface)); color: color-mix(in oklch, var(--info) 78%, var(--fg)); }
+  .flipwrap { perspective: 1400px; max-width: 430px; margin: 0 auto; }
+  .flipcard { position: relative; width: 100%; height: 500px; transform-style: preserve-3d; transition: transform .55s cubic-bezier(.3,.7,.3,1); cursor: pointer; }
+  .flipcard.flipped { transform: rotateY(180deg); }
+  .face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; border-radius: 24px; border: 1px solid var(--border); background: var(--surface); box-shadow: var(--shadow); display: flex; flex-direction: column; align-items: center; padding: 26px 24px; overflow: hidden; }
+  .face.back { transform: rotateY(180deg); align-items: stretch; text-align: left; }
+  .face .wico { width: 104px; height: 104px; margin-top: 14px; }
+  .face img.wico { object-fit: contain; }
+  .bigword { font-family: var(--font-display); font-size: 42px; font-weight: 700; line-height: 1.2; margin-top: 14px; }
+  .zhbig { font-family: var(--font-display); font-size: 38px; font-weight: 700; margin-top: 14px; }
+  .ipa { font-family: var(--font-mono); font-size: 14px; color: var(--muted); margin-top: 4px; }
+  .flip-hint { margin-top: auto; padding-top: 16px; font-family: var(--font-mono); font-size: 11px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  .flip-hint svg { width: 14px; height: 14px; }
+  .back-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .back-word { font-family: var(--font-display); font-size: 28px; font-weight: 700; }
+  .back-zh { font-size: 17px; font-weight: 600; margin-top: 10px; }
+  .ex { margin-top: 12px; padding: 12px 14px; border-radius: 13px; background: var(--bg); border: 1px solid var(--border); }
+  .ex .en { font-size: 15.5px; font-weight: 600; line-height: 1.55; }
+  .ex .en b { color: color-mix(in oklch, var(--info) 75%, var(--fg)); }
+  .ex .zh { font-size: 12.5px; color: var(--muted); margin-top: 3px; }
+  .tipbox { margin-top: 10px; padding: 10px 13px; border-radius: 12px; border: 1px dashed color-mix(in oklch, var(--accent) 50%, var(--border)); background: color-mix(in oklch, var(--accent) 6%, var(--surface)); font-size: 12.5px; line-height: 1.6; }
+  .tipbox b { color: color-mix(in oklch, var(--accent) 60%, var(--fg)); }
+  .assess { display: flex; gap: 10px; margin-top: auto; padding-top: 14px; }
+  .assess .btn { flex: 1; min-height: 52px; font-size: 15px; }
+  .card-nav { display: flex; align-items: center; justify-content: center; gap: 18px; margin-top: 20px; }
+  .card-nav .btn { min-width: 52px; }
+  .pos { text-align: center; min-width: 150px; }
+  .pos .num { font-size: 13px; }
+  .progressbar { height: 8px; border-radius: 999px; background: var(--fg-soft); overflow: hidden; margin-top: 6px; }
+  .progressbar i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 999px; transition: width .4s ease; }
+  .kbd-hint { text-align: center; margin-top: 14px; }
+  .summary { max-width: 430px; margin: 0 auto; text-align: center; padding: 34px 26px; }
+  .summary .big { font-family: var(--font-display); font-size: 26px; font-weight: 700; margin-top: 12px; }
+  .summary .stats { display: flex; justify-content: center; gap: 22px; margin: 18px 0 22px; }
+  .summary .stats div { font-size: 13px; color: var(--muted); }
+  .summary .stats b { display: block; font-family: var(--font-mono); font-size: 24px; color: var(--fg); }
+  .summary .btn-row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+
+  /* ─── themes ───────────────────────────────────────────────────── */
+  .smart-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin-bottom: 20px; }
+  .smart { display: flex; align-items: center; gap: 14px; text-align: left; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 16px 18px; min-height: 76px; transition: border-color .15s ease, box-shadow .15s ease; }
+  .smart:hover { border-color: color-mix(in oklch, var(--fg) 25%, var(--border)); }
+  .smart.hot { border-color: color-mix(in oklch, var(--accent) 60%, var(--border)); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .smart .ico { width: 46px; height: 46px; border-radius: 13px; display: grid; place-items: center; flex: none; background: color-mix(in oklch, var(--info) 10%, var(--surface)); color: color-mix(in oklch, var(--info) 80%, var(--fg)); }
+  .smart .ico svg { width: 24px; height: 24px; }
+  .smart.hot .ico { background: var(--accent-soft); color: color-mix(in oklch, var(--accent) 62%, var(--fg)); }
+  .smart b { font-size: 15.5px; display: block; }
+  .smart small { font-size: 12px; color: var(--muted); }
+  .smart .go { margin-left: auto; color: var(--muted); flex: none; }
+  .smart .go svg { width: 18px; height: 18px; }
+  .themes-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .theme-card { display: flex; flex-direction: column; gap: 10px; text-align: left; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 18px; transition: border-color .15s ease, box-shadow .15s ease, transform .06s ease; }
+  .theme-card:hover { border-color: color-mix(in oklch, var(--fg) 25%, var(--border)); box-shadow: var(--shadow); }
+  .theme-card:active { transform: translateY(1px); }
+  .theme-top { display: flex; align-items: center; gap: 12px; }
+  .theme-top .wico { width: 48px; height: 48px; flex: none; }
+  .theme-name { font-family: var(--font-display); font-size: 17px; font-weight: 700; display: block; line-height: 1.3; }
+  .theme-en { font-family: var(--font-mono); font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+  .theme-meta { font-size: 12.5px; color: var(--muted); }
+  .theme-bar { height: 8px; border-radius: 999px; background: var(--fg-soft); overflow: hidden; }
+  .theme-bar i { display: block; height: 100%; background: var(--info); border-radius: 999px; transition: width .4s ease; }
+  .theme-card .btn { margin-top: 2px; }
+
+  /* ─── roots & affixes ──────────────────────────────────────────── */
+  .chiprow { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .chip { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 1px; min-height: 46px; padding: 7px 14px; border-radius: 13px; border: 1.5px solid var(--border); background: var(--surface); transition: border-color .15s ease, background .15s ease; }
+  .chip:hover { border-color: color-mix(in oklch, var(--fg) 30%, var(--border)); }
+  .chip b { font-family: var(--font-display); font-size: 15.5px; font-weight: 700; line-height: 1.3; }
+  .chip small { font-size: 11px; color: var(--muted); line-height: 1.3; }
+  .chip[aria-pressed="true"] { border-color: var(--info); background: color-mix(in oklch, var(--info) 8%, var(--surface)); }
+  .chip[aria-pressed="true"] b { color: color-mix(in oklch, var(--info) 75%, var(--fg)); }
+  .build-result { margin-top: 18px; border: 1px solid var(--border); border-radius: 16px; background: var(--bg); padding: 18px; min-height: 120px; }
+  .build-word { font-family: var(--font-display); font-size: 34px; font-weight: 700; line-height: 1.25; }
+  .build-word .af { color: color-mix(in oklch, var(--info) 78%, var(--fg)); }
+  .build-eq { font-size: 13.5px; color: var(--muted); margin-top: 6px; }
+  .build-eq b { color: var(--fg); }
+  .build-empty { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13.5px; min-height: 84px; }
+  .build-empty svg { width: 22px; height: 22px; flex: none; }
+  .quiz-q { font-size: 17px; font-weight: 600; margin: 14px 0; }
+  .quiz-opts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .quiz-opts .opt { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 11px 14px; text-align: left; background: var(--surface); border: 1.5px solid var(--border); border-radius: 13px; font-family: var(--font-display); font-size: 16.5px; font-weight: 700; transition: border-color .15s ease, background .15s ease; }
+  .quiz-opts .opt:hover:not(:disabled) { border-color: var(--fg); }
+  .quiz-opts .opt:disabled { cursor: default; }
+  .quiz-opts .opt .idx { width: 24px; height: 24px; border-radius: 7px; background: var(--fg-soft); color: var(--muted); display: grid; place-items: center; font-family: var(--font-mono); font-size: 11px; flex: none; }
+  .quiz-opts .opt.correct { border-color: var(--ok); background: color-mix(in oklch, var(--ok) 11%, var(--surface)); color: color-mix(in oklch, var(--ok) 62%, var(--fg)); }
+  .quiz-opts .opt.wrong { border-color: var(--bad); background: color-mix(in oklch, var(--bad) 9%, var(--surface)); color: color-mix(in oklch, var(--bad) 66%, var(--fg)); }
+  .feedback { margin-top: 14px; border-radius: 14px; padding: 12px 14px; border: 1px solid var(--border); background: var(--surface); display: flex; gap: 10px; align-items: flex-start; }
+  .feedback .who { width: 28px; height: 28px; border-radius: 50%; background: color-mix(in oklch, var(--info) 14%, var(--surface)); color: color-mix(in oklch, var(--info) 78%, var(--fg)); display: grid; place-items: center; flex: none; }
+  .feedback .who svg { width: 15px; height: 15px; }
+  .feedback p { font-size: 13.5px; line-height: 1.6; }
+  .feedback.ok { border-color: color-mix(in oklch, var(--ok) 40%, var(--border)); }
+  .feedback.no { border-color: color-mix(in oklch, var(--bad) 36%, var(--border)); }
+
+  /* ─── progress ─────────────────────────────────────────────────── */
+  .statgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 20px; }
+  .stat { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 16px 18px; }
+  .stat .lbl { font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  .stat .lbl svg { width: 15px; height: 15px; }
+  .stat .val { font-family: var(--font-mono); font-size: 27px; font-weight: 700; margin-top: 6px; line-height: 1.2; }
+  .stat .val small { font-size: 13px; color: var(--muted); font-weight: 400; }
+  .levelbar { display: flex; gap: 4px; margin-top: 10px; }
+  .levelbar .seg { flex: 1; height: 9px; border-radius: 4px; background: var(--fg-soft); }
+  .levelbar .seg.on { background: var(--accent); }
+  .mrow { display: grid; grid-template-columns: 86px 1fr auto; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--border); font-size: 13.5px; }
+  .mrow:first-child { border-top: 0; }
+  .mbar { height: 8px; border-radius: 999px; background: var(--fg-soft); overflow: hidden; }
+  .mbar i { display: block; height: 100%; border-radius: 999px; background: var(--info); transition: width .4s ease; }
+  .dist { display: flex; height: 14px; border-radius: 999px; overflow: hidden; background: var(--fg-soft); margin: 12px 0 14px; }
+  .dist i { display: block; height: 100%; transition: width .4s ease; }
+  .dist .d0 { background: color-mix(in oklch, var(--muted) 35%, var(--surface)); }
+  .dist .d1 { background: var(--info); }
+  .dist .d2 { background: var(--accent); }
+  .dist .d3 { background: var(--ok); }
+  .legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12.5px; color: var(--muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend i { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+  .duechips { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 16px; }
+  .duechip { display: inline-flex; align-items: baseline; gap: 7px; padding: 7px 13px; border-radius: 999px; border: 1px solid color-mix(in oklch, var(--accent) 45%, var(--border)); background: color-mix(in oklch, var(--accent) 7%, var(--surface)); font-size: 13.5px; }
+  .duechip b { font-family: var(--font-display); font-size: 14.5px; }
+  .duechip small { color: var(--muted); font-size: 11.5px; }
+  .weekbars { display: flex; align-items: flex-end; gap: 10px; height: 110px; padding-top: 8px; }
+  .weekbars .col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; justify-content: flex-end; }
+  .weekbars .bar { width: 100%; max-width: 34px; border-radius: 7px 7px 3px 3px; background: color-mix(in oklch, var(--info) 55%, var(--surface)); min-height: 3px; transition: height .4s ease; }
+  .weekbars .col.today .bar { background: var(--accent); }
+  .weekbars .day { font-family: var(--font-mono); font-size: 10.5px; color: var(--muted); }
+  .weekbars .cnt { font-family: var(--font-mono); font-size: 10px; color: var(--muted); }
+  .badges { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .badge { border: 1px solid var(--border); border-radius: 15px; padding: 14px 12px; text-align: center; background: var(--surface); }
+  .badge .bico { width: 42px; height: 42px; margin: 0 auto 8px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-soft); color: color-mix(in oklch, var(--accent) 62%, var(--fg)); }
+  .badge .bico svg { width: 22px; height: 22px; }
+  .badge b { font-size: 13.5px; display: block; }
+  .badge small { font-size: 11px; color: var(--muted); display: block; margin-top: 3px; line-height: 1.45; }
+  .badge.locked { opacity: .55; }
+  .badge.locked .bico { background: var(--fg-soft); color: var(--muted); }
+  .badge.unlocked { border-color: color-mix(in oklch, var(--accent) 50%, var(--border)); }
+
+  .toast { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%) translateY(20px); z-index: 60; background: var(--fg); color: var(--surface); border-radius: 14px; padding: 12px 20px; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 9px; opacity: 0; pointer-events: none; transition: opacity .25s ease, transform .25s ease; max-width: min(92vw, 480px); }
+  .toast svg { width: 18px; height: 18px; color: var(--accent); flex: none; }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  @media (max-width: 920px) {
+    .grid-2, .smart-row { grid-template-columns: 1fr; }
+    .themes-grid { grid-template-columns: repeat(2, 1fr); }
+    .statgrid { grid-template-columns: repeat(2, 1fr); }
+    .badges { grid-template-columns: repeat(2, 1fr); }
+    .main { padding-inline: 16px; }
+    .topbar-inner, .tabs { padding-inline: 16px; }
+  }
+  @media (max-width: 560px) {
+    .themes-grid { grid-template-columns: 1fr; }
+    .flipcard { height: 480px; }
+    .bigword { font-size: 36px; }
+    .quiz-opts { grid-template-columns: 1fr; }
+    .tab { padding-inline: 13px; }
+    .tab small { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <!-- UI icons -->
+  <symbol id="i-star" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.6l2.7 5.9 6.3.7-4.7 4.3 1.3 6.2L12 16.5 6.4 19.7l1.3-6.2L3 9.2l6.3-.7z"/></symbol>
+  <symbol id="i-cards" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="14" height="14" rx="2.2"/><path d="M7 7V5.2A2.2 2.2 0 0 1 9.2 3H19a2 2 0 0 1 2 2v9.8A2.2 2.2 0 0 1 18.8 17H17"/></symbol>
+  <symbol id="i-board" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7.5" height="7.5" rx="1.6"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.6"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.6"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.6"/></symbol>
+  <symbol id="i-blocks" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><circle cx="17" cy="17" r="3.6"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 20v-7M12 20V5M19 20v-10"/></symbol>
+  <symbol id="i-speaker" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.2L12 5.5v13l-4.8-4H4z"/><path d="M16 9a4 4 0 0 1 0 6M18.8 6.6a8 8 0 0 1 0 10.8"/></symbol>
+  <symbol id="i-flame" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2c1.2 4.2-3.2 5.4-3.2 9.2a3.2 3.2 0 0 0 6.4 0c0-1.9-.9-2.9-.9-4.7 2.9 1.2 4.9 4 4.9 6.9A7.2 7.2 0 0 1 4.8 13.4C4.8 8.2 10 6.2 12 2z"/></symbol>
+  <symbol id="i-shuffle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h4l10 10h4M3 17h4l3.2-3.2M13.8 10.2L17 7h4"/><path d="M18 4l3 3-3 3M18 14l3 3-3 3"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v4.5h-4.5"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13M12 6l6 6-6 6"/></symbol>
+  <symbol id="i-flip" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5L4 9l4 4"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h14v18H6a2 2 0 0 0-2 2z"/><path d="M4 19a2 2 0 0 1 2-2h14"/></symbol>
+  <symbol id="i-hammer" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M13 5l6 6-2.5 2.5-6-6z"/><path d="M11.5 9.5L4 17l3 3 7.5-7.5"/></symbol>
+  <symbol id="i-target" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></symbol>
+  <symbol id="i-medal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="14.5" r="6"/><path d="M9.5 9L7.5 3h9l-2 6"/><path d="M12 12.2l.9 1.9 2 .3-1.5 1.4.4 2-1.8-1-1.8 1 .4-2-1.5-1.4 2-.3z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="11" width="12" height="9" rx="2"/><path d="M9 11V8a3 3 0 0 1 6 0v3"/></symbol>
+  <symbol id="i-sparkle" viewBox="0 0 24 24"><path fill="currentColor" d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+  <!-- word pictures · flat 64×64 style (hand-authored, same family as assets/icons) -->
+  <symbol id="w-dog" viewBox="0 0 64 64"><ellipse cx="12" cy="27" rx="7" ry="12" fill="#8B5E3C"/><ellipse cx="52" cy="27" rx="7" ry="12" fill="#8B5E3C"/><circle cx="32" cy="34" r="21" fill="#C68B59"/><ellipse cx="32" cy="43" rx="10" ry="8" fill="#F3E3D3"/><circle cx="32" cy="38" r="3.5" fill="#4A3728"/><circle cx="24" cy="29" r="2.6" fill="#4A3728"/><circle cx="40" cy="29" r="2.6" fill="#4A3728"/></symbol>
+  <symbol id="w-duck" viewBox="0 0 64 64"><circle cx="30" cy="30" r="18" fill="#FFD166"/><path d="M44 27l14 4-14 6z" fill="#F4A259"/><circle cx="36" cy="25" r="2.6" fill="#4A3728"/><ellipse cx="23" cy="38" rx="8" ry="5" fill="#F4B942"/><path d="M18 50q12 6 26 0" stroke="#F4B942" stroke-width="3" fill="none" stroke-linecap="round"/></symbol>
+  <symbol id="w-cow" viewBox="0 0 64 64"><ellipse cx="9" cy="24" rx="6" ry="4.5" fill="#E8E8E8"/><ellipse cx="55" cy="24" rx="6" ry="4.5" fill="#E8E8E8"/><ellipse cx="32" cy="33" rx="22" ry="19" fill="#FFFFFF"/><circle cx="19" cy="25" r="7" fill="#4A4A4A"/><circle cx="46" cy="39" r="6" fill="#4A4A4A"/><ellipse cx="32" cy="43" rx="12" ry="8" fill="#F7C8D0"/><circle cx="27" cy="43" r="2" fill="#D98BA0"/><circle cx="37" cy="43" r="2" fill="#D98BA0"/><circle cx="24" cy="29" r="2.5" fill="#333"/><circle cx="40" cy="29" r="2.5" fill="#333"/></symbol>
+  <symbol id="w-pig" viewBox="0 0 64 64"><path d="M13 15l9 4-7 9z" fill="#E58BA0"/><path d="M51 15l-9 4 7 9z" fill="#E58BA0"/><circle cx="32" cy="35" r="21" fill="#F4A9B8"/><ellipse cx="32" cy="41" rx="9" ry="6.5" fill="#E58BA0"/><circle cx="28.5" cy="41" r="1.8" fill="#C76E88"/><circle cx="35.5" cy="41" r="1.8" fill="#C76E88"/><circle cx="23" cy="29" r="2.6" fill="#4A3728"/><circle cx="41" cy="29" r="2.6" fill="#4A3728"/></symbol>
+  <symbol id="w-hen" viewBox="0 0 64 64"><circle cx="26" cy="13" r="4" fill="#E2603C"/><circle cx="31" cy="11" r="4" fill="#E2603C"/><circle cx="36" cy="13" r="4" fill="#E2603C"/><circle cx="30" cy="36" r="19" fill="#E8A15C"/><path d="M45 31l12 3.5-12 4.5z" fill="#F4A259"/><circle cx="42" cy="41" r="3.2" fill="#E2603C"/><circle cx="38" cy="28" r="2.6" fill="#4A3728"/><ellipse cx="23" cy="41" rx="8" ry="5" fill="#D18A45"/></symbol>
+  <symbol id="w-cake" viewBox="0 0 64 64"><rect x="10" y="46" width="44" height="5" rx="2.5" fill="#E8E8E8"/><path d="M13 46L32 18l19 28z" fill="#F7C8D0"/><path d="M19 37h26l4 9H15z" fill="#FFF3E0"/><circle cx="32" cy="15" r="4.5" fill="#E2603C"/><path d="M32 11q2-4 5-5" stroke="#7BA05B" stroke-width="2" fill="none" stroke-linecap="round"/></symbol>
+  <symbol id="w-milk" viewBox="0 0 64 64"><path d="M20 19L32 8l12 11z" fill="#7FB5D6"/><rect x="20" y="19" width="24" height="33" rx="3" fill="#EAF2F8"/><rect x="24" y="29" width="16" height="13" rx="2.5" fill="#7FB5D6"/><path d="M24 35q4-3 8 0t8 0" stroke="#EAF2F8" stroke-width="2" fill="none"/></symbol>
+  <symbol id="w-rice" viewBox="0 0 64 64"><path d="M15 33q17-19 34 0z" fill="#FFFFFF"/><ellipse cx="24" cy="27" rx="3" ry="2" fill="#F2F2F2"/><ellipse cx="33" cy="23" rx="3" ry="2" fill="#F2F2F2"/><ellipse cx="41" cy="27" rx="3" ry="2" fill="#F2F2F2"/><path d="M11 33h42q-3 20-21 20T11 33z" fill="#7FB5D6"/><rect x="26" y="52" width="12" height="4" rx="2" fill="#5A9BC4"/></symbol>
+  <symbol id="w-bread" viewBox="0 0 64 64"><circle cx="21" cy="26" r="9" fill="#E0A96D"/><circle cx="32" cy="23" r="10" fill="#E0A96D"/><circle cx="43" cy="26" r="9" fill="#E0A96D"/><rect x="12" y="26" width="40" height="22" rx="9" fill="#E0A96D"/><path d="M24 30l-3 8M34 30l-3 8M44 30l-3 8" stroke="#C68B59" stroke-width="2.4" stroke-linecap="round"/></symbol>
+  <symbol id="w-egg" viewBox="0 0 64 64"><ellipse cx="32" cy="36" rx="17" ry="21" fill="#FFF6E5"/><ellipse cx="32" cy="36" rx="17" ry="21" fill="none" stroke="#EAD9B8" stroke-width="2"/><circle cx="26" cy="30" r="1.6" fill="#EAD9B8"/><circle cx="38" cy="40" r="1.6" fill="#EAD9B8"/><circle cx="30" cy="46" r="1.4" fill="#EAD9B8"/></symbol>
+  <symbol id="w-fish" viewBox="0 0 64 64"><path d="M44 32l14-11v22z" fill="#5A9BC4"/><ellipse cx="28" cy="32" rx="19" ry="13" fill="#7FB5D6"/><path d="M26 20q6-7 11-1" stroke="#5A9BC4" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="19" cy="29" r="2.6" fill="#333"/><path d="M30 26q4 6 0 12" stroke="#5A9BC4" stroke-width="2" fill="none"/></symbol>
+  <symbol id="w-swatch" viewBox="0 0 64 64"><circle cx="32" cy="32" r="23" fill="currentColor"/><circle cx="24" cy="24" r="6.5" fill="#FFFFFF" opacity=".35"/></symbol>
+  <symbol id="w-mom" viewBox="0 0 64 64"><circle cx="32" cy="12" r="6" fill="#6B4A3A"/><circle cx="32" cy="35" r="17" fill="#FFD9B3"/><path d="M15 31q17-21 34 0z" fill="#6B4A3A"/><circle cx="26" cy="35" r="2" fill="#4A3728"/><circle cx="38" cy="35" r="2" fill="#4A3728"/><path d="M26 42q6 5 12 0" stroke="#C76E5A" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="21" cy="39" r="2.4" fill="#F7B8A0"/><circle cx="43" cy="39" r="2.4" fill="#F7B8A0"/></symbol>
+  <symbol id="w-dad" viewBox="0 0 64 64"><circle cx="32" cy="35" r="17" fill="#FFD9B3"/><path d="M15 30q17-17 34 0z" fill="#4A3728"/><circle cx="26" cy="35" r="2" fill="#4A3728"/><circle cx="38" cy="35" r="2" fill="#4A3728"/><path d="M26 42q6 5 12 0" stroke="#C76E5A" stroke-width="2" fill="none" stroke-linecap="round"/><rect x="23" y="31" width="8" height="6" rx="3" fill="none" stroke="#4A3728" stroke-width="1.4"/><rect x="33" y="31" width="8" height="6" rx="3" fill="none" stroke="#4A3728" stroke-width="1.4"/></symbol>
+  <symbol id="w-sister" viewBox="0 0 64 64"><circle cx="11" cy="32" r="6" fill="#6B4A3A"/><circle cx="53" cy="32" r="6" fill="#6B4A3A"/><circle cx="32" cy="35" r="17" fill="#FFD9B3"/><path d="M15 31q17-21 34 0z" fill="#6B4A3A"/><circle cx="46" cy="19" r="3.4" fill="#E2603C"/><circle cx="26" cy="35" r="2" fill="#4A3728"/><circle cx="38" cy="35" r="2" fill="#4A3728"/><path d="M26 42q6 5 12 0" stroke="#C76E5A" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="21" cy="39" r="2.4" fill="#F7B8A0"/><circle cx="43" cy="39" r="2.4" fill="#F7B8A0"/></symbol>
+  <symbol id="w-brother" viewBox="0 0 64 64"><circle cx="32" cy="36" r="16" fill="#FFD9B3"/><path d="M16 28q16-16 32 0z" fill="#4E8FE0"/><rect x="12" y="26" width="24" height="4.5" rx="2.2" fill="#3D77C2"/><circle cx="26" cy="36" r="2" fill="#4A3728"/><circle cx="38" cy="36" r="2" fill="#4A3728"/><path d="M26 43q6 5 12 0" stroke="#C76E5A" stroke-width="2" fill="none" stroke-linecap="round"/></symbol>
+  <symbol id="w-baby" viewBox="0 0 64 64"><circle cx="32" cy="37" r="15" fill="#FFD9B3"/><path d="M32 22q3-7 8-4" stroke="#6B4A3A" stroke-width="2.6" fill="none" stroke-linecap="round"/><circle cx="27" cy="35" r="2" fill="#4A3728"/><circle cx="37" cy="35" r="2" fill="#4A3728"/><circle cx="32" cy="43" r="4" fill="#7FB5D6"/><circle cx="32" cy="43" r="1.6" fill="#5A9BC4"/><circle cx="22" cy="39" r="2.4" fill="#F7B8A0"/><circle cx="42" cy="39" r="2.4" fill="#F7B8A0"/></symbol>
+  <symbol id="w-family" viewBox="0 0 64 64"><circle cx="21" cy="27" r="11" fill="#FFD9B3"/><path d="M10 24q11-12 22 0z" fill="#4A3728"/><circle cx="43" cy="27" r="11" fill="#FFD9B3"/><path d="M32 24q11-12 22 0z" fill="#6B4A3A"/><circle cx="43" cy="13" r="4" fill="#6B4A3A"/><circle cx="32" cy="46" r="8.5" fill="#FFD9B3"/><path d="M32 37q2-4 5-2" stroke="#6B4A3A" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="18" cy="28" r="1.6" fill="#4A3728"/><circle cx="24" cy="28" r="1.6" fill="#4A3728"/><circle cx="40" cy="28" r="1.6" fill="#4A3728"/><circle cx="46" cy="28" r="1.6" fill="#4A3728"/><circle cx="29.5" cy="46" r="1.3" fill="#4A3728"/><circle cx="34.5" cy="46" r="1.3" fill="#4A3728"/></symbol>
+  <symbol id="w-head" viewBox="0 0 64 64"><circle cx="32" cy="34" r="20" fill="#FFD9B3"/><path d="M12 30q20-24 40 0z" fill="#6B4A3A"/><circle cx="25" cy="34" r="2.3" fill="#4A3728"/><circle cx="39" cy="34" r="2.3" fill="#4A3728"/><path d="M25 42q7 6 14 0" stroke="#C76E5A" stroke-width="2.2" fill="none" stroke-linecap="round"/><circle cx="19" cy="38" r="2.6" fill="#F7B8A0"/><circle cx="45" cy="38" r="2.6" fill="#F7B8A0"/></symbol>
+  <symbol id="w-hand" viewBox="0 0 64 64"><rect x="18" y="12" width="6" height="20" rx="3" fill="#FFD9B3"/><rect x="25.5" y="8" width="6" height="24" rx="3" fill="#FFD9B3"/><rect x="33" y="10" width="6" height="22" rx="3" fill="#FFD9B3"/><rect x="40.5" y="15" width="5.5" height="17" rx="2.7" fill="#FFD9B3"/><ellipse cx="13.5" cy="35" rx="5" ry="8" fill="#FFD9B3"/><rect x="18" y="26" width="28" height="26" rx="11" fill="#FFD9B3"/></symbol>
+  <symbol id="w-eye" viewBox="0 0 64 64"><path d="M7 32Q32 9 57 32Q32 55 7 32Z" fill="#FFFFFF" stroke="#4A3728" stroke-width="2.4"/><circle cx="32" cy="32" r="9.5" fill="#4E8FE0"/><circle cx="32" cy="32" r="4.4" fill="#333"/><circle cx="35.5" cy="28.5" r="1.8" fill="#FFFFFF"/></symbol>
+  <symbol id="w-ear" viewBox="0 0 64 64"><path d="M22 16Q45 5 47 26Q48 40 37 48Q31 52 29 58Q22 51 26 44Q35 38 35 28Q35 19 22 16Z" fill="#FFD9B3"/><path d="M28 22Q38 20 38 29Q38 36 31 40" stroke="#E8B48C" stroke-width="2.6" fill="none" stroke-linecap="round"/></symbol>
+  <symbol id="w-nose" viewBox="0 0 64 64"><path d="M29 10Q33 27 43 38Q48 45 39 49Q31 52 27 46Q25 42 28 38Z" fill="#FFD9B3"/><circle cx="37" cy="44" r="2.2" fill="#C76E5A"/><path d="M29 10Q27 24 28 38" stroke="#E8B48C" stroke-width="2" fill="none" stroke-linecap="round"/></symbol>
+  <symbol id="w-foot" viewBox="0 0 64 64"><ellipse cx="30" cy="40" rx="12.5" ry="16" fill="#FFD9B3"/><circle cx="19" cy="20" r="3.6" fill="#FFD9B3"/><circle cx="26" cy="15" r="4" fill="#FFD9B3"/><circle cx="34" cy="14" r="4.2" fill="#FFD9B3"/><circle cx="42" cy="17" r="3.8" fill="#FFD9B3"/><circle cx="47.5" cy="24" r="3.2" fill="#FFD9B3"/></symbol>
+</svg>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <span class="brand-mark"><svg><use href="#i-star"/></svg></span>
+      <span>
+        <span class="brand-name">小星英语老师</span>
+        <span class="brand-sub">WORD PLAYGROUND · 词汇乐园</span>
+      </span>
+    </div>
+    <div class="hud">
+      <span class="tag hot" title="连续学习天数"><svg><use href="#i-flame"/></svg> 连续 <b id="streakVal">0</b> 天</span>
+      <span class="tag" title="累计星星"><svg style="color:var(--accent)"><use href="#i-star"/></svg> <b id="starCount">0</b> 星</span>
+      <span class="tag info" id="levelTag">英语新手</span>
+    </div>
+  </div>
+  <nav class="tabs" aria-label="词汇学习模块">
+    <button class="tab" data-tab="cards" aria-current="true"><svg><use href="#i-cards"/></svg> 单词卡片 <small>Cards</small></button>
+    <button class="tab" data-tab="themes"><svg><use href="#i-board"/></svg> 主题分类 <small>Themes</small></button>
+    <button class="tab" data-tab="roots"><svg><use href="#i-blocks"/></svg> 词根词缀 <small>Roots</small></button>
+    <button class="tab" data-tab="progress"><svg><use href="#i-chart"/></svg> 我的进度 <small>Progress</small></button>
+  </nav>
+</header>
+
+<main class="main">
+  <!-- ═══ 模块 1 · 交互单词卡片 ═══ -->
+  <section class="screen" id="screen-cards">
+    <div class="card-toolbar">
+      <div class="row" style="gap:8px; flex-wrap:wrap;">
+        <span class="tag info" id="deckTag">水果 · 6 词</span>
+        <button class="tag hot" id="dueChip" hidden><svg><use href="#i-clock"/></svg> <span id="dueChipN">0</span> 词待复习</button>
+      </div>
+      <div class="row" style="gap:8px;">
+        <div class="seg" role="group" aria-label="卡片模式">
+          <button data-mode="recog" aria-pressed="true">看英想中</button>
+          <button data-mode="recall" aria-pressed="false">看中想英</button>
+        </div>
+        <button class="btn btn-secondary btn-sm" id="btnShuffle"><svg><use href="#i-shuffle"/></svg> 打乱</button>
+      </div>
+    </div>
+
+    <div class="flipwrap" id="flipwrap">
+      <div class="flipcard" id="flipcard" role="button" tabindex="0" aria-label="单词卡片，点击或按空格翻面"></div>
+    </div>
+
+    <div class="card-nav" id="cardNav">
+      <button class="btn btn-secondary" id="btnPrev" aria-label="上一张"><svg style="transform:rotate(180deg)"><use href="#i-arrow"/></svg></button>
+      <div class="pos">
+        <span class="num" id="posLabel">1 / 6</span>
+        <div class="progressbar"><i id="deckFill"></i></div>
+      </div>
+      <button class="btn btn-secondary" id="btnNext" aria-label="下一张"><svg><use href="#i-arrow"/></svg></button>
+    </div>
+
+    <div class="card summary" id="sessionSummary" hidden></div>
+    <p class="meta kbd-hint" id="kbdHint">键盘 ← → 换卡 · 空格翻面 · 翻面后点「我记住啦」或「还想再练」</p>
+    <p class="sr-only" aria-live="polite" id="cardLive"></p>
+  </section>
+
+  <!-- ═══ 模块 2 · 主题分类 ═══ -->
+  <section class="screen" id="screen-themes" hidden>
+    <div class="screen-head">
+      <p class="eyebrow">THEMES · 主题词库</p>
+      <h2 class="h2">一个主题一节课，词以类聚</h2>
+      <p class="lead">同一主题的词放在一起学，干扰项不跨类。点主题进入单词卡；到期复习的词会单独排进「今日复习」。</p>
+    </div>
+    <div class="smart-row">
+      <button class="smart" id="allCard">
+        <span class="ico"><svg><use href="#i-cards"/></svg></span>
+        <span><b>全部单词</b><small id="allMeta">36 词 · 已认识 0</small></span>
+        <span class="go"><svg><use href="#i-arrow"/></svg></span>
+      </button>
+      <button class="smart" id="dueCard">
+        <span class="ico"><svg><use href="#i-clock"/></svg></span>
+        <span><b>今日复习</b><small id="dueMeta">按记忆间隔安排，到期才出现</small></span>
+        <span class="go"><svg><use href="#i-arrow"/></svg></span>
+      </button>
+    </div>
+    <div class="themes-grid" id="themeGrid"></div>
+  </section>
+
+  <!-- ═══ 模块 3 · 词根词缀 ═══ -->
+  <section class="screen" id="screen-roots" hidden>
+    <div class="screen-head">
+      <p class="eyebrow">ROOTS &amp; AFFIXES · 单词积木</p>
+      <h2 class="h2">单词是拼出来的：词根 + 词缀</h2>
+      <p class="lead">前缀放前面、后缀放后面，各管一层意思。选一个零件、再选一个词根，拼出新词就读一读、记一记。拼对一个新组合 +1 星。</p>
+    </div>
+    <div class="stack">
+      <div class="card">
+        <div class="row-between">
+          <h3 class="h3">拼词工作台</h3>
+          <span class="meta" id="comboCount">已发现 0 / 18 种拼法</span>
+        </div>
+        <div class="progressbar" style="margin:10px 0 16px;"><i id="comboFill" style="background:var(--info)"></i></div>
+        <p class="eyebrow">第一步 · 选零件（词缀）</p>
+        <div class="chiprow" id="affixRow"></div>
+        <p class="eyebrow" style="margin-top:18px;">第二步 · 选词根</p>
+        <div class="chiprow" id="baseRow"></div>
+        <div class="build-result" id="buildResult" aria-live="polite"></div>
+      </div>
+      <div class="card">
+        <div class="row-between">
+          <h3 class="h3">拼词小挑战</h3>
+          <span class="meta" id="quizProgress">第 1 / 6 题</span>
+        </div>
+        <div id="quizBox"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ 模块 4 · 进度追踪 ═══ -->
+  <section class="screen" id="screen-progress" hidden>
+    <div class="screen-head">
+      <p class="eyebrow">PROGRESS · 学习台账</p>
+      <h2 class="h2">每天进步一点点，看得见</h2>
+      <p class="lead">记住的词按「1 天 → 3 天 → 30 天」的间隔回来复习（艾宾浩斯遗忘曲线）。连续学习攒火苗，攒够星星解锁徽章。</p>
+    </div>
+    <div class="statgrid">
+      <div class="stat"><span class="lbl"><svg style="color:var(--accent)"><use href="#i-star"/></svg> 累计星星</span><div class="val" id="statStars">0</div></div>
+      <div class="stat"><span class="lbl"><svg style="color:var(--accent)"><use href="#i-flame"/></svg> 连续学习</span><div class="val"><span id="statStreak">0</span> <small>天</small></div></div>
+      <div class="stat"><span class="lbl"><svg style="color:var(--info)"><use href="#i-book"/></svg> 已认识</span><div class="val"><span id="statLearned">0</span> <small>/ 36 词</small></div></div>
+      <div class="stat"><span class="lbl"><svg style="color:var(--ok)"><use href="#i-medal"/></svg> 已掌握</span><div class="val" id="statMastered">0</div></div>
+    </div>
+    <div class="card" style="margin-bottom:20px;">
+      <div class="row-between">
+        <h3 class="h3">当前称号 · <span id="levelName">英语新手</span></h3>
+        <span class="meta" id="levelNext"></span>
+      </div>
+      <div class="levelbar" id="levelSegs"></div>
+    </div>
+    <div class="grid-2" style="margin-bottom:20px;">
+      <div class="card">
+        <h3 class="h3" style="margin-bottom:8px;">主题掌握</h3>
+        <div id="themeMastery"></div>
+      </div>
+      <div class="card">
+        <h3 class="h3">记忆阶梯</h3>
+        <div class="dist" id="masteryDist"></div>
+        <div class="legend" style="margin-bottom:14px;">
+          <span><i class="d0" style="background:color-mix(in oklch,var(--muted) 35%,var(--surface))"></i> 新词 <b class="num" id="cnt0">0</b></span>
+          <span><i style="background:var(--info)"></i> 学习中 <b class="num" id="cnt1">0</b></span>
+          <span><i style="background:var(--accent)"></i> 熟悉 <b class="num" id="cnt2">0</b></span>
+          <span><i style="background:var(--ok)"></i> 掌握 <b class="num" id="cnt3">0</b></span>
+        </div>
+        <hr class="rule">
+        <p class="meta" style="margin-top:12px; line-height:1.8;">点「我记住啦」升一级：新词 → 学习中 → 熟悉 → 掌握，复习间隔 10 分钟 → 1 天 → 3 天 → 30 天。点「还想再练」降一级，10 分钟后再见面。</p>
+      </div>
+    </div>
+    <div class="card" style="margin-bottom:20px;">
+      <div class="row-between">
+        <h3 class="h3">复习到期</h3>
+        <span class="meta" id="dueCount">0 词到期</span>
+      </div>
+      <div class="duechips" id="dueList"></div>
+      <button class="btn btn-primary" id="btnReview"><svg><use href="#i-refresh"/></svg> 开始复习</button>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <h3 class="h3" style="margin-bottom:4px;">最近 7 天</h3>
+        <p class="meta">每天的学习次数（翻卡自评 / 拼词 / 挑战）</p>
+        <div class="weekbars" id="weekBars"></div>
+      </div>
+      <div class="card">
+        <h3 class="h3" style="margin-bottom:12px;">成就徽章</h3>
+        <div class="badges" id="badgeGrid"></div>
+      </div>
+    </div>
+    <div class="row" style="margin-top:24px;">
+      <button class="btn btn-secondary btn-sm" id="btnReset"><svg><use href="#i-refresh"/></svg> 清空学习记录</button>
+      <span class="meta" id="resetHint">记录保存在本机浏览器，不会上传</span>
+    </div>
+  </section>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"><svg><use href="#i-star"/></svg><span id="toastText"></span></div>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+
+  /* ── 词库 · 6 主题 × 6 词 ─────────────────────────────────────── */
+  var THEMES = [
+    { id: 'fruit',  zh: '水果', en: 'Fruits',  icon: { img: 'assets/icons/apple.svg' } },
+    { id: 'animal', zh: '动物', en: 'Animals', icon: { img: 'assets/icons/cat.svg' } },
+    { id: 'food',   zh: '食物', en: 'Food',    icon: { sym: 'w-bread' } },
+    { id: 'color',  zh: '颜色', en: 'Colours', icon: { sym: 'w-swatch', color: '#E2603C' } },
+    { id: 'family', zh: '家庭', en: 'Family',  icon: { sym: 'w-family' } },
+    { id: 'body',   zh: '身体', en: 'Body',    icon: { sym: 'w-hand' } }
+  ];
+  var WORDS = [
+    { en: 'apple',  zh: '苹果', ipa: '/ˈæp.əl/',   th: 'fruit',  icon: { img: 'assets/icons/apple.svg' },  ex: 'I eat an apple every day.', exzh: '我每天吃一个苹果。', tip: 'a-p-p-l-e：两个 p 像苹果里的两粒小籽。' },
+    { en: 'pear',   zh: '梨',   ipa: '/peə/',      th: 'fruit',  icon: { img: 'assets/icons/pear.svg' },   ex: 'The pear is sweet and juicy.', exzh: '这个梨又甜又多汁。', tip: 'pear 读音像 pair（一对）：想象两个梨并排坐。' },
+    { en: 'banana', zh: '香蕉', ipa: '/bəˈnɑː.nə/', th: 'fruit', icon: { img: 'assets/icons/banana.svg' }, ex: 'Monkeys love bananas.', exzh: '猴子喜欢香蕉。', tip: 'ba-na-na 三个音节，像香蕉掰成三段。' },
+    { en: 'orange', zh: '橙子', ipa: '/ˈɒr.ɪndʒ/', th: 'fruit',  icon: { img: 'assets/icons/orange.svg' }, ex: 'Orange juice is my favorite.', exzh: '橙汁是我的最爱。', tip: 'orange 既是橙子，也是橙色——一词两用。' },
+    { en: 'grape',  zh: '葡萄', ipa: '/ɡreɪp/',    th: 'fruit',  icon: { img: 'assets/icons/grape.svg' },  ex: 'Grapes grow in bunches.', exzh: '葡萄一串串地长。', tip: 'gr 像藤架，ape 像猿猴——猿猴最爱摘葡萄。' },
+    { en: 'peach',  zh: '桃子', ipa: '/piːtʃ/',    th: 'fruit',  icon: { img: 'assets/icons/peach.svg' },  ex: 'The peach is soft and fuzzy.', exzh: '桃子软软的，带着绒毛。', tip: 'p + each：每个（each）桃子都毛茸茸。' },
+    { en: 'cat',    zh: '猫',   ipa: '/kæt/',      th: 'animal', icon: { img: 'assets/icons/cat.svg' },    ex: 'The cat likes to sleep.', exzh: '猫喜欢睡觉。', tip: 'c-a-t，短 a /æ/，像小猫张嘴 meow。' },
+    { en: 'dog',    zh: '狗',   ipa: '/dɒɡ/',      th: 'animal', icon: { sym: 'w-dog' },   ex: 'My dog can run fast.', exzh: '我的狗跑得快。', tip: 'o 发 /ɒ/，嘴巴圆圆像狗鼻子。' },
+    { en: 'duck',   zh: '鸭子', ipa: '/dʌk/',      th: 'animal', icon: { sym: 'w-duck' },  ex: 'The duck swims in the pond.', exzh: '鸭子在池塘里游泳。', tip: 'duck 嘎嘎叫，u 发短音 /ʌ/。' },
+    { en: 'cow',    zh: '奶牛', ipa: '/kaʊ/',      th: 'animal', icon: { sym: 'w-cow' },   ex: 'The cow gives us milk.', exzh: '奶牛给我们牛奶。', tip: 'ow 发 /aʊ/，像奶牛拉长声音 moo~' },
+    { en: 'pig',    zh: '猪',   ipa: '/pɪɡ/',      th: 'animal', icon: { sym: 'w-pig' },   ex: 'The pig is pink and fat.', exzh: '小猪粉粉胖胖的。', tip: 'i 发短音 /ɪ/，短短一声像小猪哼哼。' },
+    { en: 'hen',    zh: '母鸡', ipa: '/hen/',      th: 'animal', icon: { sym: 'w-hen' },   ex: 'The hen lays an egg.', exzh: '母鸡下了一个蛋。', tip: 'hen 短 e /e/；hen + house = henhouse 鸡舍。' },
+    { en: 'cake',   zh: '蛋糕', ipa: '/keɪk/',     th: 'food',   icon: { sym: 'w-cake' },  ex: 'The birthday cake is sweet.', exzh: '生日蛋糕甜甜的。', tip: '魔法 e：a-e 让 a 读字母音 /eɪ/。' },
+    { en: 'milk',   zh: '牛奶', ipa: '/mɪlk/',     th: 'food',   icon: { sym: 'w-milk' },  ex: 'I drink milk in the morning.', exzh: '我早上喝牛奶。', tip: 'il 读 /ɪl/，milk 白又纯。' },
+    { en: 'rice',   zh: '米饭', ipa: '/raɪs/',     th: 'food',   icon: { sym: 'w-rice' },  ex: 'We eat rice for lunch.', exzh: '我们午饭吃米饭。', tip: '魔法 e：i-e 让 i 读字母音 /aɪ/。' },
+    { en: 'bread',  zh: '面包', ipa: '/bred/',     th: 'food',   icon: { sym: 'w-bread' }, ex: 'Bread and milk make a good breakfast.', exzh: '面包配牛奶，早餐好搭档。', tip: '这里的 ea 读 /e/，不是 /iː/：bread, bread, /e/ /e/ /e/。' },
+    { en: 'egg',    zh: '鸡蛋', ipa: '/eɡ/',       th: 'food',   icon: { sym: 'w-egg' },   ex: 'I had an egg for breakfast.', exzh: '我早餐吃了一个鸡蛋。', tip: '两个 g，像叠在一起的两个蛋。' },
+    { en: 'fish',   zh: '鱼肉', ipa: '/fɪʃ/',      th: 'food',   icon: { sym: 'w-fish' },  ex: 'Fish is good for you.', exzh: '吃鱼对身体好。', tip: 'sh 读 /ʃ/，像轻轻说「嘘——」。' },
+    { en: 'red',    zh: '红色', ipa: '/red/',      th: 'color',  icon: { sym: 'w-swatch', color: '#E2603C' }, ex: 'The apple is red.', exzh: '苹果是红色的。', tip: '短 e /e/：red, red, red。' },
+    { en: 'blue',   zh: '蓝色', ipa: '/bluː/',     th: 'color',  icon: { sym: 'w-swatch', color: '#4E8FE0' }, ex: 'The sky is blue.', exzh: '天空是蓝色的。', tip: 'ue 读 /uː/，蓝得像大海。' },
+    { en: 'green',  zh: '绿色', ipa: '/ɡriːn/',    th: 'color',  icon: { sym: 'w-swatch', color: '#35A98A' }, ex: 'Grass is green.', exzh: '草是绿色的。', tip: 'ee 读长音 /iː/，像拉长说「绿——」。' },
+    { en: 'yellow', zh: '黄色', ipa: '/ˈjel.əʊ/',  th: 'color',  icon: { sym: 'w-swatch', color: '#F4C542' }, ex: 'The banana is yellow.', exzh: '香蕉是黄色的。', tip: 'yel-low 两个音节，像悠悠球 yo-yo。' },
+    { en: 'pink',   zh: '粉色', ipa: '/pɪŋk/',     th: 'color',  icon: { sym: 'w-swatch', color: '#F4A9B8' }, ex: 'Her dress is pink.', exzh: '她的裙子是粉色的。', tip: 'p + ink（墨水）：粉色的墨水。' },
+    { en: 'black',  zh: '黑色', ipa: '/blæk/',     th: 'color',  icon: { sym: 'w-swatch', color: '#3A3A3A' }, ex: 'The cat is black.', exzh: '这只猫是黑色的。', tip: '短 a /æ/：black, black, black。' },
+    { en: 'mom',    zh: '妈妈', ipa: '/mɒm/',      th: 'family', icon: { sym: 'w-mom' },    ex: 'I love my mom.', exzh: '我爱我的妈妈。', tip: '两个 m，像妈妈张开双臂抱住我。' },
+    { en: 'dad',    zh: '爸爸', ipa: '/dæd/',      th: 'family', icon: { sym: 'w-dad' },    ex: 'My dad is tall.', exzh: '我爸爸很高。', tip: '两个 d，像爸爸两只大手。' },
+    { en: 'sister', zh: '姐妹', ipa: '/ˈsɪs.tə/',  th: 'family', icon: { sym: 'w-sister' }, ex: 'My sister is six.', exzh: '我姐姐六岁。', tip: 'sis-ter 两个音节，姐姐 sister。' },
+    { en: 'brother', zh: '兄弟', ipa: '/ˈbrʌð.ə/', th: 'family', icon: { sym: 'w-brother' }, ex: 'My brother likes cars.', exzh: '我哥哥喜欢汽车。', tip: 'th 读 /ð/，舌尖轻轻碰牙齿。' },
+    { en: 'baby',   zh: '宝宝', ipa: '/ˈbeɪ.bi/',  th: 'family', icon: { sym: 'w-baby' },   ex: 'The baby is sleeping.', exzh: '宝宝在睡觉。', tip: 'ba-by，a 读字母音 /eɪ/。' },
+    { en: 'family', zh: '家庭', ipa: '/ˈfæm.əl.i/', th: 'family', icon: { sym: 'w-family' }, ex: 'I love my family.', exzh: '我爱我的家。', tip: 'Father And Mother I Love You——首字母就是 FAMILY！' },
+    { en: 'head',   zh: '头',   ipa: '/hed/',      th: 'body',   icon: { sym: 'w-head' },  ex: 'Touch your head.', exzh: '摸摸你的头。', tip: 'ea 又读 /e/：head, head, /e/ /e/ /e/。' },
+    { en: 'hand',   zh: '手',   ipa: '/hænd/',     th: 'body',   icon: { sym: 'w-hand' },  ex: 'Wash your hands.', exzh: '洗洗你的手。', tip: '短 a /æ/，挥挥小手说 hand。' },
+    { en: 'eye',    zh: '眼睛', ipa: '/aɪ/',       th: 'body',   icon: { sym: 'w-eye' },   ex: 'I see with my eyes.', exzh: '我用眼睛看。', tip: 'e-y-e：两边的 e 是眼睛，y 是中间的鼻子！' },
+    { en: 'ear',    zh: '耳朵', ipa: '/ɪə/',       th: 'body',   icon: { sym: 'w-ear' },   ex: 'I hear with my ears.', exzh: '我用耳朵听。', tip: 'hear = h + ear，耳朵 ear 用来听。' },
+    { en: 'nose',   zh: '鼻子', ipa: '/nəʊz/',     th: 'body',   icon: { sym: 'w-nose' },  ex: 'The nose can smell.', exzh: '鼻子能闻味道。', tip: '魔法 e：o-e 读 /əʊ/。' },
+    { en: 'foot',   zh: '脚',   ipa: '/fʊt/',      th: 'body',   icon: { sym: 'w-foot' },  ex: 'Stamp your foot.', exzh: '跺跺你的脚。', tip: 'oo 这里读短音 /ʊ/，两个 o 像两个脚印。' }
+  ];
+  var WORD_BY_EN = {};
+  WORDS.forEach(function (w) { WORD_BY_EN[w.en] = w; });
+  function themeById(id) { for (var i = 0; i < THEMES.length; i++) if (THEMES[i].id === id) return THEMES[i]; return THEMES[0]; }
+  function wordsOfTheme(id) { return WORDS.filter(function (w) { return w.th === id; }); }
+
+  /* ── 词根词缀数据 ─────────────────────────────────────────────── */
+  var AFFIXES = [
+    { af: 'un-',   type: 'pre', mean: '不、非' },
+    { af: 're-',   type: 'pre', mean: '再、重新' },
+    { af: 'dis-',  type: 'pre', mean: '不、相反' },
+    { af: '-er',   type: 'suf', mean: '做…的人' },
+    { af: '-ful',  type: 'suf', mean: '充满…的' },
+    { af: '-less', type: 'suf', mean: '没有…的' },
+    { af: '-ness', type: 'suf', mean: '…的状态' }
+  ];
+  var BASES = [
+    { w: 'happy', zh: '开心' }, { w: 'like', zh: '喜欢' }, { w: 'agree', zh: '同意' },
+    { w: 'read', zh: '读' }, { w: 'write', zh: '写' }, { w: 'use', zh: '使用' },
+    { w: 'teach', zh: '教' }, { w: 'help', zh: '帮助' }, { w: 'work', zh: '工作' },
+    { w: 'care', zh: '小心' }, { w: 'kind', zh: '友善' }
+  ];
+  var COMBOS = {
+    'un-+happy':   { word: 'unhappy',   mean: '不开心',     eq: '不 + 开心 = 不开心',           ex: 'The lost puppy looked unhappy.', exzh: '迷路的小狗看起来不开心。' },
+    're-+read':    { word: 'reread',    mean: '再读一遍',   eq: '再 + 读 = 再读一遍',           ex: 'I reread the story before bed.', exzh: '睡前我把故事又读了一遍。' },
+    're-+write':   { word: 'rewrite',   mean: '重写',       eq: '再 + 写 = 重写',               ex: 'Let us rewrite the last sentence.', exzh: '我们把最后一句重写一遍吧。' },
+    're-+use':     { word: 'reuse',     mean: '重复使用',   eq: '再 + 使用 = 重复使用',         ex: 'We reuse the paper bag.', exzh: '我们重复使用这个纸袋。' },
+    'dis-+like':   { word: 'dislike',   mean: '不喜欢',     eq: '不 + 喜欢 = 不喜欢',           ex: 'I dislike cold rain.', exzh: '我不喜欢冷冰冰的雨。' },
+    'dis-+agree':  { word: 'disagree',  mean: '不同意',     eq: '不 + 同意 = 不同意',           ex: 'It is OK to disagree.', exzh: '意见不同也没关系。' },
+    '-er+teach':   { word: 'teacher',   mean: '老师',       eq: '教 + 的人 = 老师',             ex: 'Our teacher reads us stories.', exzh: '老师给我们读故事。' },
+    '-er+read':    { word: 'reader',    mean: '读者',       eq: '读 + 的人 = 读者',             ex: 'She is a fast reader.', exzh: '她读书很快。' },
+    '-er+help':    { word: 'helper',    mean: '帮手',       eq: '帮助 + 的人 = 帮手',           ex: 'You are a great helper!', exzh: '你是很棒的小帮手！' },
+    '-er+work':    { word: 'worker',    mean: '工人',       eq: '工作 + 的人 = 工人',           ex: 'The worker builds a house.', exzh: '工人盖房子。' },
+    '-ful+help':   { word: 'helpful',   mean: '乐于助人的', eq: '充满 + 帮助 = 乐于助人的',     ex: 'Thank you for being helpful.', exzh: '谢谢你这么帮忙。' },
+    '-ful+use':    { word: 'useful',    mean: '有用的',     eq: '充满 + 用处 = 有用的',         ex: 'This map is useful.', exzh: '这张地图很有用。' },
+    '-ful+care':   { word: 'careful',   mean: '仔细的',     eq: '充满 + 小心 = 仔细的',         ex: 'Be careful with the hot soup.', exzh: '小心热汤。' },
+    '-less+help':  { word: 'helpless',  mean: '无助的',     eq: '没有 + 帮助 = 无助的',         ex: 'The chick looked helpless.', exzh: '小鸡看起来无助。' },
+    '-less+use':   { word: 'useless',   mean: '没用的',     eq: '没有 + 用处 = 没用的',         ex: 'A broken toy is useless.', exzh: '坏了的玩具没用了。' },
+    '-less+care':  { word: 'careless',  mean: '粗心的',     eq: '没有 + 小心 = 粗心的',         ex: 'Do not be careless with your book.', exzh: '别粗心弄坏书。' },
+    '-ness+happy': { word: 'happiness', mean: '快乐',       eq: '开心 + 的状态 = 快乐',         ex: 'The puppy brings us happiness.', exzh: '小狗给我们带来快乐。' },
+    '-ness+kind':  { word: 'kindness',  mean: '善意',       eq: '友善 + 的状态 = 善意',         ex: 'Kindness makes friends.', exzh: '友善能交到朋友。' }
+  };
+  var COMBO_TOTAL = Object.keys(COMBOS).length;
+  var QUIZ = [
+    { q: '哪个词的意思是「不开心」？',       opts: ['unhappy', 'helpful', 'reread', 'teacher'],   a: 'unhappy',  why: 'un-（不）+ happy（开心）= unhappy。' },
+    { q: '哪个词的意思是「教书的人」？',     opts: ['teacher', 'unhappy', 'useless', 'rewrite'],  a: 'teacher',  why: 'teach（教）+ -er（的人）= teacher。' },
+    { q: '哪个词的意思是「再读一遍」？',     opts: ['reread', 'dislike', 'careful', 'kindness'],  a: 'reread',   why: 're-（再）+ read（读）= reread。' },
+    { q: '哪个词的意思是「不小心的」？',     opts: ['careless', 'helpful', 'worker', 'unhappy'],  a: 'careless', why: 'care（小心）+ -less（没有）= careless。' },
+    { q: '哪个词的意思是「不同意」？',       opts: ['disagree', 'reuse', 'reader', 'happiness'],  a: 'disagree', why: 'dis-（不）+ agree（同意）= disagree。' },
+    { q: '哪个词的意思是「有用的」？',       opts: ['useful', 'helpless', 'rewrite', 'teacher'],  a: 'useful',   why: 'use（用处）+ -ful（充满）= useful。' }
+  ];
+
+  /* ── 称号与徽章 ───────────────────────────────────────────────── */
+  var LEVELS = [
+    { n: 0,  t: '英语新手' }, { n: 6, t: '单词学徒' }, { n: 15, t: '单词探索家' },
+    { n: 25, t: '单词猎人' }, { n: 36, t: '词汇大师' }
+  ];
+  var BADGES = [
+    { id: 'hunter',   name: '单词猎人',   icon: 'i-book',    desc: '认识 10 个词',        test: function (s) { return learnedCount(s) >= 10; } },
+    { id: 'builder',  name: '词根小工匠', icon: 'i-hammer',  desc: '发现 8 种拼法',       test: function (s) { return s.combos.length >= 8; } },
+    { id: 'quizzer',  name: '拼词小达人', icon: 'i-target',  desc: '挑战答对全部 6 题',   test: function (s) { return s.quiz.length >= 6; } },
+    { id: 'streak',   name: '学习小火苗', icon: 'i-flame',   desc: '连续学习 3 天',       test: function (s) { return s.streak >= 3; } },
+    { id: 'master',   name: '词汇大师',   icon: 'i-medal',   desc: '掌握 15 个词',        test: function (s) { return masteredCount(s) >= 15; } },
+    { id: 'allround', name: '全能小星',   icon: 'i-sparkle', desc: '四个模块都玩过',      test: function (s) { return s.tabs.length >= 4; } }
+  ];
+  var DAY = 86400000;
+  var INTERVALS = [10 * 60000, DAY, 3 * DAY, 30 * DAY]; /* 按自评后的等级取复习间隔 */
+  var LV_NAMES = ['新词', '学习中', '熟悉', '掌握'];
+
+  /* ── 状态与持久化 ─────────────────────────────────────────────── */
+  var KEY = 'od_vocab_v1';
+  function freshState() { return { words: {}, stars: 0, streak: 0, lastDay: '', days: {}, combos: [], quiz: [], tabs: [], badges: [] }; }
+  function loadState() {
+    try {
+      var raw = localStorage.getItem(KEY);
+      if (raw) {
+        var s = JSON.parse(raw), f = freshState();
+        Object.keys(f).forEach(function (k) { if (s[k] === undefined) s[k] = f[k]; });
+        return s;
+      }
+    } catch (e) {}
+    return freshState();
+  }
+  var state = loadState();
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+  function wrec(en) { if (!state.words[en]) state.words[en] = { lv: 0, seen: 0, last: 0, next: 0 }; return state.words[en]; }
+  function learnedCount(s) { return WORDS.filter(function (w) { return ((s || state).words[w.en] || {}).lv >= 1; }).length; }
+  function masteredCount(s) { return WORDS.filter(function (w) { return ((s || state).words[w.en] || {}).lv >= 3; }).length; }
+  function dueWords() {
+    var now = Date.now();
+    return WORDS.filter(function (w) { var r = state.words[w.en]; return r && r.lv >= 1 && r.next <= now; });
+  }
+  function dayKey(d) {
+    var m = d.getMonth() + 1, day = d.getDate();
+    return d.getFullYear() + '-' + (m < 10 ? '0' + m : m) + '-' + (day < 10 ? '0' + day : day);
+  }
+  function touchDay() {
+    var t = dayKey(new Date());
+    if (state.lastDay !== t) {
+      var y = dayKey(new Date(Date.now() - DAY));
+      state.streak = (state.lastDay === y) ? state.streak + 1 : 1;
+      state.lastDay = t;
+    }
+    state.days[t] = (state.days[t] || 0) + 1;
+  }
+  function currentLevel() {
+    var n = learnedCount(), cur = LEVELS[0];
+    LEVELS.forEach(function (l) { if (n >= l.n) cur = l; });
+    return cur;
+  }
+  function updateHud() {
+    $('#streakVal').textContent = String(state.streak);
+    $('#starCount').textContent = String(state.stars);
+    $('#levelTag').textContent = currentLevel().t;
+  }
+  var toastTimer = null;
+  function toast(msg) {
+    $('#toastText').textContent = msg;
+    var el = $('#toast');
+    el.classList.add('show');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2600);
+  }
+  function addStars(n) { state.stars += n; updateHud(); }
+  function checkBadges() {
+    BADGES.forEach(function (b) {
+      if (state.badges.indexOf(b.id) === -1 && b.test(state)) {
+        state.badges.push(b.id);
+        addStars(2);
+        toast('解锁成就「' + b.name + '」，奖励 +2 星');
+      }
+    });
+  }
+
+  /* ── 通用渲染助手 ─────────────────────────────────────────────── */
+  function iconHTML(icon, cls) {
+    if (icon.img) return '<img class="' + cls + '" src="' + icon.img + '" alt="" loading="lazy" />';
+    return '<svg class="' + cls + '"' + (icon.color ? ' style="color:' + icon.color + '"' : '') + ' aria-hidden="true"><use href="#' + icon.sym + '"/></svg>';
+  }
+  function speak(text) {
+    if (!('speechSynthesis' in window)) return;
+    try {
+      var u = new SpeechSynthesisUtterance(text);
+      u.lang = 'en-US'; u.rate = 0.82;
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+  function highlightEx(w) {
+    var esc = w.en.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return w.ex.replace(new RegExp('\\b(' + esc + '(?:s|es)?)\\b', 'gi'), '<b>$1</b>');
+  }
+  function shuffleArr(a) {
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+
+  /* ── 模块 1 · 交互单词卡片 ────────────────────────────────────── */
+  var cardMode = 'recog';
+  var session = null;
+  function newSession(type, theme) {
+    var words = type === 'theme' ? wordsOfTheme(theme) : type === 'due' ? dueWords() : WORDS.slice();
+    session = {
+      type: type, theme: theme || '', order: words.map(function (w) { return w.en; }),
+      idx: 0, flipped: false, done: false,
+      stats: { got: 0, again: 0, stars: 0 }, assessed: {}
+    };
+  }
+  function deckName() {
+    if (session.type === 'theme') return themeById(session.theme).zh;
+    if (session.type === 'due') return '今日复习';
+    return '全部单词';
+  }
+  function startDeck(type, theme) {
+    if (type === 'due' && dueWords().length === 0) { toast('今天没有到期的词，去学新词吧'); return; }
+    newSession(type, theme);
+    showTab('cards');
+    renderCard();
+    updateDueChip();
+  }
+  function updateDueChip() {
+    var n = dueWords().length;
+    $('#dueChip').hidden = n === 0;
+    $('#dueChipN').textContent = String(n);
+  }
+  function frontHTML(w) {
+    var hint = '<span class="flip-hint"><svg><use href="#i-flip"/></svg>' + (cardMode === 'recog' ? '点卡片翻面 · 看意思' : '先想一想，再翻面检查') + '</span>';
+    if (cardMode === 'recog') {
+      return '<div class="face front">' + iconHTML(w.icon, 'wico') +
+        '<span class="bigword">' + w.en + '</span><span class="ipa">' + w.ipa + '</span>' +
+        '<button class="btn btn-play" data-speak="' + w.en + '" style="margin-top:16px;"><svg><use href="#i-speaker"/></svg> 听一听</button>' + hint + '</div>';
+    }
+    return '<div class="face front">' + iconHTML(w.icon, 'wico') +
+      '<span class="zhbig">' + w.zh + '</span>' +
+      '<span class="ipa" style="margin-top:10px;">用英语怎么说？</span>' + hint + '</div>';
+  }
+  function backHTML(w) {
+    return '<div class="face back">' +
+      '<div class="back-head"><span class="back-word">' + w.en + '</span><span class="ipa">' + w.ipa + '</span>' +
+      '<button class="btn btn-play btn-sm" data-speak="' + w.en + '"><svg><use href="#i-speaker"/></svg> 读一读</button></div>' +
+      '<div class="back-zh">' + w.zh + '</div>' +
+      '<div class="ex"><div class="en">' + highlightEx(w) + '</div><div class="zh">' + w.exzh + '</div></div>' +
+      '<div class="tipbox"><b>小星记忆法</b> · ' + w.tip + '</div>' +
+      '<div class="assess"><button class="btn btn-secondary" data-assess="again">还想再练</button>' +
+      '<button class="btn btn-primary" data-assess="got">我记住啦</button></div></div>';
+  }
+  function renderCard() {
+    var wrap = $('#flipwrap'), nav = $('#cardNav'), sum = $('#sessionSummary'), hint = $('#kbdHint');
+    if (session.done) {
+      wrap.hidden = true; nav.hidden = true; hint.hidden = true; sum.hidden = false;
+      var n = session.order.length, done = Object.keys(session.assessed).length;
+      sum.innerHTML = '<svg style="width:44px;height:44px;margin:0 auto;color:var(--accent)"><use href="#i-star"/></svg>' +
+        '<div class="big">本轮完成！</div>' +
+        '<p class="muted" style="margin-top:6px;">' + deckName() + ' · 评价了 ' + done + ' / ' + n + ' 张卡</p>' +
+        '<div class="stats"><div><b>' + session.stats.got + '</b>记住啦</div><div><b>' + session.stats.again + '</b>再练练</div><div><b>+' + session.stats.stars + '</b>星星</div></div>' +
+        '<div class="btn-row"><button class="btn btn-primary" data-sum="restart"><svg><use href="#i-refresh"/></svg> 再来一轮</button>' +
+        '<button class="btn btn-secondary" data-sum="themes">换个主题</button></div>';
+      $('#cardLive').textContent = '本轮完成，记住 ' + session.stats.got + ' 个，再练 ' + session.stats.again + ' 个。';
+      return;
+    }
+    wrap.hidden = false; nav.hidden = false; hint.hidden = false; sum.hidden = true;
+    var w = WORD_BY_EN[session.order[session.idx]];
+    var card = $('#flipcard');
+    card.innerHTML = frontHTML(w) + backHTML(w);
+    card.classList.toggle('flipped', session.flipped);
+    card.setAttribute('aria-label', '单词卡片 ' + w.en + '，点击或按空格翻面');
+    $('#posLabel').textContent = (session.idx + 1) + ' / ' + session.order.length;
+    var assessed = Object.keys(session.assessed).length;
+    $('#deckFill').style.width = (session.order.length ? assessed / session.order.length * 100 : 0) + '%';
+    $('#deckTag').textContent = deckName() + ' · ' + session.order.length + ' 词';
+    $('#btnPrev').disabled = session.idx === 0;
+    $('#cardLive').textContent = w.en + '，' + w.zh;
+  }
+  function toggleFlip() {
+    if (session.done) return;
+    session.flipped = !session.flipped;
+    $('#flipcard').classList.toggle('flipped', session.flipped);
+  }
+  function navCard(dir) {
+    if (session.done) return;
+    var next = session.idx + dir;
+    if (next < 0) return;
+    if (next >= session.order.length) { session.done = true; renderCard(); return; }
+    session.idx = next; session.flipped = false; renderCard();
+  }
+  function assess(kind) {
+    var en = session.order[session.idx], r = wrec(en);
+    var firstTime = !session.assessed[en];
+    if (kind === 'got') {
+      var newLv = Math.min(3, r.lv + 1);
+      var reachedMaster = newLv === 3 && r.lv < 3;
+      r.lv = newLv; r.next = Date.now() + INTERVALS[newLv];
+      session.stats.got++;
+      if (firstTime) {
+        var gain = 1 + (reachedMaster ? 1 : 0);
+        addStars(gain); session.stats.stars += gain;
+        if (reachedMaster) toast('「' + en + '」升级到掌握，30 天后再复习 +2 星');
+      }
+    } else {
+      r.lv = Math.max(0, r.lv - 1);
+      r.next = Date.now() + INTERVALS[0];
+      session.stats.again++;
+    }
+    r.seen++; r.last = Date.now();
+    session.assessed[en] = kind;
+    touchDay(); checkBadges(); save(); updateHud(); updateDueChip();
+    if (session.idx < session.order.length - 1) { session.idx++; session.flipped = false; }
+    else { session.done = true; }
+    renderCard();
+  }
+
+  $('#flipcard').addEventListener('click', function (e) {
+    var sp = e.target.closest('[data-speak]');
+    if (sp) { speak(sp.dataset.speak); return; }
+    var as = e.target.closest('[data-assess]');
+    if (as) { assess(as.dataset.assess); return; }
+    toggleFlip();
+  });
+  $('#flipcard').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); toggleFlip(); }
+  });
+  $('#btnPrev').addEventListener('click', function () { navCard(-1); });
+  $('#btnNext').addEventListener('click', function () { navCard(1); });
+  $('#btnShuffle').addEventListener('click', function () {
+    shuffleArr(session.order);
+    session.idx = 0; session.flipped = false; session.done = false;
+    session.stats = { got: 0, again: 0, stars: 0 };
+    renderCard(); toast('已打乱顺序，开始新一轮');
+  });
+  $$('.seg [data-mode]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      cardMode = b.dataset.mode;
+      $$('.seg [data-mode]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+      session.flipped = false; renderCard();
+    });
+  });
+  $('#dueChip').addEventListener('click', function () { startDeck('due'); });
+  $('#sessionSummary').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-sum]'); if (!b) return;
+    if (b.dataset.sum === 'restart') { newSession(session.type, session.theme); renderCard(); }
+    else showTab('themes');
+  });
+  document.addEventListener('keydown', function (e) {
+    if ($('#screen-cards').hidden) return;
+    var tag = (e.target.tagName || '').toLowerCase();
+    if (tag === 'input' || tag === 'select' || tag === 'textarea') return;
+    if (e.key === 'ArrowRight') { e.preventDefault(); navCard(1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); navCard(-1); }
+    else if (e.key === ' ' && tag !== 'button') { e.preventDefault(); toggleFlip(); }
+  });
+
+  /* ── 模块 2 · 主题分类 ────────────────────────────────────────── */
+  function renderThemes() {
+    var learned = learnedCount(), due = dueWords().length;
+    $('#allMeta').textContent = WORDS.length + ' 词 · 已认识 ' + learned;
+    $('#dueMeta').textContent = due > 0 ? due + ' 词到期，记得来复习' : '今天没有到期的词';
+    $('#dueCard').classList.toggle('hot', due > 0);
+    var host = $('#themeGrid'); host.innerHTML = '';
+    THEMES.forEach(function (t) {
+      var ws = wordsOfTheme(t.id);
+      var ln = ws.filter(function (w) { return (state.words[w.en] || {}).lv >= 1; }).length;
+      var ms = ws.filter(function (w) { return (state.words[w.en] || {}).lv >= 3; }).length;
+      var b = document.createElement('button');
+      b.className = 'theme-card'; b.dataset.theme = t.id;
+      b.innerHTML = '<span class="theme-top">' + iconHTML(t.icon, 'wico') +
+        '<span><span class="theme-name">' + t.zh + '</span><span class="theme-en">' + t.en + '</span></span></span>' +
+        '<span class="theme-meta">' + ws.length + ' 词 · 已认识 ' + ln + ' · 掌握 ' + ms + '</span>' +
+        '<span class="theme-bar"><i style="width:' + (ln / ws.length * 100) + '%"></i></span>' +
+        '<span class="btn btn-secondary btn-sm">开始学习 <svg><use href="#i-arrow"/></svg></span>';
+      host.appendChild(b);
+    });
+  }
+  $('#themeGrid').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-theme]'); if (!b) return;
+    startDeck('theme', b.dataset.theme);
+  });
+  $('#allCard').addEventListener('click', function () { startDeck('all'); });
+  $('#dueCard').addEventListener('click', function () { startDeck('due'); });
+
+  /* ── 模块 3 · 词根词缀 ────────────────────────────────────────── */
+  var build = { af: null, base: null };
+  function affixByAf(af) { for (var i = 0; i < AFFIXES.length; i++) if (AFFIXES[i].af === af) return AFFIXES[i]; return null; }
+  function baseByW(w) { for (var i = 0; i < BASES.length; i++) if (BASES[i].w === w) return BASES[i]; return null; }
+  function renderAffixChips() {
+    var host = $('#affixRow'); host.innerHTML = '';
+    AFFIXES.forEach(function (a) {
+      var b = document.createElement('button');
+      b.className = 'chip'; b.dataset.af = a.af;
+      b.setAttribute('aria-pressed', String(build.af === a.af));
+      b.innerHTML = '<b>' + a.af + '</b><small>' + (a.type === 'pre' ? '前缀 · ' : '后缀 · ') + a.mean + '</small>';
+      host.appendChild(b);
+    });
+  }
+  function renderBaseChips() {
+    var host = $('#baseRow'); host.innerHTML = '';
+    BASES.forEach(function (w) {
+      var b = document.createElement('button');
+      b.className = 'chip'; b.dataset.base = w.w;
+      b.setAttribute('aria-pressed', String(build.base === w.w));
+      b.innerHTML = '<b>' + w.w + '</b><small>' + w.zh + '</small>';
+      host.appendChild(b);
+    });
+  }
+  function updateComboCount() {
+    $('#comboCount').textContent = '已发现 ' + state.combos.length + ' / ' + COMBO_TOTAL + ' 种拼法';
+    $('#comboFill').style.width = (state.combos.length / COMBO_TOTAL * 100) + '%';
+  }
+  function renderBuild() {
+    var host = $('#buildResult');
+    if (!build.af || !build.base) {
+      host.innerHTML = '<div class="build-empty"><svg><use href="#i-blocks"/></svg> 先选一个零件（词缀），再选一个词根，看看能拼出什么新词。</div>';
+      return;
+    }
+    var key = build.af + '+' + build.base;
+    var c = COMBOS[key];
+    if (!c) {
+      host.innerHTML = '<div class="build-empty"><svg><use href="#i-flip"/></svg> 「' + build.af + '」和「' + build.base + '」拼不到一起哦，换一个试试～</div>';
+      return;
+    }
+    var isNew = state.combos.indexOf(key) === -1;
+    if (isNew) {
+      state.combos.push(key);
+      addStars(1); touchDay(); checkBadges(); save();
+    }
+    var a = affixByAf(build.af), bw = baseByW(build.base);
+    var bare = build.af.replace(/-/g, '');
+    var wordHTML = a.type === 'pre'
+      ? '<span class="af">' + bare + '</span>' + build.base
+      : build.base + '<span class="af">' + bare + '</span>';
+    host.innerHTML = '<div class="row-between"><span class="build-word">' + wordHTML + '</span>' +
+      '<button class="btn btn-play btn-sm" data-speak="' + c.word + '"><svg><use href="#i-speaker"/></svg> 读一读</button></div>' +
+      '<p class="build-eq" style="margin-top:8px;"><b>' + build.af + '</b>（' + a.mean + '）＋ <b>' + build.base + '</b>（' + bw.zh + '）</p>' +
+      '<p class="build-eq" style="margin-top:2px;">' + c.eq + ' → <b>' + c.mean + '</b></p>' +
+      '<div class="ex" style="margin-top:12px;"><div class="en">' + c.ex + '</div><div class="zh">' + c.exzh + '</div></div>' +
+      '<div style="margin-top:12px;">' + (isNew ? '<span class="tag ok">新发现 +1 星</span>' : '<span class="tag">已发现的拼法</span>') + '</div>';
+    updateComboCount();
+  }
+  $('#affixRow').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-af]'); if (!b) return;
+    build.af = build.af === b.dataset.af ? null : b.dataset.af;
+    renderAffixChips(); renderBuild();
+  });
+  $('#baseRow').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-base]'); if (!b) return;
+    build.base = build.base === b.dataset.base ? null : b.dataset.base;
+    renderBaseChips(); renderBuild();
+  });
+  $('#buildResult').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-speak]'); if (b) speak(b.dataset.speak);
+  });
+
+  /* ── 拼词小挑战 ───────────────────────────────────────────────── */
+  var quiz = { idx: 0, correct: 0, answered: false, picked: null, opts: [], done: false };
+  function startQuiz() {
+    quiz = { idx: 0, correct: 0, answered: false, picked: null, done: false, opts: shuffleArr(QUIZ[0].opts.slice()) };
+    renderQuiz();
+  }
+  function renderQuiz() {
+    var host = $('#quizBox');
+    $('#quizProgress').textContent = quiz.done ? '挑战完成' : '第 ' + (quiz.idx + 1) + ' / ' + QUIZ.length + ' 题';
+    if (quiz.done) {
+      var perfect = quiz.correct === QUIZ.length;
+      host.innerHTML = '<div class="feedback ' + (perfect ? 'ok' : '') + '" style="margin-top:14px;">' +
+        '<span class="who"><svg><use href="#i-star"/></svg></span>' +
+        '<p><b>小星老师：</b>挑战完成，答对 ' + quiz.correct + ' / ' + QUIZ.length + ' 题！' +
+        (perfect ? '全对，你已经是拼词小达人啦。' : '错的那几个，回拼词工作台再拼一拼就记住了。') + '</p></div>' +
+        '<div class="row" style="margin-top:14px;"><button class="btn btn-secondary" data-quiz="restart"><svg><use href="#i-refresh"/></svg> 重新挑战</button></div>';
+      return;
+    }
+    var q = QUIZ[quiz.idx];
+    var html = '<p class="quiz-q">' + q.q + '</p><div class="quiz-opts">';
+    quiz.opts.forEach(function (o, i) {
+      var cls = '';
+      if (quiz.answered && o === q.a) cls = ' correct';
+      else if (quiz.answered && quiz.picked === o) cls = ' wrong';
+      html += '<button class="opt' + cls + '" data-qopt="' + o + '"' + (quiz.answered ? ' disabled' : '') + '>' +
+        '<span class="idx">' + 'ABCD'[i] + '</span>' + o + '</button>';
+    });
+    html += '</div>';
+    if (quiz.answered) {
+      var ok = quiz.picked === q.a;
+      html += '<div class="feedback ' + (ok ? 'ok' : 'no') + '"><span class="who"><svg><use href="#i-star"/></svg></span>' +
+        '<p><b>小星老师：</b>' + (ok ? '答对啦！' + q.why : '再想想～正确答案是 <b>' + q.a + '</b>。' + q.why) + '</p></div>' +
+        '<div class="row" style="margin-top:14px;"><button class="btn btn-primary" data-quiz="next">' +
+        (quiz.idx < QUIZ.length - 1 ? '下一题' : '看结果') + ' <svg><use href="#i-arrow"/></svg></button></div>';
+    }
+    host.innerHTML = html;
+  }
+  $('#quizBox').addEventListener('click', function (e) {
+    var opt = e.target.closest('[data-qopt]');
+    if (opt && !quiz.answered) {
+      quiz.picked = opt.dataset.qopt; quiz.answered = true;
+      var q = QUIZ[quiz.idx];
+      if (quiz.picked === q.a) {
+        quiz.correct++;
+        if (state.quiz.indexOf(q.a) === -1) {
+          state.quiz.push(q.a);
+          addStars(1); touchDay(); checkBadges(); save();
+        }
+      }
+      renderQuiz();
+      return;
+    }
+    var act = e.target.closest('[data-quiz]');
+    if (!act) return;
+    if (act.dataset.quiz === 'restart') { startQuiz(); return; }
+    quiz.idx++;
+    if (quiz.idx >= QUIZ.length) { quiz.done = true; }
+    else { quiz.answered = false; quiz.picked = null; quiz.opts = shuffleArr(QUIZ[quiz.idx].opts.slice()); }
+    renderQuiz();
+  });
+
+  /* ── 模块 4 · 进度追踪 ────────────────────────────────────────── */
+  function renderProgress() {
+    var learned = learnedCount(), mastered = masteredCount(), due = dueWords();
+    $('#statStars').textContent = String(state.stars);
+    $('#statStreak').textContent = String(state.streak);
+    $('#statLearned').textContent = String(learned);
+    $('#statMastered').textContent = String(mastered);
+    var cur = currentLevel(), next = null;
+    LEVELS.forEach(function (l) { if (l.n > learned && !next) next = l; });
+    $('#levelName').textContent = cur.t;
+    $('#levelNext').textContent = next ? '再认识 ' + (next.n - learned) + ' 词升级「' + next.t + '」' : '已是最高称号';
+    var segs = '', on = Math.round(learned / WORDS.length * 12);
+    for (var i = 0; i < 12; i++) segs += '<span class="seg' + (i < on ? ' on' : '') + '"></span>';
+    $('#levelSegs').innerHTML = segs;
+
+    var tm = $('#themeMastery'); tm.innerHTML = '';
+    THEMES.forEach(function (t) {
+      var ws = wordsOfTheme(t.id);
+      var ln = ws.filter(function (w) { return (state.words[w.en] || {}).lv >= 1; }).length;
+      var row = document.createElement('div'); row.className = 'mrow';
+      row.innerHTML = '<span>' + t.zh + '</span><span class="mbar"><i style="width:' + (ln / ws.length * 100) + '%"></i></span><span class="num muted">' + ln + '/' + ws.length + '</span>';
+      tm.appendChild(row);
+    });
+
+    var cnt = [0, 0, 0, 0];
+    WORDS.forEach(function (w) { cnt[(state.words[w.en] || {}).lv || 0]++; });
+    var dist = $('#masteryDist'); dist.innerHTML = '';
+    cnt.forEach(function (c, lv) {
+      var i = document.createElement('i'); i.className = 'd' + lv;
+      i.style.width = (c / WORDS.length * 100) + '%';
+      dist.appendChild(i);
+      $('#cnt' + lv).textContent = String(c);
+    });
+
+    $('#dueCount').textContent = due.length + ' 词到期';
+    $('#dueList').innerHTML = due.length
+      ? due.map(function (w) { return '<span class="duechip"><b>' + w.en + '</b><small>' + w.zh + '</small></span>'; }).join('')
+      : '<span class="meta">今天没有到期的词。学过的词会按 1 天 / 3 天 / 30 天的间隔回来。</span>';
+    $('#btnReview').disabled = due.length === 0;
+
+    var wb = $('#weekBars'); wb.innerHTML = '';
+    var counts = [], keys = [];
+    for (var d = 6; d >= 0; d--) {
+      var dt = new Date(Date.now() - d * DAY), k = dayKey(dt);
+      keys.push({ k: k, day: '日一二三四五六'[dt.getDay()], today: d === 0 });
+      counts.push(state.days[k] || 0);
+    }
+    var max = Math.max.apply(null, counts.concat([1]));
+    keys.forEach(function (it, i) {
+      var col = document.createElement('div');
+      col.className = 'col' + (it.today ? ' today' : '');
+      col.innerHTML = '<span class="cnt">' + counts[i] + '</span><span class="bar" style="height:' + Math.max(3, counts[i] / max * 68) + 'px"></span><span class="day">' + (it.today ? '今天' : '周' + it.day) + '</span>';
+      wb.appendChild(col);
+    });
+
+    var bg = $('#badgeGrid'); bg.innerHTML = '';
+    BADGES.forEach(function (b) {
+      var un = state.badges.indexOf(b.id) !== -1;
+      var el = document.createElement('div');
+      el.className = 'badge ' + (un ? 'unlocked' : 'locked');
+      el.innerHTML = '<span class="bico"><svg><use href="#' + (un ? b.icon : 'i-lock') + '"/></svg></span>' +
+        '<b>' + b.name + '</b><small>' + b.desc + (un ? ' · 已解锁' : '') + '</small>';
+      bg.appendChild(el);
+    });
+  }
+  $('#btnReview').addEventListener('click', function () { startDeck('due'); });
+
+  var resetArmed = false, resetTimer = null;
+  var resetBtnHTML = $('#btnReset').innerHTML;
+  function disarmReset() {
+    resetArmed = false;
+    $('#btnReset').innerHTML = resetBtnHTML;
+    $('#resetHint').textContent = '记录保存在本机浏览器，不会上传';
+  }
+  $('#btnReset').addEventListener('click', function () {
+    if (!resetArmed) {
+      resetArmed = true;
+      $('#btnReset').textContent = '再点一次确认清空';
+      $('#resetHint').textContent = '将清空星星、进度与徽章，无法恢复';
+      resetTimer = setTimeout(disarmReset, 3000);
+      return;
+    }
+    clearTimeout(resetTimer); disarmReset();
+    state = freshState(); save();
+    build.af = null; build.base = null;
+    newSession('theme', 'fruit');
+    renderAffixChips(); renderBaseChips(); renderBuild(); updateComboCount();
+    startQuiz(); renderThemes(); renderProgress(); updateHud(); updateDueChip(); renderCard();
+    toast('学习记录已清空，重新开始吧');
+  });
+
+  /* ── 导航与初始化 ─────────────────────────────────────────────── */
+  var TABS = { cards: 'screen-cards', themes: 'screen-themes', roots: 'screen-roots', progress: 'screen-progress' };
+  function showTab(key) {
+    Object.keys(TABS).forEach(function (k) { document.getElementById(TABS[k]).hidden = (k !== key); });
+    $$('.tab').forEach(function (b) { b.setAttribute('aria-current', String(b.dataset.tab === key)); });
+    if (state.tabs.indexOf(key) === -1) { state.tabs.push(key); checkBadges(); save(); }
+    try { localStorage.setItem('od_vocab_tab', key); } catch (e) {}
+    if (key === 'themes') renderThemes();
+    if (key === 'progress') renderProgress();
+    if (key === 'cards') renderCard();
+  }
+  $$('.tab').forEach(function (b) { b.addEventListener('click', function () { showTab(b.dataset.tab); }); });
+
+  newSession('theme', 'fruit');
+  renderAffixChips(); renderBaseChips(); renderBuild(); updateComboCount();
+  startQuiz(); renderThemes(); renderProgress(); updateHud(); updateDueChip(); renderCard();
+  var savedTab = null;
+  try { savedTab = localStorage.getItem('od_vocab_tab'); } catch (e) {}
+  showTab(savedTab && TABS[savedTab] ? savedTab : 'cards');
+})();
+</script>
+</body>
+</html>

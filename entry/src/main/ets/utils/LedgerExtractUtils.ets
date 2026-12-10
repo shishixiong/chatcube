@@ -168,12 +168,22 @@ function singleOf(item: LedgerToolItem): LedgerToolItem[] {
 }
 
 /**
- * 工具+mode → 四维掌握度维度 (2026-11-03)。
+ * 工具+mode → 四维掌握度维度 (2026-11-03, 语文 2026-11-28)。
  * mode 用的是台账里存的 composite 形式 (compositeMode(toolId, mode)), 与
  * extractLedgerItemsFromTool 写入的 mode 完全一致。
- * 返回 '' = 不推进维度 (语文/地理/讲解型工具, 或未映射的题型)。
+ *
+ * 四维语义在两个学科上都成立，只是动作不同：
+ *   认 — 英语看图认词 / 语文见字认形、看拼音选字
+ *   听 — 英语听音选词 / 语文听音选字
+ *   读 — 英语跟读 / 语文朗读注音字词
+ *   写 — 英语默写拼写 / 语文写字、笔顺、看字写拼音
+ *
+ * 返回 '' = 不推进维度 (讲解型工具无法判断对错；地理与未映射题型也走这里)。
  */
 export function skillDimensionFor(toolId: string, mode: string, subject: string): string {
+  if (subject === 'zh') {
+    return chineseSkillDimension(toolId, mode)
+  }
   if (subject !== 'en') {
     return ''
   }
@@ -216,6 +226,41 @@ export function skillDimensionFor(toolId: string, mode: string, subject: string)
 /** 3D 探索工具的词 id 是下划线形式 (coffee_table), 展示前转成 "coffee table" */
 function humanizeExplorationWord(raw: string): string {
   return raw.trim().replace(/_/g, ' ').replace(/\s+/g, ' ').trim()
+}
+
+/**
+ * 语文四维分派 (2026-11-28)。此前 subject !== 'en' 一律返回 ''，
+ * 语文的作答全进了台账却不累计任何维度，家长端「认/听/读/写」恒为 0。
+ *
+ * hanzi_card / pinyin_card / picture_talk 是讲解型，extractLedgerAnswerItems
+ * 恒返回 []，压根走不到这里；即便走到也返回 ''（看了不等于会了）。
+ */
+function chineseSkillDimension(toolId: string, mode: string): string {
+  if (toolId === 'pinyin_quiz') {
+    // 看汉字选带调拼音 —— 考的是读音，但孩子要先把字形认出来才可能读对
+    return LEDGER_DIM_RECOGNIZE
+  }
+  if (toolId === 'handwriting_practice') {
+    // 跟写 / 描红，书写维度
+    return LEDGER_DIM_WRITE
+  }
+  if (toolId === 'picture_vocab') {
+    // mode=zh 看图选中文词，是「认」
+    return LEDGER_DIM_RECOGNIZE
+  }
+  if (toolId === 'chinese_quiz') {
+    if (mode === 'chinese_quiz.sentence_order') {
+      // 连词成句读的是句子，归「读」
+      return LEDGER_DIM_READ
+    }
+    if (mode === 'chinese_quiz.word_build') {
+      // 组词造句：先在词里认出这个字，再判断能不能成词
+      return LEDGER_DIM_RECOGNIZE
+    }
+    // lookalike 形近字辨析、antonym 近反义词，都是辨识题
+    return LEDGER_DIM_RECOGNIZE
+  }
+  return ''
 }
 
 function asRecord(value: Object | undefined): Record<string, Object> | null {

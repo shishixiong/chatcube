@@ -17,7 +17,7 @@
  */
 
 import { getStrokeOrder, hasStrokeOrder } from '../config/StrokeOrderData'
-import { getPinyin } from '../config/PinyinData'
+import { getPinyin, getPinyinReadings, isPinyinOf } from '../config/PinyinData'
 
 export interface HanziCardValidationResult {
   ok: boolean
@@ -72,8 +72,13 @@ export function validateHanziCardArgs(args: string): HanziCardValidationResult {
     return fail(`hanzi_card 缺少 pinyin,「${character}」的带调拼音必须给出`)
   }
   const dictPinyin = getPinyin(character)
-  if (dictPinyin !== null && pinyin !== dictPinyin) {
-    return fail(`hanzi_card 的 pinyin「${pinyin}」与字典读音不符,「${character}」的正确拼音是「${dictPinyin}」, 请修正后重新讲解`)
+  // 多音字任一读音都合法：讲「长」配 cháng 或 zhǎng 都对
+  if (dictPinyin !== null && !isPinyinOf(character, pinyin)) {
+    const readings = getPinyinReadings(character)
+    const hint = readings.length > 1
+      ? `「${character}」是多音字, 合法读音是 ${readings.join(' / ')}`
+      : `「${character}」的正确拼音是「${dictPinyin}」`
+    return fail(`hanzi_card 的 pinyin「${pinyin}」与字典读音不符, ${hint}, 请修正后重新讲解`)
   }
 
   const radical = ((parsed['radical'] as string) ?? '').trim()
