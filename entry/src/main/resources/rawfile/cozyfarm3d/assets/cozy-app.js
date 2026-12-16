@@ -318,7 +318,8 @@
     parseDiscovered: parseDiscovered,
     serializeDiscovered: serializeDiscovered,
     notifyNativeReady: notifyNativeReady,
-    stats: function () { return scene ? scene.stats() : null; }
+    stats: function () { return scene ? scene.stats() : null; },
+    animalStats: function () { return scene && scene.animalStats ? scene.animalStats() : null; }
   };
 
   global.CozyFarmApp = api;

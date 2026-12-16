@@ -70,12 +70,11 @@ def main() -> int:
         "Source: the kit's whole-kit scene (scene.glb); placements read from its node transforms. "
         'polyfork LAYOUT.json data is not used or redistributed.',
         'Changes: bundled offline as base64, repacked as JS data files, animations and normals '
-        'removed, skins and skin weights removed (no animation tracks remain, so the skeleton '
-        'stays at its bind pose), duplicate vertices welded, rendered with flat shading, '
-        'ground tiles additionally ship a resampled low-poly level of detail, '
-        'cow / goat / sheep re-baked from the kit\'s own parametric modules with adjusted '
-        'shape proportions (larger head and ears, shorter cow horns), brightened zone '
-        'colours, and the goat\'s horns shortened along their arc after baking, '
+        'removed, duplicate vertices welded, rendered with flat shading, '
+        'ground tiles additionally ship a resampled low-poly level of detail. '
+        'cow / goat / sheep were rebuilt as rounder procedural models skinned to the kit\'s '
+        '26-bone skeleton (the skeleton is kept for these three so the scene can animate them '
+        'at runtime; all other skinned parts are de-skinned to their bind pose), '
         'other authored variation knobs (season / colorway / seed) not reproduced.',
         '',
     ]

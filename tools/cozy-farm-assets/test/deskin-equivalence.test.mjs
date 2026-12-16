@@ -3,9 +3,10 @@
 // rendering of the same vertices under the node world matrices.
 //
 // Reads raw/stripped.bak, i.e. the pre-deskin output of the original pipeline,
-// and raw/stripped, the current output. Both must agree; once the pipeline no
-// longer strips skins from the backup, this test has nothing left to prove and
-// should be retired along with the backup.
+// and raw/stripped, the current output. Both must agree, *except* for the three
+// pasture animals (cow, farm-goat, sheep), whose skeletons are deliberately
+// kept now so the scene can animate them: for those the shipped file must
+// still be skinned, and its bind-pose skinned positions must match the backup.
 //
 // Usage: node tools/cozy-farm-assets/test/deskin-equivalence.test.mjs
 import fs from 'node:fs';
@@ -19,6 +20,8 @@ const before = path.resolve(here, '../raw/stripped.bak');
 const after = path.resolve(here, '../raw/stripped');
 const SKINNED = ['cow', 'farm-pig', 'sheep', 'farm-goat', 'chicken', 'farm-duck',
   'farm-dog', 'farmer'];
+// These keep their skeleton in the shipped output (animated at runtime).
+const KEEP_SKIN = new Set(['cow', 'farm-goat', 'sheep']);
 
 const loader = new GLTFLoader();
 
@@ -119,16 +122,19 @@ for (const name of SKINNED) {
     verts += a.length / 3;
   });
 
-  // The shipped file must no longer carry skinning at all.
+  // Kept-skin parts must still be skinned in the shipped file; the rest must
+  // no longer carry skinning at all.
   const shipped = await parse(path.join(after, `${name}.glb`));
   let shippedSkinned = 0;
   shipped.traverse((n) => { if (n.isSkinnedMesh) shippedSkinned += 1; });
 
-  const ok = skinnedMeshes > 0 && maxDelta < 1e-4 && weightSumBad === 0 && shippedSkinned === 0;
+  const keep = KEEP_SKIN.has(name);
+  const ok = skinnedMeshes > 0 && maxDelta < 1e-4 && weightSumBad === 0
+    && (keep ? shippedSkinned > 0 : shippedSkinned === 0);
   if (!ok) failures += 1;
   console.log(`${ok ? 'OK  ' : 'FAIL'} ${name.padEnd(12)} skinnedMeshes=${skinnedMeshes} ` +
     `verts=${String(verts).padStart(6)} maxDelta=${maxDelta.toExponential(2)} ` +
-    `badWeightSum=${weightSumBad} shippedSkinned=${shippedSkinned}`);
+    `badWeightSum=${weightSumBad} shippedSkinned=${shippedSkinned}${keep ? ' (kept)' : ''}`);
 }
 
 if (failures) {

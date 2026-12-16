@@ -47,7 +47,7 @@ window.CozyFarmModelManifest = [
   {
     "id": "cow",
     "file": "assets/models/cow.js",
-    "triangles": 2538
+    "triangles": 4044
   },
   {
     "id": "dirt-ground-tile",
@@ -71,7 +71,7 @@ window.CozyFarmModelManifest = [
   {
     "id": "farm-goat",
     "file": "assets/models/farm-goat.js",
-    "triangles": 2446
+    "triangles": 2276
   },
   {
     "id": "farm-pig",
@@ -229,7 +229,7 @@ window.CozyFarmModelManifest = [
   {
     "id": "sheep",
     "file": "assets/models/sheep.js",
-    "triangles": 2460
+    "triangles": 1716
   },
   {
     "id": "signpost",

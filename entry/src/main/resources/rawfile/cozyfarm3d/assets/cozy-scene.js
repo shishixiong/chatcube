@@ -9,6 +9,9 @@
   var loader = new T.GLTFLoader();
 
   var ANIMATED_PARTS = { 'windpump-tower': true };
+  // Pasture animals are cloned (not instanced) so each one has its own
+  // skeleton; the herd drives their bones and root transforms every frame.
+  var PASTURE_ANIMAL_PARTS = { 'cow': true, 'farm-goat': true, 'sheep': true };
 
   function noop() {}
 
@@ -185,6 +188,7 @@
     var partObjects = {};        // part -> array of Object3D
     var wordCenters = {};        // wordId -> THREEE.Vector3[] (world centres of every placement)
     var animated = [];           // { kind, object }
+    var animalRoots = [];         // { part, root, placement } for the pasture animals
     var lodSets = [];             // { part, placements, matrices, full, lod, levels }
     var labelEls = {};
     var labelsOn = false;
@@ -194,6 +198,18 @@
     var clock = new T.Clock();
     var raf = 0;
     var disposed = false;
+
+    // Pasture animals: a herd agent per placed cow / goat / sheep (see
+    // cozy-animals.js for the behaviour and pose math). Filled in by
+    // setupAnimals() once the cloned models exist; tick() drives it.
+    var herd = null;
+    var animalViews = {};   // agent index -> { root, bones }
+    var selectedPart = null;
+    // While a word card is open the camera keeps easing towards the live
+    // position of the focused animal (it walks while you look at it), for a
+    // short while after the selection.
+    var followPart = null;
+    var followTime = 0;
 
     for (var wi = 0; wi < data.objects.length; wi++) {
       var w = data.objects[wi];
@@ -350,27 +366,70 @@
       }
     }
 
+    // SkeletonUtils-style clone for a parsed GLTF scene: a plain Object3D
+    // clone shares the skeleton's bones between all copies, so every animal
+    // would move with every other. Re-link the cloned bones to a fresh
+    // Skeleton (bind matrices and inverses are shared, they never change).
+    function cloneSkinned(source) {
+      var sourceLookup = new Map();
+      var cloneLookup = new Map();
+      var clone = source.clone(true);
+      (function parallel(a, b) {
+        sourceLookup.set(b, a);
+        cloneLookup.set(a, b);
+        for (var i = 0; i < a.children.length; i++) parallel(a.children[i], b.children[i]);
+      })(source, clone);
+
+      var boneClones = new Map();
+      source.traverse(function (n) {
+        if (!n.isSkinnedMesh) return;
+        var srcSkeleton = n.skeleton;
+        var bones = srcSkeleton.bones.map(function (b) { return cloneLookup.get(b); });
+        var c = cloneLookup.get(n);
+        var skeleton = new T.Skeleton(bones, srcSkeleton.boneInverses);
+        c.bind(skeleton, n.bindMatrix);
+        for (var i = 0; i < bones.length; i++) boneClones.set(srcSkeleton.bones[i], bones[i]);
+      });
+      return clone;
+    }
+
+    function boneMap(root) {
+      var bones = {};
+      root.traverse(function (n) {
+        if (n.isBone) bones[n.name] = n;
+      });
+      return bones;
+    }
+
     function addClones(part, placements, done) {
       var b64 = global.COZY_FARM_MODELS && global.COZY_FARM_MODELS[part];
       if (!b64) throw new Error('missing model ' + part);
-      var pending = placements.length;
+      var pending = 0;
       function one() {
         pending -= 1;
         if (pending === 0) done();
       }
-      for (var i = 0; i < placements.length; i++) {
-        (function (p, idx) {
-          loader.parse(base64ToArrayBuffer(b64), '', function (gltf) {
-            var root = gltf.scene;
+      // Parse once, clone per placement. Areas that need bones either way
+      // (windpump: a sub-node; pasture animals: a skeleton) take the clone
+      // path; the rest are a single mesh and still cheap.
+      loader.parse(base64ToArrayBuffer(b64), '', function (gltf) {
+        var template = gltf.scene;
+        var isAnimal = PASTURE_ANIMAL_PARTS[part] === true;
+        pending = placements.length;
+        for (var i = 0; i < placements.length; i++) {
+          (function (p, idx) {
+            var root = isAnimal ? cloneSkinned(template) : template.clone(true);
             root.position.set(p.x, p.y, p.z);
             root.rotation.set((p.rx || 0) * Math.PI / 180, (p.ry || 0) * Math.PI / 180,
               (p.rz || 0) * Math.PI / 180, 'XYZ');
             var s = p.s || 1;
             root.scale.set(s, s, s);
             root.userData.part = part;
+            root.updateMatrixWorld(true);
             root.traverse(function (n) {
               if (n.isMesh) {
                 n.material = createMaterial(n.isSkinnedMesh);
+                n.frustumCulled = false;
                 n.userData.part = part;
                 pickables.push({ object: n, part: part, instanced: false });
               }
@@ -383,17 +442,19 @@
                 if (n.name === 'fan-wheel' || n.name === 'wheel') wheel = n;
               });
               if (wheel) animated.push({ kind: 'windpump', object: wheel });
+            } else if (isAnimal) {
+              animalRoots.push({ part: part, root: root, placement: p });
             }
             one();
-          }, function (err) {
-            onError(part + ': ' + (err && err.message ? err.message : String(err)));
-            one();
-          });
-        })(placements[i], i);
-      }
+          })(placements[i], i);
+        }
+      }, function (err) {
+        onError(part + ': ' + (err && err.message ? err.message : String(err)));
+      });
     }
 
     function buildWorld(parsed, parsedLod) {
+      parsedScenes = parsed;
       var plan = MODEL.buildInstancingPlan(layout);
       var instanced = [];
       var cloned = [];
@@ -408,6 +469,7 @@
       function afterClones() {
         cloneGroups -= 1;
         if (cloneGroups > 0) return;
+        setupAnimals();
         setView('overview');
         onReady();
       }
@@ -418,6 +480,7 @@
           addInstanced(part, instanced[i].placements, parsed[part], parsedLod[part]);
         }
         if (cloned.length === 0) {
+          setupAnimals();
           setView('overview');
           onReady();
           return;
@@ -499,6 +562,150 @@
       pump();
     }
 
+    // ---------------- pasture animals ----------------
+
+    // World-space AABBs for obstacles inside the pastures. Local bounds come
+    // from the parsed model (Box3.setFromObject) and are rotated by the
+    // placement matrix (mirrored rx/rz included), which is accurate enough for
+    // the 0.25 m navigation grid.
+    var parsedScenes = {};
+    function collectPastureObstacles() {
+      var out = [];
+      var nonObstacle = MODEL.PASTURE_NON_OBSTACLES;
+      var cache = {};
+      for (var i = 0; i < layout.length; i++) {
+        var p = layout[i];
+        if (nonObstacle[p.p]) continue;
+        if (MODEL.pastureIndexOf(MODEL.PASTURES, p.x, p.z) < 0) continue;
+        var scn = parsedScenes[p.p];
+        if (!scn) continue;
+        var c = cache[p.p];
+        if (!c) {
+          var box = new T.Box3().setFromObject(scn);
+          if (box.isEmpty()) { cache[p.p] = { empty: true }; continue; }
+          var corners = [];
+          for (var k = 0; k < 8; k++) {
+            corners.push(new T.Vector3(
+              k & 1 ? box.max.x : box.min.x,
+              k & 2 ? box.max.y : box.min.y,
+              k & 4 ? box.max.z : box.min.z));
+          }
+          c = cache[p.p] = { corners: corners };
+        }
+        if (c.empty) continue;
+        var m = placementMatrix(p, new T.Matrix4());
+        var mn = [Infinity, Infinity, Infinity];
+        var mx = [-Infinity, -Infinity, -Infinity];
+        for (var q = 0; q < c.corners.length; q++) {
+          var v = c.corners[q].clone().applyMatrix4(m);
+          mn[0] = Math.min(mn[0], v.x); mx[0] = Math.max(mx[0], v.x);
+          mn[1] = Math.min(mn[1], v.y); mx[1] = Math.max(mx[1], v.y);
+          mn[2] = Math.min(mn[2], v.z); mx[2] = Math.max(mx[2], v.z);
+        }
+        out.push({ kind: p.p, x0: mn[0], x1: mx[0], z0: mn[2], z1: mx[2] });
+      }
+      return out;
+    }
+
+    function setupAnimals() {
+      var A = global.CozyFarmAnimals;
+      if (!A || animalRoots.length === 0) return;
+      var obstacles = collectPastureObstacles();
+      // Only animals inside a pasture roam; the exterior ones keep their pose.
+      var layoutForHerd = [];
+      for (var i = 0; i < animalRoots.length; i++) {
+        var a = animalRoots[i];
+        layoutForHerd.push({ p: a.part, x: a.placement.x, y: a.placement.y, z: a.placement.z, ry: a.placement.ry, rx: a.placement.rx, rz: a.placement.rz, s: a.placement.s });
+      }
+      herd = A.createHerd(layoutForHerd, {
+        pastures: MODEL.PASTURES,
+        obstacles: obstacles,
+        seed: 20261216
+      });
+      // Pair each herd agent with its scene root, in the layout order the
+      // herd was built from. Agents only exist for animals inside a pasture;
+      // the pairing is by part + nearest original placement.
+      var used = {};
+      for (var h = 0; h < herd.agents.length; h++) {
+        var ag = herd.agents[h];
+        var best = -1, bestD = Infinity;
+        for (var j = 0; j < animalRoots.length; j++) {
+          var ar = animalRoots[j];
+          if (used[j] || ar.part !== ag.part) continue;
+          var d = Math.abs(ar.placement.x - ag.homeX) + Math.abs(ar.placement.z - ag.homeZ);
+          if (d < bestD) { bestD = d; best = j; }
+        }
+        if (best < 0) continue;
+        used[best] = true;
+        var root = animalRoots[best].root;
+        var bones = boneMap(root);
+        animalViews[h] = { root: root, bones: bones };
+        // the root's placement rotation becomes the agent's yaw; drive the
+        // root transform every frame from agent x/z/yaw instead
+        root.rotation.set(0, ag.yaw, 0);
+        root.userData.herdIndex = h;
+      }
+    }
+
+    function updateAnimals(dt, t) {
+      if (!herd) return;
+      var A = global.CozyFarmAnimals;
+      A.update(herd, dt, {
+        camera: { x: camera.position.x, y: camera.position.y, z: camera.position.z },
+        selectedPart: selectedPart
+      });
+      // Keep the camera eased on the focused animal while it moves.
+      if (followPart && followTime > 0) {
+        followTime -= dt;
+        var live = liveCentersForWord(followPart === 'farm-goat' ? 'goat' : followPart);
+        if (live && live.length) {
+          var pt = MODEL.nearestPoint(live, camera.position);
+          if (pt) goal.target.lerp(new T.Vector3(pt.x, pt.y, pt.z), Math.min(1, dt * 0.8));
+        }
+        if (followTime <= 0) followPart = null;
+      }
+      for (var h = 0; h < herd.agents.length; h++) {
+        var ag = herd.agents[h];
+        var view = animalViews[h];
+        if (!view) continue;
+        // react: turn the head towards the camera relative to the body
+        if (ag.state === 'react') {
+          var want = Math.atan2(camera.position.x - ag.x, camera.position.z - ag.z);
+          var dy = want - ag.yaw;
+          while (dy > Math.PI) dy -= Math.PI * 2;
+          while (dy < -Math.PI) dy += Math.PI * 2;
+          ag.reactYaw = dy;
+        } else {
+          ag.reactYaw = 0;
+        }
+        var pose = A.poseOf(ag, t);
+        var root = view.root;
+        root.position.set(ag.x, ag.baseY + pose.bobY, ag.z);
+        root.rotation.set(0, ag.yaw, 0);
+        root.updateMatrixWorld(true);
+        var bones = view.bones;
+        for (var name in pose.bones) {
+          var b = bones[name];
+          if (!b) continue;
+          // Bone nodes carry no rotation in the bind pose, so the pose delta
+          // is written directly (rotations are relative to the parent).
+          var r = pose.bones[name];
+          b.rotation.set(r[0], r[1], r[2]);
+        }
+      }
+    }
+
+    // Expose agent state for diagnostics/tests.
+    function animalStats() {
+      if (!herd) return null;
+      var out = [];
+      for (var h = 0; h < herd.agents.length; h++) {
+        var a = herd.agents[h];
+        out.push({ part: a.part, state: a.state, x: +a.x.toFixed(2), z: +a.z.toFixed(2), yaw: +a.yaw.toFixed(2) });
+      }
+      return out;
+    }
+
     // ---------------- interaction ----------------
 
     var pointer = { down: false, x: 0, y: 0, moved: 0, id: -1 };
@@ -566,6 +773,7 @@
       if (pointer.moved > 10) return;
       var part = pickAt(ev.clientX, ev.clientY);
       if (!part) return;
+      selectedPart = part;
       var wordId = MODEL.wordIdForPart(data, part);
       onPick(wordId, part);
     }
@@ -605,9 +813,42 @@
       goal.phi = next.phi;
     }
 
+    // Word centers for words that are also walking pasture animals are the
+    // herd's live positions, so the camera follows the animal it focused on
+    // and labels stay pinned to it.
+    var liveWords = { cow: true, sheep: true, goat: true };
+    function liveCenterForWord(wordId) {
+      if (!herd || !liveWords[wordId]) return null;
+      var part = wordId === 'goat' ? 'farm-goat' : wordId;
+      var cx = 0, cy = 0, cz = 0, n = 0;
+      for (var h = 0; h < herd.agents.length; h++) {
+        var ag = herd.agents[h];
+        if (ag.part !== part) continue;
+        cx += ag.x; cy += ag.baseY + 0.85; cz += ag.z; n++;
+      }
+      return n ? new T.Vector3(cx / n, cy / n, cz / n) : null;
+    }
+    function liveCentersForWord(wordId) {
+      if (!herd || !liveWords[wordId]) return null;
+      var part = wordId === 'goat' ? 'farm-goat' : wordId;
+      var out = [];
+      for (var h = 0; h < herd.agents.length; h++) {
+        var ag = herd.agents[h];
+        if (ag.part !== part) continue;
+        out.push(new T.Vector3(ag.x, ag.baseY + 0.85, ag.z));
+      }
+      return out.length ? out : null;
+    }
+
     function focusOnWord(wordId) {
-      var point = MODEL.nearestPoint(wordCenters[wordId], camera.position);
+      var live = liveCentersForWord(wordId);
+      var point = live ? MODEL.nearestPoint(live, camera.position)
+        : MODEL.nearestPoint(wordCenters[wordId].slice(), camera.position);
       if (!point) return;
+      var word = MODEL.wordForId(data, wordId);
+      if (word) selectedPart = word.part;
+      followPart = word && liveWords[word.id] ? word.part : null;
+      followTime = followPart ? 12 : 0;
       goal.target.set(point.x, point.y, point.z);
       goal.radius = 9;
     }
@@ -615,6 +856,7 @@
     function select(wordId) {
       var word = MODEL.wordForId(data, wordId);
       if (!word) return;
+      selectedPart = word.part;
       focusOnWord(wordId);
       onPick(wordId, word.part);
     }
@@ -636,7 +878,8 @@
       var v = new T.Vector3();
       for (var id in labelEls) {
         if (!Object.prototype.hasOwnProperty.call(labelEls, id)) continue;
-        var point = MODEL.nearestPoint(wordCenters[id], camera.position);
+        var centers = liveCentersForWord(id) || wordCenters[id];
+        var point = MODEL.nearestPoint(centers, camera.position);
         if (!point) { labelEls[id].style.display = 'none'; continue; }
         v.copy(point).project(camera);
         if (v.z > 1) { labelEls[id].style.display = 'none'; continue; }
@@ -658,6 +901,7 @@
       view.phi += (goal.phi - view.phi) * 0.12;
       applyCamera();
       updateLods();
+      updateAnimals(dt, t);
 
       for (var i = 0; i < animated.length; i++) {
         var a = animated[i];
@@ -756,6 +1000,7 @@
       setLabels: setLabels,
       resize: resize,
       stats: stats,
+      animalStats: animalStats,
       dispose: dispose
     };
   }

@@ -17,22 +17,11 @@ Builds the offline 3D bundle for `cozy_farm_english` from polyfork.dev's free
 npm --prefix tools/cozy-farm-assets install three@0.128.0
 ```
 
-The pasture animal variants need a second, modern three, because the kit's
-parametric `.mjs` modules import `three/addons/...`:
-
-```bash
-mkdir -p /tmp/cozy-gen && npm --prefix /tmp/cozy-gen install three@0.180.0
-ln -s /tmp/cozy-gen/node_modules tools/cozy-farm-assets/raw/node_modules
-```
-
-The symlink is what lets the modules resolve their own bare `three` import from
-`raw/kit/`. It lives under `raw/`, so it is git-ignored along with the modules.
-
 ## Build
 
 ```bash
 POLYFORK_API_KEY=... python3 tools/cozy-farm-assets/fetch_kit.py
-node    tools/cozy-farm-assets/make_animal_variants.mjs   # re-bake cow/goat/sheep
+node    tools/cozy-farm-assets/make_animals.mjs   # rebuild cow/goat/sheep as skinned models
 python3 tools/cozy-farm-assets/strip_glb.py
 node    tools/cozy-farm-assets/verify_glb.mjs
 python3 tools/cozy-farm-assets/build_layout.py
@@ -43,27 +32,32 @@ python3 tools/cozy-farm-assets/pack.py
 stores its value. `fetch_kit.py` fails loudly when the variable is missing rather
 than falling back to a partial download.
 
-`make_animal_variants.mjs` re-bakes the three pasture animals from the kit's
-parametric modules with tuned shape knobs, brightened zone palettes, and — for
-the goat — a post-bake horn reshape. It keeps the first-run originals in
-`raw/kit-orig/` as the reference for its own assertions. Run it before
-`strip_glb.py`: it overwrites `raw/kit/<part>.glb`.
+`make_animals.mjs` rebuilds the three pasture animals (cow, farm-goat, sheep) as
+rounder procedural meshes skinned to the kit's 26-bone skeleton. The kit's own
+variants are far too boxy (their torso cross-sections use a super-ellipse
+exponent of 2.15-2.8, which reads as a rounded square, and the knob ranges do
+not reach the cross-section); the kit's defaults stay in `raw/kit-orig/` as the
+reference for the size assertions. Run it before `strip_glb.py`: it overwrites
+`raw/kit/<part>.glb`.
 
-Two things about the variants are worth knowing before editing them:
+Things worth knowing before editing the animal builder:
 
-- **`palette` overrides must stay distinct per zone.** `reshape.mjs` selects a
-  part by its vertex colour, so giving two zones the same colour makes the
-  reshape move both. The script asserts this and fails rather than shipping a
-  mangled goat.
-- **`head` must stay at or below 1.1 on the cow.** At 1.12 the eye facets cross
-  a degeneracy threshold and the module re-triangulates them, adding 8
-  triangles.
+- **`make_animals.mjs` output must stay skinned.** `strip_glb.py` keeps the skin
+  for `cow` / `farm-goat` / `sheep` (see `KEEP_SKIN_PARTS`); the runtime clones
+  these three per placement and drives their bones (`assets/cozy-animals.js`).
+  Dropping the skin would freeze them again.
+- **Every vertex weight must sum to 1.** `AnimalBuilder.vertex` throws if a
+  weight spec resolves to zero bones, which is how a part silently detaches
+  from the skeleton. A cap weight function must be called at the cap centre.
+- **Torso patches are separate round decal shells**, not per-face paint: a
+  coarse torso grid turns a circle into rectangles, and the scene renders flat
+  shaded so soft per-vertex edges blur to squares.
 
 ### Test fixtures
 
 Two tests compare against a snapshot of an earlier pipeline stage, so both must
 be refreshed whenever the *input* to `strip_glb.py` changes — which is exactly
-what `make_animal_variants.mjs` does:
+what `make_animals.mjs` does:
 
 ```bash
 python3 tools/cozy-farm-assets/strip_glb.py --keep-skins   # -> raw/stripped.bak
@@ -91,12 +85,12 @@ Do not commit polyfork's `.mjs` modules or HD editions — they are outside CC B
   55 words; the 5 ground tiles have an empty `wordId`).
 - `placement-fixes.json` — optional, documented deltas to individual placements
   (max 20) when a baked GLB variant visibly clips.
-- `make_animal_variants.mjs` — re-bakes cow / goat / sheep from the kit's
-  parametric modules. Reads the `.mjs` sources from `raw/kit/`; ships only the
-  baked GLB.
-- `reshape.mjs` — post-bake local reshaping, used for the goat's horns because
-  the module's horn knob clamps at 0.75, which is still long enough to read as
-  a wild ibex. Selects a part by its palette colour and shortens it along its
-  own arc, keeping the cross-section.
+- `make_animals.mjs` — rebuilds cow / goat / sheep as rounded skinned meshes
+  (torso ellipses, swept limbs, decal patches, 26 bones). Ships only the GLBs.
+- `animal-kit.mjs` — the geometry/skinning helpers and the GLB writer used by
+  `make_animals.mjs`.
+- `rawfile/cozyfarm3d/assets/cozy-animals.js` (runtime, not build-time) — the
+  behaviour state machine (grazing, walking, browsing, hopping, drinking,
+  flocking, reacting to a tap) and the per-bone pose evaluator for those three.
 - `make_tile_lod.py` — resamples the 5 ground tiles into a low-poly LOD.
 - `raw/` — downloads and intermediates, git-ignored.

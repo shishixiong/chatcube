@@ -34,21 +34,25 @@ const total = plan.instanced.reduce((n, g) => n + g.placements.length, 0)
   + plan.cloned.reduce((n, g) => n + g.placements.length, 0);
 if (total !== 617) fail(`plan covers ${total} placements, expected 617`);
 
-// Nothing ships with skins any more, so only the windpump may be cloned.
+// Only declared CLONED_PARTS may be cloned. The three pasture animals keep a
+// skeleton now and are cloned so their bones can be driven per placement; the
+// windpump has a sub-node fan. Everything else is instanced.
 const cloned = new Set(plan.cloned.map((g) => g.part));
 for (const part of cloned) {
   if (!model.CLONED_PARTS.includes(part)) fail(`cloned part ${part} is not declared cloned`);
 }
-if (cloned.size !== 1 || !cloned.has('windpump-tower')) {
-  fail(`expected only windpump-tower cloned, got ${[...cloned].join(',')}`);
+const expectCloned = ['windpump-tower', 'cow', 'farm-goat', 'sheep'];
+if (cloned.size !== expectCloned.length) {
+  fail(`expected ${expectCloned.join(',')} cloned, got ${[...cloned].join(',')}`);
 }
+for (const part of expectCloned) if (!cloned.has(part)) fail(`${part} should be cloned`);
 
-// The animals and the farmer used to be cloned; they must now be instanced.
-const formerlySkinned = ['cow', 'farm-pig', 'sheep', 'farm-goat', 'chicken',
-  'farm-duck', 'farm-dog', 'farmer'];
+// The remaining formerly-skinned parts lost their skeletons and must still be
+// instanced (no per-placement objects).
+const stillInstanced = ['farm-pig', 'chicken', 'farm-duck', 'farm-dog', 'farmer'];
 const instancedParts = new Set(plan.instanced.map((g) => g.part));
-for (const part of formerlySkinned) {
-  if (!instancedParts.has(part)) fail(`${part} should be instanced now`);
+for (const part of stillInstanced) {
+  if (!instancedParts.has(part)) fail(`${part} should be instanced`);
   if (cloned.has(part)) fail(`${part} appears in both buckets`);
 }
 for (const p of instancedParts) if (cloned.has(p)) fail(`part ${p} appears in both buckets`);
@@ -154,6 +158,23 @@ model.LOD_CONFIG.switchIn = 0;
 if (model.lodForPlacement(cam(0.5), at(0), false) !== true) {
   fail('lowering switchOut must put every tile on the LOD');
 }
+
+// ---- pasture boxes ----
+const pastures = model.PASTURES;
+if (!Array.isArray(pastures) || pastures.length !== 2) fail('expected 2 pasture boxes');
+let inPasture = 0;
+for (const g of plan.cloned) {
+  if (!['cow', 'farm-goat', 'sheep'].includes(g.part)) continue;
+  for (const p of g.placements) {
+    const idx = model.pastureIndexOf(pastures, p.x, p.z);
+    if (idx >= 0) inPasture += 1;
+  }
+}
+if (inPasture !== 9) fail(`expected 9 pasture animals inside the roam boxes, got ${inPasture}`);
+for (const b of pastures) {
+  if (!(b.x0 < b.x1 && b.z0 < b.z1)) fail('pasture box has inverted bounds');
+}
+if (model.pastureIndexOf(pastures, 0, 0) !== -1) fail('the farm centre must not be inside a pasture');
 
 console.log(`SCENE MODEL OK ${plan.instanced.length} instanced / ${plan.cloned.length} cloned `
   + `/ 617 placements / mirrored wobble placements ${JSON.stringify(mirrored)} `

@@ -4,11 +4,39 @@
   'use strict';
 
   // Parts whose own nodes must stay addressable per placement, because the
-  // scene animates a sub-node (the windpump's fan wheel). Everything else is
-  // instanced. The kit ships animals and the farmer with skins, but their
-  // animation tracks were stripped, so they render as static meshes and are
+  // scene animates a sub-node (the windpump's fan wheel) or drives a skeleton
+  // (the three pasture animals, whose bones move them around). Everything else
+  // is instanced. chicken / duck / pig / dog / farmer lost their skins and are
   // instanced like any other part.
-  var CLONED_PARTS = ['windpump-tower'];
+  var CLONED_PARTS = ['windpump-tower', 'cow', 'farm-goat', 'sheep'];
+
+  // The two grass yards the pasture animals roam in. Boxes are the walkable
+  // interior, inset ~0.4 m from the fence lines / stable walls so an animal's
+  // body never overlaps a post. Derived from the official layout (fence run at
+  // z = 0 and z = 8 from x = -22 to -14; the yard around the open stable with
+  // its fence at z = -14 and x = 9).
+  var PASTURES = [
+    { id: 'north_yard', x0: -21.5, x1: -14.5, z0: 0.5, z1: 7.6 },
+    { id: 'stable_yard', x0: -1.6, x1: 8.7, z0: -20.2, z1: -14.5 }
+  ];
+
+  // Parts that do not block a walking animal inside a pasture: ground tiles,
+  // the animals themselves, and small birds / critters that scatter anyway.
+  var PASTURE_NON_OBSTACLES = {
+    'grass-ground-tile': true, 'stone-path-tile': true, 'dirt-ground-tile': true,
+    'tilled-soil-tile': true, 'plank-walkway-tile': true,
+    'cow': true, 'farm-goat': true, 'sheep': true, 'farm-pig': true,
+    'chicken': true, 'farm-duck': true, 'farm-dog': true, 'farmer': true,
+    'mushroom-cluster': true, 'flower-bed': true
+  };
+
+  function pastureIndexOf(pastures, x, z) {
+    for (var i = 0; i < pastures.length; i++) {
+      var b = pastures[i];
+      if (x >= b.x0 - 0.9 && x <= b.x1 + 0.9 && z >= b.z0 - 0.9 && z <= b.z1 + 0.9) return i;
+    }
+    return -1;
+  }
 
   // Parts rocked as a whole by the render loop. Instanced parts animate by
   // rewriting their instance matrices, so they stay in the instanced bucket.
@@ -133,6 +161,9 @@
 
   var api = {
     CLONED_PARTS: CLONED_PARTS,
+    PASTURES: PASTURES,
+    PASTURE_NON_OBSTACLES: PASTURE_NON_OBSTACLES,
+    pastureIndexOf: pastureIndexOf,
     WOBBLE_PARTS: WOBBLE_PARTS,
     LOD_PARTS: LOD_PARTS,
     LOD_CONFIG: LOD_CONFIG,

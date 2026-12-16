@@ -43,6 +43,13 @@ TYPE_COUNT = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4, 'MAT4': 16}
 SKINNED_PARTS = {'cow', 'farm-pig', 'sheep', 'farm-goat', 'chicken', 'farm-duck',
                  'farm-dog', 'farmer'}
 
+# The three pasture animals keep their skeleton: the scene drives their bones at
+# runtime (grazing, walking, idle tail/ear motion). Their meshes are still
+# welded and lose NORMAL/animations; only skins, JOINTS_0/WEIGHTS_0 and node
+# hierarchy survive. They are parsed once and cloned per placement by the
+# loader, unlike the other animals which are baked flat and instanced.
+KEEP_SKIN_PARTS = {'cow', 'farm-goat', 'sheep'}
+
 
 def read_glb(path: Path):
     data = path.read_bytes()
@@ -248,19 +255,27 @@ def write_glb(path: Path, doc: dict, bin_chunk: bytes) -> None:
 
 def assert_stripped(path: Path) -> None:
     doc, _ = read_glb(path)
+    keep_skin = path.stem in KEEP_SKIN_PARTS
     if 'animations' in doc:
         raise ValueError(f'{path.name}: animations survived')
-    if 'skins' in doc:
+    if not keep_skin and 'skins' in doc:
         raise ValueError(f'{path.name}: skins survived')
+    if keep_skin and 'skins' not in doc:
+        raise ValueError(f'{path.name}: skeleton was dropped although the part animates')
     for node in doc.get('nodes', []):
-        if 'skin' in node:
+        if not keep_skin and 'skin' in node:
             raise ValueError(f'{path.name}: a node still references a skin')
     for mesh in doc.get('meshes', []):
         for prim in mesh.get('primitives', []):
             attrs = prim.get('attributes', {})
-            for name in ('NORMAL', 'JOINTS_0', 'WEIGHTS_0'):
+            names = ('NORMAL',) if keep_skin else ('NORMAL', 'JOINTS_0', 'WEIGHTS_0')
+            for name in names:
                 if name in attrs:
                     raise ValueError(f'{path.name}: {name} survived')
+            if keep_skin:
+                for name in ('JOINTS_0', 'WEIGHTS_0'):
+                    if name not in attrs:
+                        raise ValueError(f'{path.name}: {name} missing on a skinned part')
             if 'indices' not in prim:
                 raise ValueError(f'{path.name}: primitive was not indexed by the weld')
             index_acc = doc['accessors'][prim['indices']]
@@ -304,7 +319,7 @@ def main() -> int:
     for path in files:
         before = path.stat().st_size
         doc, bin_chunk = read_glb(path)
-        stripped, new_bin = strip(doc, bin_chunk)
+        stripped, new_bin = strip(doc, bin_chunk, keep_skins=path.stem in KEEP_SKIN_PARTS)
         dest = OUT / path.name
         write_glb(dest, stripped, new_bin)
         assert_stripped(dest)

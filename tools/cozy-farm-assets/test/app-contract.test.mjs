@@ -83,9 +83,14 @@ if (app.parseDiscovered('{"a":1}').length !== 0) fail('parseDiscovered must reje
 const html = fs.readFileSync(path.join(base, 'index.html'), 'utf8');
 for (const script of ['vendor/three.min.js', 'vendor/GLTFLoader.js', 'assets/models-manifest.js',
   'assets/cozy-layout.js', 'assets/cozy-data.js', 'assets/cozy-model.js',
-  'assets/cozy-scene.js', 'assets/cozy-app.js']) {
+  'assets/cozy-animals.js', 'assets/cozy-scene.js', 'assets/cozy-app.js']) {
   if (!html.includes(script)) fail(`index.html does not load ${script}`);
 }
+// cozy-animals.js must load before cozy-scene.js (the scene calls into it).
+if (html.indexOf('assets/cozy-animals.js') > html.indexOf('assets/cozy-scene.js')) {
+  fail('cozy-animals.js must be loaded before cozy-scene.js');
+}
+if (!/animalStats/.test(appSrc)) fail('CozyFarmApp must expose animalStats for diagnostics');
 if (!html.includes('polyfork.dev/kit/cozy-farm-cc979f')) fail('index.html lacks the CC BY credit link');
 
 console.log('APP CONTRACT OK');
