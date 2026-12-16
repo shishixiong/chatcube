@@ -16,6 +16,7 @@ import { validateRoomEnglishArgs } from '../utils/RoomEnglishValidation'
 import { validateCityEnglishArgs } from '../utils/CityEnglishValidation'
 import { validateMusicEarArgs } from '../utils/MusicEarValidation'
 import { validateChainFactoryArgs, ChainFactoryArgsValidation } from '../utils/ChainFactoryValidation'
+import { validateWhackAMoleArgs } from '../utils/WhackAMoleValidation'
 import { validateFarmEnglishArgs } from '../utils/FarmEnglishValidation'
 import { validateAirportEnglishArgs } from '../utils/AirportEnglishValidation'
 import { validateChristmasEnglishArgs } from '../utils/ChristmasEnglishValidation'
@@ -68,6 +69,8 @@ import {
   isMusicEarFunctionName,
   isChainFactoryFunctionName,
   CHAIN_FACTORY_TOOL_ID,
+  isWhackAMoleFunctionName,
+  WHACK_A_MOLE_TOOL_ID,
   isHanziCardFunctionName,
   isPinyinCardFunctionName,
   isPictureTalkFunctionName,
@@ -3938,6 +3941,92 @@ export class ToolExecutionService {
     )
   }
 
+  // whack_a_mole 特殊路径: 挂起等待 WhackAMoleCard 回答。
+  // 地鼠刷新与计分由卡片内部运行（镜像 snake_game 模式, 无 handler 注入）;
+  // handler 只做难度规范化 + pending 等待 + 星星记录。
+  private async handleWhackAMole(toolCall: ToolCall, context: ToolExecutionContext): Promise<ToolResult> {
+    toolCall.toolId = WHACK_A_MOLE_TOOL_ID
+    if (toolCall.displayName.trim() === '') {
+      toolCall.displayName = '开心打地鼠'
+    }
+    toolCall.sourceType = ToolSourceType.BUILTIN
+    if (toolCall.sourceLabel.trim() === '') {
+      toolCall.sourceLabel = '内置工具'
+    }
+    toolCall.permissionLevel = ToolPermissionLevel.READ
+
+    const validation = validateWhackAMoleArgs(toolCall.arguments)
+    if (!validation.ok) {
+      toolCall.approvalState = 'denied'
+      return new ToolResult(
+        toolCall.id,
+        JSON.stringify({ error: 'validation_failed', message: validation.error, should_retry: true }),
+        true,
+        toolCall.displayName,
+        toolCall.sourceLabel
+      )
+    }
+    toolCall.arguments = JSON.stringify({ difficulty: validation.difficulty })
+
+    toolCall.approvalState = 'pending'
+    this.recordLedgerServed('whack_a_mole', toolCall, context)
+
+    let answerJson: string | null = null
+    try {
+      answerJson = await new Promise<string | null>((resolve) => {
+        const existing = this.pendingAnswers.get(toolCall.id)
+        if (existing !== undefined) {
+          existing.resolve(null)
+          this.pendingAnswers.delete(toolCall.id)
+        }
+        const snapshot = this.buildAskUserSnapshot(toolCall, context)
+        snapshot.kind = PendingToolInteractionKind.ASK_USER
+        snapshot.toolId = WHACK_A_MOLE_TOOL_ID
+        this.pendingAnswers.set(toolCall.id, new PendingToolAnswerRuntime(snapshot, resolve))
+        this.publishPendingInteractionChanged()
+      })
+    } catch (error) {
+      console.error('ToolExecutionService', `whack_a_mole answer callback failed: ${JSON.stringify(error)}`)
+      toolCall.approvalState = 'denied'
+      return new ToolResult(
+        toolCall.id,
+        JSON.stringify({ error: `whack_a_mole 失败: ${JSON.stringify(error)}`, cancelled: true }),
+        true,
+        toolCall.displayName,
+        toolCall.sourceLabel
+      )
+    }
+
+    if (this.isCancelled()) {
+      console.info('ToolExecutionService', 'whack_a_mole cancelled by external stop')
+      toolCall.approvalState = 'denied'
+      return this.buildCancelledResult(toolCall, toolCall.displayName, toolCall.sourceLabel)
+    }
+
+    if (answerJson === null) {
+      toolCall.approvalState = 'denied'
+      return new ToolResult(
+        toolCall.id,
+        JSON.stringify({ cancelled: true, error: '小朋友未完成开心打地鼠' }),
+        true,
+        toolCall.displayName,
+        toolCall.sourceLabel
+      )
+    }
+
+    toolCall.approvalState = 'answered'
+    toolCall.approvalReason = answerJson
+    console.info('ToolExecutionService', `whack_a_mole answered: ${toolCall.id}`)
+    this.recordStarEvent('whack_a_mole', toolCall, context, answerJson)
+    return new ToolResult(
+      toolCall.id,
+      answerJson,
+      false,
+      toolCall.displayName,
+      toolCall.sourceLabel
+    )
+  }
+
   // snake_game 特殊路径: 挂起等待 SnakeCard 回答。
   // 棋局由卡片内部运行（镜像 number_puzzle 模式, 无 handler 注入）;
   // handler 只做难度规范化 + pending 等待 + 星星记录。
@@ -4430,6 +4519,12 @@ export class ToolExecutionService {
     }
     if (isChainFactoryFunctionName(normalizedFunctionName)) {
       return await this.handleChainFactory(toolCall, context)
+    }
+
+    // === whack_a_mole 特殊路径 ===
+    // 打地鼠互动工具, 由 WhackAMoleCard 收集一局的得分结果。
+    if (isWhackAMoleFunctionName(normalizedFunctionName)) {
+      return await this.handleWhackAMole(toolCall, context)
     }
 
     // === hanzi_card 特殊路径 ===

@@ -93,14 +93,14 @@ export const KIDS_SUBJECTS: KidsSubjectItem[] = [
     assistantId: 'kids_games',
     label: '小游戏',
     teacher: '小星游戏老师',
-    subtitle: '华容道 · 迷宫 · 数独',
+    subtitle: '华容道 · 迷宫 · 打地鼠',
     iconPath: 'kids/games.svg',
     color: KIDS_GAMES,
     ink: KIDS_GAMES_INK,
     countUnit: '局',
     dailyLimit: 20,
-    startPrompt: '我想玩益智游戏：华容道、走迷宫、数独、连一连、分类都可以，请换着花样开始一局吧',
-    activityTypes: ['number_puzzle', 'maze', 'sudoku', 'matching_pairs', 'memory_match', 'categorization', 'snake_game']
+    startPrompt: '我想玩益智游戏：打地鼠、华容道、走迷宫、数独、连一连、分类都可以，请换着花样开始一局吧',
+    activityTypes: ['number_puzzle', 'maze', 'sudoku', 'matching_pairs', 'memory_match', 'categorization', 'snake_game', 'whack_a_mole']
   }
 ]
 

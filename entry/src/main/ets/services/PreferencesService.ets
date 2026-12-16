@@ -95,6 +95,11 @@ export class PreferenceKeys {
   // 贪吃蛇最佳得分 (按难度区分: snake_best_score_1..3)
   static readonly SNAKE_BEST_SCORE_PREFIX: string = 'snake_best_score_'
 
+  // 开心打地鼠最佳得分 (按难度区分: whack_a_mole_best_score_1..3)
+  static readonly WHACK_A_MOLE_BEST_SCORE_PREFIX: string = 'whack_a_mole_best_score_'
+  // 开心打地鼠排行榜 (JSON 数组: {name,score,difficulty,maxCombo,date,createdAt}, 每难度前 5)
+  static readonly WHACK_A_MOLE_LEADERBOARD: string = 'whack_a_mole_leaderboard'
+
   // 速度王: 任意完成的最快用时; 全对王: correct===total 时的最快用时
   static readonly CATEGORIZATION_BEST_TIME_PREFIX: string = 'categorization_best_time_'
   static readonly CATEGORIZATION_BEST_PERFECT_PREFIX: string = 'categorization_best_perfect_'

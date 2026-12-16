@@ -73,6 +73,10 @@ export const NUMBER_BLOCKS_TOOL_ID: string = 'number_blocks'
 // 工厂预置大半机关链, 孩子只补 2-4 个缺口; 按下开始看球按他想的路线跑完。
 // 离散格子确定性递推（非物理引擎）—— 5-8 岁建立因果模型需要「同一摆法永远同一结果」。
 export const CHAIN_FACTORY_TOOL_ID: string = 'chain_factory'
+// 开心打地鼠（2026-12-15）：专注力 / 反应力小游戏, kids_games 专属。
+// 3×3 洞 40-50 秒限时, 打中得分 + 连击奖励 + 彩虹地鼠触发欢乐时间; 小刺猬不能点。
+// 参考 ~/mygame/dishu/打地鼠.html 的机制, UI 为 5-8 岁重新设计。
+export const WHACK_A_MOLE_TOOL_ID: string = 'whack_a_mole'
 
 
 export function normalizeToolFunctionName(raw: string): string {
@@ -270,6 +274,14 @@ export function isChainFactoryFunctionName(functionName: string): boolean {
   return normalizeToolFunctionName(functionName) === CHAIN_FACTORY_TOOL_ID
 }
 
+export function isWhackAMoleFunctionName(functionName: string): boolean {
+  const normalized = normalizeToolFunctionName(functionName)
+  return normalized === WHACK_A_MOLE_TOOL_ID ||
+    normalized === 'whack_a_mole_game' ||
+    normalized === 'whackamole' ||
+    normalized === 'mole_game'
+}
+
 export function isHuarongdaoFunctionName(functionName: string): boolean {
   return normalizeToolFunctionName(functionName) === HUARONGDAO_TOOL_ID
 }
@@ -354,7 +366,8 @@ export function isInteractiveQuizFunctionName(functionName: string): boolean {
     isChristmasEnglishFunctionName(functionName) ||
     isCozyFarmEnglishFunctionName(functionName) ||
     isConstructionSiteEnglishFunctionName(functionName) ||
-    isNumberBlocksFunctionName(functionName)
+    isNumberBlocksFunctionName(functionName) ||
+    isWhackAMoleFunctionName(functionName)
 }
 
 

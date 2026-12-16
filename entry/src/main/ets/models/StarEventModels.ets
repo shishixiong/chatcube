@@ -7,7 +7,7 @@
  * - 读取: ChatPage 标题栏菜单项 / TodayStarDetailSheet
  */
 
-export type StarActivityType = 'math_quiz' | 'english_quiz' | 'number_puzzle' | 'handwriting_practice' | 'categorization' | 'maze' | 'sudoku' | 'picture_vocab' | 'listening_quiz' | 'pinyin_quiz' | 'matching_pairs' | 'memory_match' | 'snake_game' | 'music_ear' | 'chat_correct' | 'hanzi_card' | 'pinyin_card' | 'picture_talk' | 'chinese_quiz' | 'map_card' | 'map_quiz' | 'map_puzzle' | 'vertical_math' | 'chain_factory'
+export type StarActivityType = 'math_quiz' | 'english_quiz' | 'number_puzzle' | 'handwriting_practice' | 'categorization' | 'maze' | 'sudoku' | 'picture_vocab' | 'listening_quiz' | 'pinyin_quiz' | 'matching_pairs' | 'memory_match' | 'snake_game' | 'music_ear' | 'chat_correct' | 'hanzi_card' | 'pinyin_card' | 'picture_talk' | 'chinese_quiz' | 'map_card' | 'map_quiz' | 'map_puzzle' | 'vertical_math' | 'chain_factory' | 'whack_a_mole'
 
 export interface StarEventInsert {
   createdAt: number
@@ -60,6 +60,7 @@ export interface TodayStarSummaryByType {
   map_puzzle: StarTypeBucket
   vertical_math: StarTypeBucket
   chain_factory: StarTypeBucket
+  whack_a_mole: StarTypeBucket
 }
 
 export interface TodayStarSummary {
@@ -106,7 +107,8 @@ export function createEmptyTodayStarSummary(): TodayStarSummary {
     map_quiz: createEmptyBucket(),
     map_puzzle: createEmptyBucket(),
     vertical_math: createEmptyBucket(),
-    chain_factory: createEmptyBucket()
+    chain_factory: createEmptyBucket(),
+    whack_a_mole: createEmptyBucket()
   }
   return { total: 0, byType: byType }
 }
@@ -144,6 +146,7 @@ export interface StarActivityMetaMap {
   map_puzzle: StarActivityMeta
   vertical_math: StarActivityMeta
   chain_factory: StarActivityMeta
+  whack_a_mole: StarActivityMeta
 }
 
 const META_MATH: StarActivityMeta = {
@@ -307,6 +310,13 @@ const META_CHAIN_FACTORY: StarActivityMeta = {
   grantedHint: '工厂跑通了',
   unit: '局'
 }
+const META_WHACK_A_MOLE: StarActivityMeta = {
+  emoji: '🐹',
+  shortLabel: '打地鼠',
+  longLabel: '开心打地鼠',
+  grantedHint: '打完一局打地鼠',
+  unit: '局'
+}
 const META_VERTICAL_MATH: StarActivityMeta = {
   emoji: '📐',
   shortLabel: '竖式',
@@ -339,11 +349,12 @@ const metaRecord: StarActivityMetaMap = {
   map_quiz: META_MAP_QUIZ,
   map_puzzle: META_MAP_PUZZLE,
   vertical_math: META_VERTICAL_MATH,
-  chain_factory: META_CHAIN_FACTORY
+  chain_factory: META_CHAIN_FACTORY,
+  whack_a_mole: META_WHACK_A_MOLE
 }
 export const STAR_ACTIVITY_META: StarActivityMetaMap = metaRecord
 
-const activityTypes: StarActivityType[] = ['math_quiz', 'english_quiz', 'number_puzzle', 'handwriting_practice', 'categorization', 'maze', 'sudoku', 'picture_vocab', 'listening_quiz', 'pinyin_quiz', 'matching_pairs', 'memory_match', 'snake_game', 'music_ear', 'chat_correct', 'hanzi_card', 'pinyin_card', 'picture_talk', 'chinese_quiz', 'map_card', 'map_quiz', 'map_puzzle', 'vertical_math', 'chain_factory']
+const activityTypes: StarActivityType[] = ['math_quiz', 'english_quiz', 'number_puzzle', 'handwriting_practice', 'categorization', 'maze', 'sudoku', 'picture_vocab', 'listening_quiz', 'pinyin_quiz', 'matching_pairs', 'memory_match', 'snake_game', 'music_ear', 'chat_correct', 'hanzi_card', 'pinyin_card', 'picture_talk', 'chinese_quiz', 'map_card', 'map_quiz', 'map_puzzle', 'vertical_math', 'chain_factory', 'whack_a_mole']
 export const STAR_ACTIVITY_TYPES: StarActivityType[] = activityTypes
 
 export function getBucketFromSummary(summary: TodayStarSummary, type: StarActivityType): StarTypeBucket {
@@ -417,6 +428,9 @@ export function getBucketFromSummary(summary: TodayStarSummary, type: StarActivi
   if (type === 'chain_factory') {
     return byType.chain_factory
   }
+  if (type === 'whack_a_mole') {
+    return byType.whack_a_mole
+  }
   return byType.number_puzzle
 }
 
@@ -489,6 +503,9 @@ export function getActivityMeta(type: StarActivityType): StarActivityMeta {
   }
   if (type === 'chain_factory') {
     return META_CHAIN_FACTORY
+  }
+  if (type === 'whack_a_mole') {
+    return META_WHACK_A_MOLE
   }
   return META_PUZZLE
 }
@@ -566,6 +583,9 @@ export function getActivitySymbol(type: StarActivityType): Resource {
   }
   if (type === 'chain_factory') {
     return $r('sys.symbol.checkmark_square_on_square')
+  }
+  if (type === 'whack_a_mole') {
+    return $r('sys.symbol.dot_grid_2x2')
   }
   return $r('sys.symbol.lightbulb')
 }

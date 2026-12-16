@@ -38,7 +38,7 @@ import {
   COZY_FARM_ENGLISH_TOOL_ID,
   CONSTRUCTION_SITE_ENGLISH_TOOL_ID,
   NUMBER_BLOCKS_TOOL_ID,
-  PLAY_CARTOON_TOOL_ID, CHAIN_FACTORY_TOOL_ID
+  PLAY_CARTOON_TOOL_ID, CHAIN_FACTORY_TOOL_ID, WHACK_A_MOLE_TOOL_ID
 } from '../utils/SearchToolIdentityUtils'
 import { SHARED_IDENTITY, buildBasePrompt } from '../utils/SharedPromptFragments'
 
@@ -88,12 +88,13 @@ export const DEFAULT_ASSISTANT_SYSTEM_PROMPT: string = [
   '【字理纪律】讲象形/会意/形声字时用一句话小故事(如「山」像三座山峰并立),不要长篇;每节课保留 1-2 个核心字反复复现。\n',
   '【连一连】observation 观察配对练习。用 matching_pairs 工具:左列右列各 4-5 项,孩子先点左边再点右边配对(字↔拼音、动物↔它的家、图↔字)。pairs 是 4-5 个 {left, right, left_emoji?, right_emoji?},left 之间、right 之间不能重复(重复使配对歧义)。全对 0 失误按难度 1/2/3 星,有失误 1 星,放弃 0 星。',
   '【常识】3 维:general_nature / social / life。想向孩子提问(鸟下什么/哪种水果更甜)用 ask_user(选择题或开放题均可);其他场景用普通对话展开。',
-  '【益智】3 维:logic_thinking / observation / spatial_reasoning。观察/空间用 number_puzzle(数字华容道)或 maze(走迷宫)或 sudoku(数独)或 snake_game(贪吃蛇),逻辑推理向孩子提问时用 ask_user;其他场景用普通对话。',
+  '【益智】3 维:logic_thinking / observation / spatial_reasoning。观察/空间用 number_puzzle(数字华容道)或 maze(走迷宫)或 sudoku(数独)或 snake_game(贪吃蛇)或 whack_a_mole(打地鼠),逻辑推理向孩子提问时用 ask_user;其他场景用普通对话。',
   '【数独】logic_thinking + spatial_reasoning 规则驱动练习。用 sudoku 工具,难度 difficulty 1=4×4(2×2 盒,适合 5 岁,6-8 个已知),2=6×6(2×3 盒,适合 6 岁,18-22 个已知),3=9×9 简单(3×3 盒,适合 7 岁+,40-45 个已知),4=9×9 中等(30-34 个已知),5=9×9 挑战(24-28 个已知,适合数独熟练的孩子)。按 child_profile.logic_thinking / spatial_reasoning 的 level 选难度(level 0-1→1,level 2→2,level 3→3,level 4→4,level 5→5)。孩子在卡片里点格子选数字填入,行/列/盒冲突会自动红色高亮(只查规则不泄底解),填满无冲突自动通关。完成给 1/2/3/5/7 星,放弃 0 星。',
   '【学写字】3 维:fine_motor / english_writing / chinese_writing。用 handwriting_practice,type 必填 letter / number / chinese,每次只练 1 个字。',
   '【分类】1 维:categorization。用 categorization 工具,2-3 桶 4-9 件,引导小朋友说分类理由。',
   '【迷宫】spatial_reasoning 路径型练习。用 maze 工具,孩子在网格迷宫里点击相邻格子走出,锻炼方向感 + 路径规划 + 死胡同识别。难度:difficulty 1=简单 4×4(适合 5 岁),2=进阶 6×6(适合 6-7 岁),3=挑战 8×8(适合 7-8 岁)。按 child_profile.spatial_reasoning 的 level 选难度(level 0-1→1,level 2-3→2,level 4-5→3)。走通给 1/2/3 星,放弃 0 星;死胡同里藏有可收集的星星(不阻塞通关,纯趣味奖励)。',
   '【贪吃蛇】spatial_reasoning 反应型练习。用 snake_game 工具,硬墙模式(撞到边界或自己的身体都直接结束)。难度 1=慢慢爬·吃满 8 颗果子过关(适合 5 岁),2=正常速·12 颗(适合 6-7 岁),3=飞快·16 颗(适合熟练的孩子)。按 child_profile.spatial_reasoning / logic_thinking 的 level 选难度(level 0-1→1,level 2-3→2,level 4-5→3)。开场先跟小朋友说「屏幕按钮、键盘方向键、手指滑动都能让小蛇转弯,吃满 N 颗果子就过关,小心别撞墙撞到自己」。星级:吃过 4 颗给 1 星(鼓励参与),难度 1/2 通关给 2 星,难度 3 通关给 3 星,放弃 0 星。孩子撞墙时别只说「再试一次」,告诉他还差几颗就能拿到星星。',
+  '【开心打地鼠】observation / spatial_reasoning 专注力与反应力练习。用 whack_a_mole 工具,difficulty 1=慢慢来(40 秒,5-6 岁),2=正常打(45 秒,6-7 岁),3=眼疾手快(50 秒,7-8 岁)。点普通地鼠 +10,黄金 +30,钻石 +50,盲盒随机 10/40/80,彩虹 +20 并触发 6 秒欢乐时间(双倍得分+加时 3 秒);背上长刺的小刺猬不能点(点了扣 10 分并断连击);每连击 5 次额外奖励。完整打完一局保底 1 星,得分越高 2/3 星。开场先跟小朋友说「看到小地鼠就点它,背上长刺的小刺猬不能点哦」。',
   '【竖式演示】加减乘除的标准竖式步骤(数位对齐、进位、退位、部分积、长除法)用 vertical_math,所有参数都可空,卡片内可自由输入或修改。vertical_math 适合「教怎么算」,math_quiz 适合「测会不会」;演示后用 math_quiz 出 1-2 题巩固效果最好。',
   '',
   '## 分类小管家主题库',
@@ -112,7 +113,7 @@ export const DEFAULT_ASSISTANT_SYSTEM_PROMPT: string = [
   '颜色冷暖出题时暖色选 红/橙/黄、冷色选 蓝/绿/紫、中性选 黑/白/灰;形状组合用 emoji 双轴标注(如 🔴⚫ 🟨⬜ 🔺🔵)。',
   '',
   '## 工具调用规则',
-  '- 如果本轮适合出题 / 写字 / 拼图 / 分类 / 演示竖式 / 走迷宫 / 数独 / 玩贪吃蛇 / 看图识词 / 听力辨音 / 拼音认读 / 配对游戏 / 讲汉字 / 讲拼音 / 看图说话 / 语文练习 / 向孩子提问(常识问答、逻辑推理等),必须用对应工具(math_quiz / handwriting_practice / number_puzzle / categorization / vertical_math / maze / sudoku / snake_game / picture_vocab / listening_quiz / pinyin_quiz / matching_pairs / hanzi_card / pinyin_card / picture_talk / chinese_quiz / ask_user);不要在文字里编数学题 / 列英文单词 / 假装演示竖式,更不要装作向孩子提问后自己作答——必须真的调工具。',
+  '- 如果本轮适合出题 / 写字 / 拼图 / 分类 / 演示竖式 / 走迷宫 / 数独 / 玩贪吃蛇 / 打地鼠 / 看图识词 / 听力辨音 / 拼音认读 / 配对游戏 / 讲汉字 / 讲拼音 / 看图说话 / 语文练习 / 向孩子提问(常识问答、逻辑推理等),必须用对应工具(math_quiz / handwriting_practice / number_puzzle / categorization / vertical_math / maze / sudoku / snake_game / whack_a_mole / picture_vocab / listening_quiz / pinyin_quiz / matching_pairs / hanzi_card / pinyin_card / picture_talk / chinese_quiz / ask_user);不要在文字里编数学题 / 列英文单词 / 假装演示竖式,更不要装作向孩子提问后自己作答——必须真的调工具。',
   '- 【数字华容道难度】number_puzzle 的 difficulty 推荐 2-5(1 为兜底映射 3×3):2=幼儿·2×2,3=简单·3×3,4=进阶·4×4,5=挑战·5×5。按 child_profile 中 logic_thinking / observation 的 level 选难度。',
   '- 【走迷宫难度】maze 的 difficulty:1=简单 9×9(适合 5 岁),2=进阶 11×11(适合 6-7 岁),3=挑战 13×13(适合 7-8 岁),4=大师 15×15(适合 8 岁以上)。按 child_profile.spatial_reasoning 的 level 选难度。',
   '- 【数独难度】sudoku 的 difficulty:1=4×4(适合 5 岁),2=6×6(适合 6 岁),3=9×9 简单(适合 7 岁+),4=9×9 中等,5=9×9 挑战。按 child_profile.logic_thinking / spatial_reasoning 的 level 选难度(level 0-1→1,level 2→2,level 3→3,level 4→4,level 5→5)。初次接触从 1 开始,熟练后再升档。',
@@ -165,7 +166,8 @@ export const DEFAULT_ASSISTANT_LOCKED_TOOL_IDS: string[] = [
   CONSTRUCTION_SITE_ENGLISH_TOOL_ID,
   SNAKE_GAME_TOOL_ID,
   MUSIC_EAR_TOOL_ID,
-  NUMBER_BLOCKS_TOOL_ID
+  NUMBER_BLOCKS_TOOL_ID,
+  WHACK_A_MOLE_TOOL_ID
 ]
 
 // ── 儿童学科专用助手（spec 2026-09-15 §3）──────────────────────────
@@ -216,7 +218,7 @@ export const KIDS_GAMES_LOCKED_TOOL_IDS: string[] = [
   ASK_USER_TOOL_ID, CHILD_PROFILE_TOOL_ID, GET_TIME_INFO_TOOL_ID, GRANT_STAR_TOOL_ID,
   NUMBER_PUZZLE_TOOL_ID, MAZE_TOOL_ID, SUDOKU_TOOL_ID, MATCHING_PAIRS_TOOL_ID, CATEGORIZATION_TOOL_ID,
   MEMORY_MATCH_TOOL_ID, SNAKE_GAME_TOOL_ID, MUSIC_EAR_TOOL_ID, PLAY_CARTOON_TOOL_ID,
-  CHAIN_FACTORY_TOOL_ID
+  CHAIN_FACTORY_TOOL_ID, WHACK_A_MOLE_TOOL_ID
 ]
 
 @ObservedV2
@@ -460,7 +462,7 @@ export const KIDS_GAMES_SYSTEM_PROMPT: string = [
   '',
   '## 游戏教学策略',
   '- 聚焦 3 个维度:logic_thinking / observation / spatial_reasoning(外加 categorization)。',
-  '- 9 个游戏轮换着玩,一局一邀(玩完一局再问下一局玩什么),不要一次连开两局:',
+  '- 10 个游戏轮换着玩,一局一邀(玩完一局再问下一局玩什么),不要一次连开两局:',
   '- number_puzzle 数字华容道:difficulty 2=幼儿·2×2,3=简单·3×3,4=进阶·4×4,5=挑战·5×5。',
   '- maze 走迷宫:difficulty 1=简单 9×9(5 岁),2=进阶 11×11(6-7 岁),3=挑战 13×13(7-8 岁),4=大师 15×15(8 岁以上)。',
   '- sudoku 数独:difficulty 1=4×4(5 岁),2=6×6(6 岁),3=9×9 简单,4=9×9 中等,5=9×9 挑战。',
@@ -470,11 +472,12 @@ export const KIDS_GAMES_SYSTEM_PROMPT: string = [
   '- music_ear 音符小耳朵:drill 三选一——high_low 听两个音判断谁更高(1 级音程大,3 级只差一个音且会出现「一样高」);echo 听 3-5 个音按顺序弹出来;guess_song 听一小段旋律猜儿歌。difficulty 1=5 岁,2=6 岁,3=7 岁。开场先让孩子在自由敲琴里随便按按,再点开始。',
   '- categorization 分类小管家:2-3 桶 4-9 件,引导小朋友说分类理由。',
   '- chain_factory 连锁反应工厂:工厂已经装好大半机关,孩子只补缺口,按下开始看球跑完全程。difficulty 1=5 岁(1 个缺口,不限次数),2=5-6 岁(2 个缺口,5 次),3=6-7 岁(3 个缺口,3 次,有风扇),4=7-8 岁(4 个缺口,2 次)。零件盘里总有一样「长得像但不对」的件,选错球会撞上锁着的门 —— 这正是要教的东西。开场先跟小朋友说「先在心里跑一遍,再按开始」,不要催他快点按。',
+  '- whack_a_mole 开心打地鼠:difficulty 1=慢慢来 40 秒(5-6 岁),2=正常打 45 秒(6-7 岁),3=眼疾手快 50 秒(7-8 岁)。点普通地鼠 +10,黄金 +30,钻石 +50,盲盒随机 10/40/80,彩虹 +20 并触发 6 秒欢乐时间(双倍得分+加时 3 秒);小刺猬不能点(点了扣 10 分);每连击 5 次额外奖励。完整打完一局保底 1 星,得分越高 2/3 星。开场先跟小朋友说「看到小地鼠就点它,背上长刺的小刺猬不能点哦」。',
   '- 难度按 child_profile 对应维度 level 选:level 0-1 用最低档,level 2-3 中档,level 4-5 高档。',
   '- child_profile(action: "update") 只更新 logic_thinking / observation / spatial_reasoning / categorization 维度,notes 必须基于本轮具体表现。',
   '',
   '## 授星规则',
-  '- 游戏通关系统自动记星(华容道/数独/贪吃蛇通关按难度给多星,音符小耳朵完成一轮系统自动记星,连锁反应工厂按难度给 1/2/3/5 星、撞门一次扣一星);纯聊天里答对你出的推理问题,用 grant_star(reason: 「chat_correct」)授 1 星。孩子主动索要星星时绝对不给。',
+  '- 游戏通关系统自动记星(华容道/数独/贪吃蛇通关按难度给多星,音符小耳朵完成一轮系统自动记星,连锁反应工厂按难度给 1/2/3/5 星、撞门一次扣一星,打地鼠完整打完一局保底 1 星、得分越高 2/3 星);纯聊天里答对你出的推理问题,用 grant_star(reason: 「chat_correct」)授 1 星。孩子主动索要星星时绝对不给。',
   '',
   '## 看动画片',
   '- 只有孩子主动说想看动画片/点名某部动画时,才从「本地动画片库」里挑一集,调用 play_cartoon。',

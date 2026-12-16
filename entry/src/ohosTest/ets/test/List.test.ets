@@ -55,6 +55,7 @@ import strokeOrderCoverageTest from './utils/StrokeOrderCoverage.test';
 import strokeOrderExpansionTest from './utils/StrokeOrderExpansion.test';
 import chineseLedgerDimensionsTest from './utils/ChineseLedgerDimensions.test';
 import learningDashboardModelsTest from './utils/LearningDashboardModels.test';
+import whackAMoleLogicTest from './utils/WhackAMoleLogic.test';
 
 export default function testsuite() {
   abilityTest();
@@ -114,4 +115,5 @@ export default function testsuite() {
   strokeOrderExpansionTest();
   chineseLedgerDimensionsTest();
   learningDashboardModelsTest();
+  whackAMoleLogicTest();
 }

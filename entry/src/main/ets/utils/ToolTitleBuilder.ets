@@ -238,5 +238,14 @@ export function buildToolTitle(toolCall: ToolCall): string {
     }
     return '数字华容道'
   }
+  if (fn === 'whack_a_mole' || fn === 'whack_a_mole_game' || fn === 'whackamole' || fn === 'mole_game') {
+    const difficulty = coerceNumber(args.difficulty)
+    const labels = ['慢慢来', '正常打', '眼疾手快']
+    const label = difficulty >= 1 && difficulty <= 3 ? labels[difficulty - 1] : ''
+    if (label !== '') {
+      return `开心打地鼠(${label})`
+    }
+    return '开心打地鼠'
+  }
   return fallback
 }

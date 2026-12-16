@@ -28,6 +28,7 @@ import { AppStorageKeys } from '../config/AppStorageKeys'
 import { getStartOfMonthMs } from '../utils/DateFormatUtils'
 import { computeMusicEarStars } from '../utils/MusicEarLogic'
 import { computeChainFactoryStars } from '../utils/ChainFactoryLogic'
+import { computeWhackAMoleStars } from '../utils/WhackAMoleLogic'
 import { hilog } from '@kit.PerformanceAnalysisKit'
 
 const DOMAIN = 0x0000
@@ -286,6 +287,16 @@ export class StarRewardService {
       const difficulty = (payload['difficulty'] as number) ?? 1
       const fails = (payload['fails'] as number) ?? 0
       return computeChainFactoryStars(difficulty, fails)
+    }
+    if (activityType === 'whack_a_mole') {
+      // 开心打地鼠：未完成（点「玩够了」但一局没打完）0 星；完整打完一局保底 1 星，
+      // 得分达到难度二档/三档给 2/3 星。公式与卡片结算页共用 computeWhackAMoleStars。
+      if (payload['completed'] !== true) {
+        return 0
+      }
+      const difficulty = (payload['difficulty'] as number) ?? 1
+      const score = (payload['score'] as number) ?? 0
+      return computeWhackAMoleStars(difficulty, score)
     }
     if (activityType === 'music_ear') {
       // 音符小耳朵 (练习型): 未完成 0 星; 首答正确率 >= 80% 按难度 2/3 星, 否则 1 星参与。

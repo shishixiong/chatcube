@@ -141,6 +141,7 @@ import {
   MATCHING_PAIRS_TOOL_ID,
   MEMORY_MATCH_TOOL_ID,
   SNAKE_GAME_TOOL_ID,
+  WHACK_A_MOLE_TOOL_ID,
   MAP_CARD_TOOL_ID,
   MAP_QUIZ_TOOL_ID,
   MAP_PUZZLE_TOOL_ID
@@ -161,6 +162,7 @@ import { CozyFarmEnglishAnswerPayload, CozyFarmEnglishCard } from '../components
 import { NumberBlocksAnswerPayload, NumberBlocksCard } from '../components/numberblocks/NumberBlocksCard'
 import { MusicEarCard } from '../components/MusicEarCard'
 import { ChainFactoryCard } from '../components/ChainFactoryCard'
+import { WhackAMoleCard } from '../components/WhackAMoleCard'
 import { MapQuizCard } from '../components/map/MapQuizCard'
 import { MapQuizAnswerPayload, parseMapQuizArgs } from '../components/map/MapQuizTypes'
 import { MessagePartKind } from '../models/MessageParts'
@@ -174,6 +176,7 @@ import { DocumentParsePolicy, DocumentParseResult, WebDocumentParserService } fr
 import { shouldUseLeftHandAdaptiveLayout } from '../utils/HandAdaptiveUtils'
 import { formatYMD } from '../utils/DateFormatUtils'
 import { shouldAutoGreetToday, shouldAutoGreetSubject, buildSubjectGreetingHint, GREETING_SYSTEM_HINT } from '../utils/GreetingUtils'
+import { buildWhackAMoleIntroSpeech } from '../utils/WhackAMoleSpeech'
 import { subjectForAssistantId } from '../components/kids/KidsSubjectCatalog'
 
 const DOMAIN = 0x0003
@@ -374,6 +377,8 @@ export struct ChatPage {
   @Local musicEarToolCall: ToolCall = new ToolCall()
   @Local showChainFactorySheet: boolean = false
   @Local chainFactoryToolCall: ToolCall = new ToolCall()
+  @Local showWhackAMoleSheet: boolean = false
+  @Local whackAMoleToolCall: ToolCall = new ToolCall()
   // 3D 探索卡挂载时注册的回执 provider：下拉收起 sheet 时调用，拿到「此刻 = 完成本课」的
   // 正常回执（含已点开的单词），而不是把它当成一次被取消的工具调用。
   private roomEnglishDismissPayload: (() => string) | null = null
@@ -2677,6 +2682,19 @@ export struct ChatPage {
             this.chainFactoryToolCall = toolCall
             this.showChainFactorySheet = true
           },
+          onOpenWhackAMoleSheet: (toolCall: ToolCall): void => {
+            // 卡片打开后会自己朗读开场玩法提示；这里先停掉聊天侧正在播的引导语并清
+            // speakingMessageId，否则卡片里的 TTS.stop() 不会触发聊天侧 onComplete，
+            // 输入栏的"正在说话"状态会残留。
+            // 同时清掉尚未触发的 800ms 自动朗读（tryAutoTtsForQuizInteraction 的比较标记），
+            // 防止 420ms 卡片先开口、800ms 聊天侧又把开场白打断。
+            this.lastAutoTtsQuizToolCallId = ''
+            if (this.speakingMessageId !== '') {
+              this.handleTTSStop()
+            }
+            this.whackAMoleToolCall = toolCall
+            this.showWhackAMoleSheet = true
+          },
           onOpenCartoonPlayer: (toolCall: ToolCall): void => {
             this.openCartoonPlayer(toolCall)
           },
@@ -3479,6 +3497,18 @@ export struct ChatPage {
             }
           })
 
+          .bindSheet($$this.showWhackAMoleSheet, this.WhackAMoleSheetBuilder(), {
+            height: SheetSize.LARGE,
+            dragBar: true,
+            showClose: true,
+            blurStyle: BlurStyle.Thick,
+            backgroundColor: this.themeBackground,
+            preferType: SheetType.BOTTOM,
+            onDisappear: () => {
+              this.showWhackAMoleSheet = false
+            }
+          })
+
         // 多选工具栏（多选模式时显示）
         if (this.isMultiSelectMode) {
           Column() {
@@ -4215,6 +4245,22 @@ export struct ChatPage {
       },
       onRequestClose: (): void => {
         this.showMusicEarSheet = false
+      }
+    })
+  }
+
+  @Builder
+  WhackAMoleSheetBuilder() {
+    WhackAMoleCard({
+      toolCall: this.whackAMoleToolCall,
+      isAnswered: false,
+      answeredPayload: '',
+      largeSize: true,
+      onAnswer: (toolCallId: string, answerJson: string): void => {
+        this.handleAskUserAnswer(toolCallId, answerJson)
+      },
+      onRequestClose: (): void => {
+        this.showWhackAMoleSheet = false
       }
     })
   }
@@ -5647,6 +5693,7 @@ export struct ChatPage {
       interaction.toolId === MATCHING_PAIRS_TOOL_ID ||
       interaction.toolId === MEMORY_MATCH_TOOL_ID ||
       interaction.toolId === SNAKE_GAME_TOOL_ID ||
+      interaction.toolId === WHACK_A_MOLE_TOOL_ID ||
       interaction.toolId === MAP_CARD_TOOL_ID ||
       interaction.toolId === MAP_PUZZLE_TOOL_ID ||
       interaction.toolId === MAP_QUIZ_TOOL_ID
@@ -5982,6 +6029,11 @@ export struct ChatPage {
         } else {
           quizText = '我们来玩贪吃蛇。用方向键或滑动控制小蛇吃苹果吧。'
         }
+      } else if (interaction.toolId === WHACK_A_MOLE_TOOL_ID) {
+        // 打地鼠：只读玩法引导，不读任何洞位信息（洞位本来就是随机刷的）
+        // 文案与卡片开场 TTS 共用 utils/WhackAMoleSpeech，避免两处漂移
+        const difficulty = ((parsed['difficulty'] as number) ?? 1)
+        quizText = buildWhackAMoleIntroSpeech(difficulty)
       } else if (interaction.toolId === MAP_PUZZLE_TOOL_ID) {
         // 中国地图拼图(练习型)：只读开局引导，不读省份清单（认出哪块是哪个省才是这局要练的）
         const mode = ((parsed['mode'] as string) ?? 'district').trim()

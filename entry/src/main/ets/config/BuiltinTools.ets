@@ -58,7 +58,8 @@ import {
   COZY_FARM_ENGLISH_TOOL_ID,
   CONSTRUCTION_SITE_ENGLISH_TOOL_ID,
   NUMBER_BLOCKS_TOOL_ID,
-  CHAIN_FACTORY_TOOL_ID
+  CHAIN_FACTORY_TOOL_ID,
+  WHACK_A_MOLE_TOOL_ID
 } from '../utils/SearchToolIdentityUtils'
 import { getPinyinCharsJoined } from './PinyinData'
 import { getXieziCharsJoined } from './StrokeOrderData'
@@ -3375,6 +3376,81 @@ function createChainFactoryToolConfig(): ToolConfig {
   )
 }
 
+// ===== whack_a_mole 工具 =====
+// 开心打地鼠（2026-12-15）：专注力 / 反应力小游戏, kids_games 专属。
+// 参考 ~/mygame/dishu/打地鼠.html 的机制：3×3 洞 40-50 秒限时, 打中得分 + 连击奖励 +
+// 黄金/钻石/盲盒地鼠 + 彩虹地鼠触发「欢乐时间」（双倍得分 + 加时）; 小刺猬不能点。
+// 交互由前端 WhackAMoleCard 组件处理, 后端由 ToolExecutionService.handleWhackAMole 拦截。
+// 地鼠刷新完全由卡片内部运行, 不经 handler 注入（镜像 snake_game 模式）。
+
+interface WhackAMoleArgs {
+  difficulty: number
+}
+
+class WhackAMoleExecutor implements ToolExecutor {
+  async execute(_args: string): Promise<string> {
+    // whack_a_mole 的交互由前端 WhackAMoleCard 组件处理。
+    // 后端由 ToolExecutionService.handleWhackAMole 拦截处理。
+    // 如果工具被直接调用 (没有前端交互), 返回提示信息。
+    try {
+      const params = JSON.parse(_args) as WhackAMoleArgs
+      const difficulty = Math.max(1, Math.min(3, Math.floor(params.difficulty ?? 1)))
+      const gameSeconds = difficulty === 1 ? 40 : (difficulty === 2 ? 45 : 50)
+      return JSON.stringify({
+        difficulty: difficulty,
+        game_seconds: gameSeconds,
+        max_holes: 9,
+        answered: false,
+        hint: '打地鼠已准备好,请小朋友看到地鼠冒出来就点它,小刺猬不能点哦。'
+      })
+    } catch (error) {
+      return JSON.stringify(new ErrorOutput(`whack_a_mole error: ${JSON.stringify(error)}`))
+    }
+  }
+}
+
+function createWhackAMoleToolDefinition(): ToolDefinition {
+  const rawSchemaJson: string = `{
+    "type": "object",
+    "properties": {
+      "difficulty": {
+        "type": "integer",
+        "description": "难度级别(由老师决定):1 = 慢慢来(40 秒, 地鼠停留约 1.8 秒, 最多同时 2 只, 适合 5-6 岁),2 = 正常打(45 秒, 停留约 1.45 秒, 最多 3 只, 适合 6-7 岁),3 = 眼疾手快(50 秒, 停留约 1.1 秒, 最多 3 只, 小刺猬更多, 适合 7-8 岁)。点普通地鼠 +10 分, 黄金 +30, 钻石 +50, 盲盒随机 10/40/80, 彩虹 +20 并触发 6 秒欢乐时间(双倍得分+加时 3 秒); 点小刺猬扣 10 分并中断连击; 每连击 5 次额外奖励。完整玩完一局保底 1 星, 得分达到二档 2 星, 三档 3 星。按 child_profile 中 observation / spatial_reasoning 的 level 选择, 初次使用从 1 开始。",
+        "enum": [1, 2, 3]
+      }
+    },
+    "required": ["difficulty"]
+  }`
+
+  const parameters = new ToolParameters()
+  parameters.setRawSchema(JSON.parse(rawSchemaJson) as Object)
+
+  const func = new ToolFunction(
+    WHACK_A_MOLE_TOOL_ID,
+    'Present a whack-a-mole game (开心打地鼠) to the child as an interactive game. A 3×3 grid of holes pops up cute creatures for 40-50 seconds depending on difficulty: normal moles (+10), golden moles (+30), diamond moles (+50), mystery gift moles (random +10/+40/+80), and rainbow moles (+20 and immediately starts a 6-second HAPPY TIME with double points plus 3 extra seconds). A small hedgehog with red spikes may pop up — it must NOT be tapped (tapping costs 10 points and breaks the combo). Every 5 consecutive hits gives an extra bonus. The child taps the hole to whack; the score shows pops, progress dots show combo. Difficulty: 1=slow for ages 5-6, 2=normal for ages 6-7, 3=fast for ages 7-8. Stars: finishing the round gives at least 1 star, more points give 2 or 3 stars. Pick difficulty 1-3 by the child observation / spatial_reasoning level from child_profile. After the round or if the child gives up, you receive result (difficulty, score, hits, best_combo, hedgehog_hits, happy_times, stars, completed). Then call child_profile update to record observation / spatial_reasoning based on performance.',
+    parameters
+  )
+
+  return new ToolDefinition(func)
+}
+
+function createWhackAMoleToolConfig(): ToolConfig {
+  return new ToolConfig(
+    WHACK_A_MOLE_TOOL_ID,
+    '开心打地鼠',
+    '3×3 地鼠洞限时挑战:打地鼠攒连击,彩虹地鼠触发欢乐时间,小刺猬不能点。',
+    null,
+    true,
+    false,
+    ToolSourceType.BUILTIN,
+    'builtin',
+    WHACK_A_MOLE_TOOL_ID,
+    '内置工具',
+    ToolPermissionLevel.READ
+  )
+}
+
+
 // ===== hanzi_card 工具 =====
 // 汉字小课堂（讲解型）：按六步识字法讲一个汉字——认字→正音→明义→观形（笔顺动画）→组词→练写。
 // character 必须在 StrokeOrderData 笔顺字典内（保证米字格笔顺动画可播放）。
@@ -5023,6 +5099,17 @@ export function registerBuiltinTools(): void {
     registeredNow += 1
   }
 
+  if (!registry.isToolRegistered(WHACK_A_MOLE_TOOL_ID)) {
+    const whackAMoleTool = new RegisteredTool(
+      WHACK_A_MOLE_TOOL_ID,
+      createWhackAMoleToolConfig(),
+      createWhackAMoleToolDefinition(),
+      new WhackAMoleExecutor()
+    )
+    registry.registerTool(whackAMoleTool)
+    registeredNow += 1
+  }
+
   if (!registry.isToolRegistered(PLAY_CARTOON_TOOL_ID)) {
     const playCartoonTool = new RegisteredTool(
       PLAY_CARTOON_TOOL_ID,
@@ -5350,5 +5437,5 @@ export function registerBuiltinTools(): void {
 
 // 获取所有内置工具 ID
 export function getBuiltinToolIds(): string[] {
-  return [LEGACY_WEB_SEARCH_TOOL_ID, SEARCH_WEB_TOOL_ID, SCRAPE_WEB_TOOL_ID, ASK_USER_TOOL_ID, GET_TIME_INFO_TOOL_ID, IMAGE_GENERATION_TOOL_ID, CHILD_PROFILE_TOOL_ID, MATH_VERIFY_TOOL_ID, MATH_QUIZ_TOOL_ID, MATH_TEACH_TOOL_ID, ENGLISH_QUIZ_TOOL_ID, NUMBER_PUZZLE_TOOL_ID, HANDWRITING_PRACTICE_TOOL_ID, CATEGORIZATION_TOOL_ID, VERTICAL_MATH_TOOL_ID, MAZE_TOOL_ID, SUDOKU_TOOL_ID, PICTURE_VOCAB_TOOL_ID, LISTENING_QUIZ_TOOL_ID, PINYIN_QUIZ_TOOL_ID, MATCHING_PAIRS_TOOL_ID, MEMORY_MATCH_TOOL_ID, SNAKE_GAME_TOOL_ID, MUSIC_EAR_TOOL_ID, GRANT_STAR_TOOL_ID, HANZI_CARD_TOOL_ID, PINYIN_CARD_TOOL_ID, PICTURE_TALK_TOOL_ID, CHINESE_QUIZ_TOOL_ID, MAP_CARD_TOOL_ID, MAP_QUIZ_TOOL_ID, MAP_PUZZLE_TOOL_ID, ROOM_ENGLISH_TOOL_ID, CITY_ENGLISH_TOOL_ID, FARM_ENGLISH_TOOL_ID, AIRPORT_ENGLISH_TOOL_ID, CHRISTMAS_ENGLISH_TOOL_ID, COZY_FARM_ENGLISH_TOOL_ID, CONSTRUCTION_SITE_ENGLISH_TOOL_ID, NUMBER_BLOCKS_TOOL_ID, PLAY_CARTOON_TOOL_ID, CHAIN_FACTORY_TOOL_ID]
+  return [LEGACY_WEB_SEARCH_TOOL_ID, SEARCH_WEB_TOOL_ID, SCRAPE_WEB_TOOL_ID, ASK_USER_TOOL_ID, GET_TIME_INFO_TOOL_ID, IMAGE_GENERATION_TOOL_ID, CHILD_PROFILE_TOOL_ID, MATH_VERIFY_TOOL_ID, MATH_QUIZ_TOOL_ID, MATH_TEACH_TOOL_ID, ENGLISH_QUIZ_TOOL_ID, NUMBER_PUZZLE_TOOL_ID, HANDWRITING_PRACTICE_TOOL_ID, CATEGORIZATION_TOOL_ID, VERTICAL_MATH_TOOL_ID, MAZE_TOOL_ID, SUDOKU_TOOL_ID, PICTURE_VOCAB_TOOL_ID, LISTENING_QUIZ_TOOL_ID, PINYIN_QUIZ_TOOL_ID, MATCHING_PAIRS_TOOL_ID, MEMORY_MATCH_TOOL_ID, SNAKE_GAME_TOOL_ID, MUSIC_EAR_TOOL_ID, GRANT_STAR_TOOL_ID, HANZI_CARD_TOOL_ID, PINYIN_CARD_TOOL_ID, PICTURE_TALK_TOOL_ID, CHINESE_QUIZ_TOOL_ID, MAP_CARD_TOOL_ID, MAP_QUIZ_TOOL_ID, MAP_PUZZLE_TOOL_ID, ROOM_ENGLISH_TOOL_ID, CITY_ENGLISH_TOOL_ID, FARM_ENGLISH_TOOL_ID, AIRPORT_ENGLISH_TOOL_ID, CHRISTMAS_ENGLISH_TOOL_ID, COZY_FARM_ENGLISH_TOOL_ID, CONSTRUCTION_SITE_ENGLISH_TOOL_ID, NUMBER_BLOCKS_TOOL_ID, PLAY_CARTOON_TOOL_ID, CHAIN_FACTORY_TOOL_ID, WHACK_A_MOLE_TOOL_ID]
 }
