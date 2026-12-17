@@ -30,6 +30,7 @@ import { ColorTheme, ThemeColorConfig } from '../models/ThemeColors'
 import { ServiceRegistry } from '../services/ServiceRegistry'
 import { CartoonPlayerCover } from '../components/cartoon/CartoonPlayerCover'
 import { CartoonPlayerRouteParams } from '../models/CartoonModels'
+import { HouseDecorGame } from './HouseDecorPage'
 import { registerCartoonPlayerLauncher } from '../utils/CartoonPlayerLauncher'
 import {
   getToolExecutionService,
@@ -911,6 +912,7 @@ struct Index {
   }
 
   @Local showCartoonCover: boolean = false
+  @Local showHouseDecorCover: boolean = false
   @Local cartoonCoverParams: CartoonPlayerRouteParams = {
     toolCallId: '', videoId: '', title: '', durationMs: 0, uri: ''
   }
@@ -1833,8 +1835,8 @@ struct Index {
   }
 
   private processPendingToolInteractionAlert(forcePrompt: boolean): void {
-    // 动画片全屏播放时不要弹系统 SnackBar 盖在视频上
-    if (this.showCartoonCover) {
+    // 动画片/装修游戏全屏时不要弹系统 SnackBar 盖在上面
+    if (this.showCartoonCover || this.showHouseDecorCover) {
       return
     }
     const interactions = ServiceRegistry.toolExecution().getPendingInteractions()
@@ -2113,6 +2115,15 @@ struct Index {
   }
 
   @Builder
+  private HouseDecorCoverBuilder() {
+    HouseDecorGame({
+      onClose: (): void => {
+        this.showHouseDecorCover = false
+      }
+    })
+  }
+
+  @Builder
   private CartoonCoverBuilder() {
     CartoonPlayerCover({
       params: this.cartoonCoverParams,
@@ -2150,6 +2161,21 @@ struct Index {
           },
           onDisappear: () => {
             this.showCartoonCover = false
+          }
+        })
+
+      // 梦想小屋全屏覆盖层：避开 Navigation 分栏和底部 Tab，和动画片播放同一套方案
+      Column()
+        .width(0)
+        .height(0)
+        .bindContentCover($$this.showHouseDecorCover, this.HouseDecorCoverBuilder(), {
+          modalTransition: ModalTransition.NONE,
+          backgroundColor: Color.Black,
+          onWillDismiss: (action: DismissContentCoverAction) => {
+            action.dismiss()
+          },
+          onDisappear: () => {
+            this.showHouseDecorCover = false
           }
         })
 
@@ -2749,7 +2775,7 @@ struct Index {
           this.chatTabNavStack.pushPath({ name: 'GiftShopPage' })
         },
         onOpenHouseDecor: (): void => {
-          this.chatTabNavStack.pushPath({ name: 'HouseDecorPage' })
+          this.showHouseDecorCover = true
         },
         onGatePassed: (): void => this.handleKidsGatePassed()
       })

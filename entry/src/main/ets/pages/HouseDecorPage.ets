@@ -3,12 +3,14 @@
  *
  * 第一版只做 2 张餐桌 + 2 把餐椅，但场景是完整的全屋 house.glb：
  *   - 右侧点选家具 → 3D 视图里点地面（Camera.raycast 命中地板）放下；
- *   - 点已放家具选中，再点地面移动；底部按钮旋转 / 删除；
+ *   - 也可以把右侧家具卡片直接拖到 3D 视图里松手放下；
+ *   - 点已放家具选中，再点地面移动或按住拖动；底部按钮旋转 / 删除；
+ *   - 左上「视角」进入观察模式：单指旋转、双指缩放/平移、点地面换中心、室内视角；
  *   - 布局写入 Preferences，下次进入自动恢复；
  *   - 强制横屏，退出页面恢复原方向。
  *
- * 入口：儿童主屏「动手玩 · 梦想小屋」卡片；也可通过
- * NavPathStack.pushPath({ name: 'HouseDecorPage' }) 直接打开。
+ * 入口：儿童主屏「动手玩 · 梦想小屋」卡片；Index 用全屏 content cover 打开
+ * HouseDecorGame，避开分栏/底部 Tab。路由 HouseDecorPage 仅保留用于预览。
  */
 
 import { router, window } from '@kit.ArkUI'
@@ -21,7 +23,8 @@ import {
   Quaternion,
   Scene,
   SceneResourceFactory,
-  Vec2
+  Vec2,
+  Vec3
 } from '@kit.ArkGraphics3D'
 import { getPreferencesService, PreferenceKeys } from '../services/PreferencesService'
 import { getAppUiState } from '../state/AppUiState'
@@ -91,17 +94,103 @@ const DECOR_FOV_Y: number = 50 * Math.PI / 180
 const DECOR_FIT_MARGIN: number = 0.85
 const DECOR_LAYOUT_KEY: string = PreferenceKeys.HOUSE_DECOR_LAYOUT_JSON
 
+
+// ---------------------------------------------------------------------------
+//  相机数学（参考 ArkGraphics 3D 官方 lookAt 示例）
+// ---------------------------------------------------------------------------
+
+function decorVecSub(l: Vec3, r: Vec3): Vec3 {
+  return { x: l.x - r.x, y: l.y - r.y, z: l.z - r.z }
+}
+
+function decorVecDot(l: Vec3, r: Vec3): number {
+  return l.x * r.x + l.y * r.y + l.z * r.z
+}
+
+function decorVecCross(l: Vec3, r: Vec3): Vec3 {
+  return {
+    x: l.y * r.z - l.z * r.y,
+    y: l.z * r.x - l.x * r.z,
+    z: l.x * r.y - l.y * r.x
+  }
+}
+
+function decorVecNormalize(l: Vec3): Vec3 {
+  const d: number = Math.sqrt(decorVecDot(l, l))
+  return { x: l.x / d, y: l.y / d, z: l.z / d }
+}
+
+function decorQuatMul(l: Quaternion, d: number): Quaternion {
+  return { x: l.x * d, y: l.y * d, z: l.z * d, w: l.w * d }
+}
+
+function decorLookAt(node: Node, eye: Vec3, center: Vec3, up: Vec3): void {
+  let t: number = 0
+  let q: Quaternion = { x: 0, y: 0, z: 0, w: 0 }
+  const f: Vec3 = decorVecNormalize(decorVecSub(center, eye))
+  const m0: Vec3 = decorVecNormalize(decorVecCross(f, up))
+  const m1: Vec3 = decorVecCross(m0, f)
+  const m2: Vec3 = { x: -f.x, y: -f.y, z: -f.z }
+  if (m2.z < 0) {
+    if (m0.x > m1.y) {
+      t = 1.0 + m0.x - m1.y - m2.z
+      q = {
+        x: t,
+        y: m0.y + m1.x,
+        z: m2.x + m0.z,
+        w: m1.z - m2.y
+      }
+    } else {
+      t = 1.0 - m0.x + m1.y - m2.z
+      q = {
+        x: m0.y + m1.x,
+        y: t,
+        z: m1.z + m2.y,
+        w: m2.x - m0.z
+      }
+    }
+  } else {
+    if (m0.x < -m1.y) {
+      t = 1.0 - m0.x - m1.y + m2.z
+      q = {
+        x: m2.x + m0.z,
+        y: m1.z + m2.y,
+        z: t,
+        w: m0.y - m1.x
+      }
+    } else {
+      t = 1.0 + m0.x + m1.y + m2.z
+      q = {
+        x: m1.z - m2.y,
+        y: m2.x - m0.z,
+        z: m0.y - m1.x,
+        w: t
+      }
+    }
+  }
+  node.position = eye
+  node.rotation = decorQuatMul(q, 0.5 / Math.sqrt(t))
+}
+
+
 let houseDecorPagePathStack: NavPathStack | null = null
 
-@Entry
 @ComponentV2
-struct HouseDecorPage {
+export struct HouseDecorGame {
+  @Event onClose: () => void = () => {}
   @Local sceneOpt: SceneOptions | null = null
   @Local errorMessage: string = ''
   @Local armedAssetId: string = ''
   @Local selectedItemId: string = ''
   @Local selectedItemName: string = ''
   @Local placedCount: number = 0
+  @Local draggingAssetId: string = ''
+  @Local dragAssetName: string = ''
+  @Local dragThumbPath: string = ''
+  @Local dragWindowX: number = 0
+  @Local dragWindowY: number = 0
+  @Local cameraMode: string = 'decor'
+  @Local viewPreset: string = 'top'
 
   private scene: Scene | null = null
   private camera: Camera | null = null
@@ -111,6 +200,41 @@ struct HouseDecorPage {
   private nextItemUid: number = 1
   private viewWidth: number = 0
   private viewHeight: number = 0
+  private viewLeft: number = 0
+  private viewTop: number = 0
+  private rootLeft: number = 0
+  private rootTop: number = 0
+  private cardTouchAssetId: string = ''
+  private cardTouchStartX: number = 0
+  private cardTouchStartY: number = 0
+  private cardTouchMoved: boolean = false
+  private surfaceTouchDown: boolean = false
+  private surfaceTouchStartX: number = 0
+  private surfaceTouchStartY: number = 0
+  private surfaceTouchMoved: boolean = false
+  private dragMoveBusy: boolean = false
+  private dragMovePending: boolean = false
+  private dragMoveX: number = 0
+  private dragMoveY: number = 0
+  private orbitTarget: Position3 = { x: HOUSE_CENTER_X, y: 0, z: HOUSE_CENTER_Z }
+  private orbitYaw: number = 0
+  private orbitPitch: number = Math.PI / 2
+  private orbitDistance: number = 12.5
+  private insideEye: Position3 = { x: 3.1, y: 1.6, z: -5.1 }
+  private insideYaw: number = 0
+  private insidePitch: number = 0
+  private insideFov: number = DECOR_FOV_Y
+  private cameraTouchActive: boolean = false
+  private cameraTapCandidate: boolean = false
+  private cameraMoved: boolean = false
+  private cameraFingerCount: number = 0
+  private cameraLastX: number = 0
+  private cameraLastY: number = 0
+  private cameraLastDistance: number = 0
+  private cameraLastMidX: number = 0
+  private cameraLastMidY: number = 0
+  private cameraStartX: number = 0
+  private cameraStartY: number = 0
   private pageWindow: window.Window | null = null
   private savedOrientation: window.Orientation = window.Orientation.UNSPECIFIED
   private busy: boolean = false
@@ -163,11 +287,7 @@ struct HouseDecorPage {
   }
 
   private handleBack(): void {
-    if (houseDecorPagePathStack !== null && houseDecorPagePathStack.size() > 0) {
-      houseDecorPagePathStack.pop()
-      return
-    }
-    router.back()
+    this.onClose()
   }
 
   private async initScene(): Promise<void> {
@@ -308,6 +428,7 @@ struct HouseDecorPage {
     this.armedAssetId = ''
     this.selectedItemId = ''
     this.selectedItemName = ''
+    this.resetDragPreview()
   }
 
   private findNodeByName(node: Node | null, name: string): Node | null {
@@ -330,23 +451,371 @@ struct HouseDecorPage {
     return null
   }
 
-  private updateCameraFit(): void {
-    if (this.camera === null || this.viewWidth <= 0 || this.viewHeight <= 0) {
-      return
+  private clamp(value: number, min: number, max: number): number {
+    return Math.min(max, Math.max(min, value))
+  }
+
+  private computeTopFitDistance(): number {
+    if (this.viewWidth <= 0 || this.viewHeight <= 0) {
+      return 12.5
     }
     const aspect: number = this.viewWidth / this.viewHeight
     const tanHalf: number = Math.tan(DECOR_FOV_Y / 2)
     const fitForDepth: number = (HOUSE_HALF_DEPTH + DECOR_FIT_MARGIN) / tanHalf
     const fitForWidth: number = (HOUSE_HALF_WIDTH + DECOR_FIT_MARGIN) / (tanHalf * aspect)
-    const cameraHeight: number = Math.max(fitForDepth, fitForWidth)
+    return Math.max(fitForDepth, fitForWidth)
+  }
+
+  private computeOrbitFitDistance(): number {
+    if (this.viewWidth <= 0 || this.viewHeight <= 0) {
+      return 18.5
+    }
+    const aspect: number = this.viewWidth / this.viewHeight
+    const halfV: number = DECOR_FOV_Y / 2
+    const halfH: number = Math.atan(Math.tan(halfV) * aspect)
+    const half: number = Math.min(halfV, halfH)
+    const radius: number = Math.sqrt(HOUSE_HALF_WIDTH * HOUSE_HALF_WIDTH +
+      HOUSE_HALF_DEPTH * HOUSE_HALF_DEPTH + 1.5 * 1.5)
+    return radius / Math.sin(half) * 1.08
+  }
+
+  private applyCamera(): void {
+    if (this.camera === null) {
+      return
+    }
+    if (this.viewPreset === 'inside') {
+      this.applyInsideCamera()
+      return
+    }
+    if (this.viewPreset === 'top') {
+      this.camera.position = {
+        x: this.orbitTarget.x,
+        y: this.orbitTarget.y + this.orbitDistance,
+        z: this.orbitTarget.z
+      }
+      // 相机朝下，画面顶部朝北（-Z）。
+      this.camera.rotation = { x: -Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 }
+      this.camera.fov = DECOR_FOV_Y
+      return
+    }
+    const cosPitch: number = Math.cos(this.orbitPitch)
+    const eye: Position3 = {
+      x: this.orbitTarget.x + this.orbitDistance * cosPitch * Math.sin(this.orbitYaw),
+      y: this.orbitTarget.y + this.orbitDistance * Math.sin(this.orbitPitch),
+      z: this.orbitTarget.z + this.orbitDistance * cosPitch * Math.cos(this.orbitYaw)
+    }
+    decorLookAt(this.camera, eye, this.orbitTarget, { x: 0, y: 1, z: 0 })
     this.camera.fov = DECOR_FOV_Y
-    this.camera.position = { x: HOUSE_CENTER_X, y: cameraHeight, z: HOUSE_CENTER_Z }
-    // 相机朝下，画面顶部朝北（-Z）。
-    this.camera.rotation = { x: -Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 }
+  }
+
+  private applyInsideCamera(): void {
+    if (this.camera === null) {
+      return
+    }
+    const cosPitch: number = Math.cos(this.insidePitch)
+    const forward: Vec3 = {
+      x: -Math.sin(this.insideYaw) * cosPitch,
+      y: Math.sin(this.insidePitch),
+      z: -Math.cos(this.insideYaw) * cosPitch
+    }
+    const target: Position3 = {
+      x: this.insideEye.x + forward.x * 2.0,
+      y: this.insideEye.y + forward.y * 2.0,
+      z: this.insideEye.z + forward.z * 2.0
+    }
+    decorLookAt(this.camera, this.insideEye, target, { x: 0, y: 1, z: 0 })
+    this.camera.fov = this.insideFov
+  }
+
+  private updateCameraFit(): void {
+    if (this.camera === null || this.viewWidth <= 0 || this.viewHeight <= 0) {
+      return
+    }
+    if (this.viewPreset === 'top') {
+      this.orbitDistance = this.computeTopFitDistance()
+    } else if (this.viewPreset === 'orbit') {
+      this.orbitDistance = this.computeOrbitFitDistance()
+    }
+    this.applyCamera()
+  }
+
+  private setViewPreset(preset: string): void {
+    this.viewPreset = preset
+    if (preset === 'top') {
+      this.orbitTarget = { x: HOUSE_CENTER_X, y: 0, z: HOUSE_CENTER_Z }
+      this.orbitYaw = 0
+      this.orbitPitch = Math.PI / 2
+      this.orbitDistance = this.computeTopFitDistance()
+      this.applyCamera()
+      return
+    }
+    if (preset === 'orbit') {
+      this.orbitTarget = { x: HOUSE_CENTER_X, y: 0, z: HOUSE_CENTER_Z }
+      this.orbitYaw = 0.55
+      this.orbitPitch = 55 * Math.PI / 180
+      this.orbitDistance = this.computeOrbitFitDistance()
+      this.applyCamera()
+      return
+    }
+    if (preset === 'inside') {
+      this.insideEye = { x: 3.1, y: 1.6, z: -5.1 }
+      this.insideYaw = 0
+      this.insidePitch = 0
+      this.insideFov = DECOR_FOV_Y
+      this.applyCamera()
+    }
+  }
+
+  private enterViewMode(): void {
+    this.cameraMode = 'view'
+    this.armedAssetId = ''
+    this.selectedItemId = ''
+    this.selectedItemName = ''
+    this.resetDragPreview()
+    this.surfaceTouchDown = false
+    this.surfaceTouchMoved = false
+    this.setViewPreset('orbit')
+  }
+
+  private exitViewMode(): void {
+    this.cameraMode = 'decor'
+    this.setViewPreset('top')
+  }
+
+  private toggleCameraMode(): void {
+    if (this.cameraMode === 'view') {
+      this.exitViewMode()
+    } else {
+      this.enterViewMode()
+    }
+  }
+
+  private zoomByFactor(factor: number): void {
+    if (this.camera === null) {
+      return
+    }
+    if (this.viewPreset === 'inside') {
+      this.insideFov = this.clamp(this.insideFov * factor, 30 * Math.PI / 180, 80 * Math.PI / 180)
+    } else {
+      this.orbitDistance = this.clamp(this.orbitDistance * factor, 2.5, 60)
+    }
+    this.applyCamera()
+  }
+
+  private touchDistance(a: TouchObject, b: TouchObject): number {
+    const dx: number = a.x - b.x
+    const dy: number = a.y - b.y
+    return Math.sqrt(dx * dx + dy * dy)
+  }
+
+  private rotateCamera(dx: number, dy: number): void {
+    if (this.viewPreset === 'inside') {
+      this.insideYaw -= dx * 0.004
+      this.insidePitch = this.clamp(this.insidePitch - dy * 0.004, -1.3, 1.3)
+      this.applyCamera()
+      return
+    }
+    if (this.viewPreset === 'top') {
+      this.viewPreset = 'orbit'
+      this.orbitPitch = Math.PI / 2 - 0.05
+      this.orbitDistance = Math.max(this.orbitDistance, this.computeOrbitFitDistance())
+    }
+    this.orbitYaw -= dx * 0.005
+    this.orbitPitch = this.clamp(this.orbitPitch + dy * 0.005, 0.2, 1.52)
+    this.applyCamera()
+  }
+
+  private panCamera(dx: number, dy: number): void {
+    if (this.viewPreset === 'inside') {
+      return
+    }
+    const scale: number = 2 * this.orbitDistance * Math.tan(DECOR_FOV_Y / 2) /
+      Math.max(1, this.viewHeight)
+    const rightX: number = Math.cos(this.orbitYaw)
+    const rightZ: number = -Math.sin(this.orbitYaw)
+    const forwardX: number = -Math.sin(this.orbitYaw)
+    const forwardZ: number = -Math.cos(this.orbitYaw)
+    this.orbitTarget.x = this.clamp(
+      this.orbitTarget.x - rightX * dx * scale + forwardX * dy * scale, -1.5, 14.0)
+    this.orbitTarget.z = this.clamp(
+      this.orbitTarget.z - rightZ * dx * scale + forwardZ * dy * scale, -10.5, 1.5)
+    this.applyCamera()
+  }
+
+  private async setCenterFromScreen(localX: number, localY: number): Promise<void> {
+    if (this.cameraMode !== 'view' || this.viewPreset === 'inside' ||
+      this.viewWidth <= 0 || this.viewHeight <= 0) {
+      return
+    }
+    const nx: number = Math.min(0.999, Math.max(0.001, localX / this.viewWidth))
+    const ny: number = Math.min(0.999, Math.max(0.001, localY / this.viewHeight))
+    const floorPoint: Position3 | null = await this.raycastFloor({ x: nx, y: ny })
+    if (floorPoint !== null) {
+      this.orbitTarget = { x: floorPoint.x, y: floorPoint.y, z: floorPoint.z }
+      this.applyCamera()
+    }
+  }
+
+  private handleCameraTouch(event: TouchEvent): void {
+    if (event.type === TouchType.Down) {
+      this.cameraTouchActive = true
+      this.cameraMoved = false
+      this.cameraFingerCount = event.touches.length
+      this.cameraTapCandidate = event.touches.length === 1
+      if (event.touches.length > 0) {
+        this.cameraLastX = event.touches[0].x
+        this.cameraLastY = event.touches[0].y
+        this.cameraStartX = event.touches[0].x
+        this.cameraStartY = event.touches[0].y
+      }
+      if (event.touches.length >= 2) {
+        this.cameraLastDistance = this.touchDistance(event.touches[0], event.touches[1])
+        this.cameraLastMidX = (event.touches[0].x + event.touches[1].x) / 2
+        this.cameraLastMidY = (event.touches[0].y + event.touches[1].y) / 2
+        this.cameraTapCandidate = false
+      }
+      return
+    }
+    if (!this.cameraTouchActive) {
+      return
+    }
+    if (event.type === TouchType.Move) {
+      if (event.touches.length === 0) {
+        return
+      }
+      if (event.touches.length >= 2) {
+        const t0: TouchObject = event.touches[0]
+        const t1: TouchObject = event.touches[1]
+        const distance: number = this.touchDistance(t0, t1)
+        const midX: number = (t0.x + t1.x) / 2
+        const midY: number = (t0.y + t1.y) / 2
+        if (this.cameraFingerCount < 2) {
+          this.cameraLastDistance = distance
+          this.cameraLastMidX = midX
+          this.cameraLastMidY = midY
+          this.cameraFingerCount = 2
+          this.cameraTapCandidate = false
+          return
+        }
+        if (this.cameraLastDistance > 0) {
+          const scale: number = distance / this.cameraLastDistance
+          if (Math.abs(scale - 1) > 0.01) {
+            this.zoomByFactor(1 / scale)
+            this.cameraMoved = true
+          }
+        }
+        const dx: number = midX - this.cameraLastMidX
+        const dy: number = midY - this.cameraLastMidY
+        if (Math.abs(dx) + Math.abs(dy) > 1) {
+          this.panCamera(dx, dy)
+          this.cameraMoved = true
+        }
+        this.cameraLastDistance = distance
+        this.cameraLastMidX = midX
+        this.cameraLastMidY = midY
+        this.cameraFingerCount = 2
+        return
+      }
+      if (this.cameraFingerCount !== 1) {
+        this.cameraLastX = event.touches[0].x
+        this.cameraLastY = event.touches[0].y
+        this.cameraFingerCount = 1
+        return
+      }
+      const touch: TouchObject = event.touches[0]
+      const dx: number = touch.x - this.cameraLastX
+      const dy: number = touch.y - this.cameraLastY
+      if (Math.abs(dx) + Math.abs(dy) > 1) {
+        this.rotateCamera(dx, dy)
+        this.cameraMoved = true
+      }
+      this.cameraLastX = touch.x
+      this.cameraLastY = touch.y
+      return
+    }
+    if (event.type === TouchType.Up || event.type === TouchType.Cancel) {
+      const wasTap: boolean = this.cameraTapCandidate && !this.cameraMoved &&
+        event.type === TouchType.Up
+      const tapX: number = this.cameraStartX
+      const tapY: number = this.cameraStartY
+      this.cameraTouchActive = false
+      this.cameraTapCandidate = false
+      this.cameraMoved = false
+      this.cameraFingerCount = 0
+      if (wasTap) {
+        this.setCenterFromScreen(tapX, tapY)
+      }
+    }
+  }
+
+  private cameraHint(): string {
+    if (this.viewPreset === 'inside') {
+      return '拖动环视 · 双指缩放 · 点“俯视/3D”切回外景'
+    }
+    return '拖动旋转 · 双指缩放/平移中心 · 点地面设中心'
+  }
+
+  private presetFontColor(preset: string): string {
+    return this.viewPreset === preset ? '#FFF9F0' : '#5A3D26'
+  }
+
+  private presetBgColor(preset: string): string {
+    return this.viewPreset === preset ? '#B96A37' : '#FFF9F0'
   }
 
   private handleTouch(event: TouchEvent): void {
-    if (event.type !== TouchType.Up || this.viewWidth <= 0 || this.viewHeight <= 0) {
+    if (this.viewWidth <= 0 || this.viewHeight <= 0) {
+      return
+    }
+    if (this.cameraMode === 'view') {
+      this.handleCameraTouch(event)
+      return
+    }
+    if (event.type === TouchType.Down) {
+      if (event.touches.length === 0) {
+        return
+      }
+      this.surfaceTouchDown = true
+      this.surfaceTouchMoved = false
+      this.surfaceTouchStartX = event.touches[0].x
+      this.surfaceTouchStartY = event.touches[0].y
+      return
+    }
+    if (event.type === TouchType.Move) {
+      if (!this.surfaceTouchDown || event.touches.length === 0) {
+        return
+      }
+      if (this.armedAssetId.length > 0 || this.selectedItemId.length === 0) {
+        return
+      }
+      const touch: TouchObject = event.touches[0]
+      if (touch.x < 0 || touch.y < 0 || touch.x > this.viewWidth || touch.y > this.viewHeight) {
+        return
+      }
+      const distance: number = Math.abs(touch.x - this.surfaceTouchStartX) +
+        Math.abs(touch.y - this.surfaceTouchStartY)
+      if (!this.surfaceTouchMoved && distance < 8) {
+        return
+      }
+      this.surfaceTouchMoved = true
+      this.queueDragMove(touch.x, touch.y)
+      return
+    }
+    if (event.type === TouchType.Cancel) {
+      this.surfaceTouchDown = false
+      this.surfaceTouchMoved = false
+      this.dragMovePending = false
+      this.saveLayout()
+      return
+    }
+    if (event.type !== TouchType.Up) {
+      return
+    }
+    const moved: boolean = this.surfaceTouchMoved
+    this.surfaceTouchDown = false
+    this.surfaceTouchMoved = false
+    if (moved) {
+      this.saveLayout()
       return
     }
     let touch: TouchObject | null = null
@@ -361,6 +830,149 @@ struct HouseDecorPage {
     const nx: number = Math.min(0.999, Math.max(0.001, touch.x / this.viewWidth))
     const ny: number = Math.min(0.999, Math.max(0.001, touch.y / this.viewHeight))
     this.handleTap(nx, ny)
+  }
+
+  private queueDragMove(x: number, y: number): void {
+    this.dragMoveX = Math.min(0.999, Math.max(0.001, x / this.viewWidth))
+    this.dragMoveY = Math.min(0.999, Math.max(0.001, y / this.viewHeight))
+    this.dragMovePending = true
+    if (!this.dragMoveBusy) {
+      this.flushDragMove()
+    }
+  }
+
+  private async flushDragMove(): Promise<void> {
+    if (this.dragMoveBusy) {
+      return
+    }
+    this.dragMoveBusy = true
+    try {
+      while (this.dragMovePending) {
+        const nx: number = this.dragMoveX
+        const ny: number = this.dragMoveY
+        this.dragMovePending = false
+        if (this.busy) {
+          break
+        }
+        const point: Position3 | null = await this.raycastFloor({ x: nx, y: ny })
+        if (point !== null) {
+          this.moveSelected(point, false)
+        }
+      }
+    } catch (error) {
+      console.error('HouseDecorPage', `drag move failed: ${JSON.stringify(error)}`)
+    } finally {
+      this.dragMoveBusy = false
+      if (!this.surfaceTouchDown) {
+        this.saveLayout()
+      }
+    }
+  }
+
+  private resetDragPreview(): void {
+    this.draggingAssetId = ''
+    this.dragAssetName = ''
+    this.dragThumbPath = ''
+    this.dragWindowX = 0
+    this.dragWindowY = 0
+    this.cardTouchAssetId = ''
+    this.cardTouchMoved = false
+  }
+
+  private windowPointInView(windowX: number, windowY: number): boolean {
+    return this.viewWidth > 0 && this.viewHeight > 0 &&
+      windowX >= this.viewLeft && windowX <= this.viewLeft + this.viewWidth &&
+      windowY >= this.viewTop && windowY <= this.viewTop + this.viewHeight
+  }
+
+  private handleCatalogTouch(item: DecorFurnitureDef, event: TouchEvent): void {
+    if (event.type === TouchType.Down) {
+      if (event.touches.length === 0) {
+        return
+      }
+      if (this.cameraMode === 'view') {
+        this.exitViewMode()
+      }
+      const touch: TouchObject = event.touches[0]
+      this.cardTouchAssetId = item.id
+      this.cardTouchStartX = touch.windowX
+      this.cardTouchStartY = touch.windowY
+      this.cardTouchMoved = false
+      event.stopPropagation()
+      return
+    }
+    if (this.cardTouchAssetId !== item.id) {
+      return
+    }
+    if (event.type === TouchType.Move) {
+      if (event.touches.length === 0) {
+        return
+      }
+      const touch: TouchObject = event.touches[0]
+      if (!this.cardTouchMoved) {
+        const distance: number = Math.abs(touch.windowX - this.cardTouchStartX) +
+          Math.abs(touch.windowY - this.cardTouchStartY)
+        if (distance < 10) {
+          return
+        }
+        this.cardTouchMoved = true
+        this.armedAssetId = item.id
+        this.selectedItemId = ''
+        this.selectedItemName = ''
+        this.draggingAssetId = item.id
+        this.dragAssetName = item.name
+        this.dragThumbPath = item.thumbPath
+        event.stopPropagation()
+      }
+      this.dragWindowX = touch.windowX
+      this.dragWindowY = touch.windowY
+      return
+    }
+    if (event.type === TouchType.Up || event.type === TouchType.Cancel) {
+      let touch: TouchObject | null = null
+      if (event.changedTouches.length > 0) {
+        touch = event.changedTouches[0]
+      } else if (event.touches.length > 0) {
+        touch = event.touches[0]
+      }
+      const moved: boolean = this.cardTouchMoved
+      this.cardTouchAssetId = ''
+      this.cardTouchMoved = false
+      if (!moved) {
+        if (event.type === TouchType.Up) {
+          this.toggleArm(item.id)
+        }
+        return
+      }
+      if (event.type === TouchType.Up && touch !== null) {
+        this.dropCatalogItem(item.id, touch.windowX, touch.windowY)
+      } else {
+        this.resetDragPreview()
+      }
+    }
+  }
+
+  private async dropCatalogItem(assetId: string, windowX: number, windowY: number): Promise<void> {
+    if (!this.windowPointInView(windowX, windowY) || this.busy) {
+      this.resetDragPreview()
+      return
+    }
+    const nx: number = Math.min(0.999, Math.max(0.001,
+      (windowX - this.viewLeft) / this.viewWidth))
+    const ny: number = Math.min(0.999, Math.max(0.001,
+      (windowY - this.viewTop) / this.viewHeight))
+    this.busy = true
+    try {
+      const floorPoint: Position3 | null = await this.raycastFloor({ x: nx, y: ny })
+      if (floorPoint !== null) {
+        await this.placeItem(assetId, floorPoint.x, floorPoint.y, floorPoint.z)
+      }
+    } catch (error) {
+      console.error('HouseDecorPage', `drop failed: ${JSON.stringify(error)}`)
+    } finally {
+      this.busy = false
+      this.resetDragPreview()
+    }
   }
 
   private async handleTap(nx: number, ny: number): Promise<void> {
@@ -506,7 +1118,7 @@ struct HouseDecorPage {
     this.selectedItemName = def === null ? '家具' : def.name
   }
 
-  private moveSelected(point: Position3): void {
+  private moveSelected(point: Position3, persist: boolean = true): void {
     const record: DecorPlacedItem | null = this.findPlaced(this.selectedItemId)
     if (record === null) {
       return
@@ -515,7 +1127,9 @@ struct HouseDecorPage {
     record.x = point.x
     record.y = point.y
     record.z = point.z
-    this.saveLayout()
+    if (persist) {
+      this.saveLayout()
+    }
   }
 
   private rotateSelected(deltaDegrees: number): void {
@@ -666,9 +1280,10 @@ struct HouseDecorPage {
       width: this.armedAssetId === item.id ? 2 : 1,
       color: this.armedAssetId === item.id ? '#B96A37' : '#E9DAC8'
     })
-    .onClick((): void => {
-      this.toggleArm(item.id)
+    .onTouch((event: TouchEvent): void => {
+      this.handleCatalogTouch(item, event)
     })
+    .accessibilityText('选择' + item.name + '，可点击后点地面，或直接拖进小屋')
   }
 
   @Builder
@@ -709,7 +1324,7 @@ struct HouseDecorPage {
       .width('100%')
       .alignItems(VerticalAlign.Center)
 
-      Text('选一件家具，再点地面放下')
+      Text(this.cameraMode === 'view' ? '视角模式 · 点“装修”回到摆放' : '点选后点地面，或直接把家具拖进小屋')
         .width('100%')
         .fontSize(11)
         .fontColor('#8B6F55')
@@ -730,7 +1345,9 @@ struct HouseDecorPage {
           .width('100%')
           .height(208)
 
-          Text('点已放家具可选中，再点地面移动。\n底部按钮可以旋转或删除。')
+          Text(this.cameraMode === 'view' ?
+            '拖动旋转 · 双指缩放/平移中心 · 点地面设中心。\n点“室内”进入屋子内部查看。' :
+            '点已放家具选中，再点地面移动或按住拖动。\n也可以把家具卡片拖进小屋。\n点左上角「视角」可旋转、缩放或进入室内。')
             .width('100%')
             .fontSize(10.5)
             .fontColor('#9B7D61')
@@ -753,7 +1370,13 @@ struct HouseDecorPage {
   @Builder
   private BottomActionBar() {
     Row({ space: 6 }) {
-      if (this.armedAssetId.length > 0) {
+      if (this.cameraMode === 'view') {
+        Text(this.cameraHint())
+          .fontSize(12)
+          .fontColor('#5A3D26')
+          .layoutWeight(1)
+          .maxLines(2)
+      } else if (this.armedAssetId.length > 0) {
         Text('正在摆放：' + this.armedName())
           .fontSize(12)
           .fontWeight(FontWeight.Medium)
@@ -815,7 +1438,7 @@ struct HouseDecorPage {
             this.clearSelection()
           })
       } else {
-        Text('选右侧家具，再点地面摆放')
+        Text('点右侧家具，或拖到小屋里摆放')
           .fontSize(12)
           .fontColor('#8B6F55')
           .layoutWeight(1)
@@ -827,6 +1450,103 @@ struct HouseDecorPage {
     .backgroundColor('#FFF9F0')
     .border({ width: { top: 1 }, color: '#E8D9C6' })
     .alignItems(VerticalAlign.Center)
+  }
+
+  @Builder
+  private DragPreview() {
+    Column({ space: 2 }) {
+      Image($rawfile(this.dragThumbPath))
+        .width(64)
+        .height(64)
+        .objectFit(ImageFit.Contain)
+      Text(this.dragAssetName)
+        .fontSize(11)
+        .fontWeight(FontWeight.Medium)
+        .fontColor('#4B3523')
+        .maxLines(1)
+      Text('松手放下')
+        .fontSize(9)
+        .fontColor('#9B7D61')
+    }
+    .padding({ left: 8, right: 8, top: 8, bottom: 6 })
+    .backgroundColor('#FFF9F0')
+    .borderRadius(14)
+    .border({ width: 1.5, color: '#B96A37' })
+    .shadow({ radius: 14, color: '#402B1A12', offsetY: 6 })
+    .position({
+      x: this.dragWindowX - this.rootLeft - 40,
+      y: this.dragWindowY - this.rootTop - 76
+    })
+    .hitTestBehavior(HitTestMode.None)
+    .opacity(0.96)
+  }
+
+  @Builder
+  private ViewToolbar() {
+    Row({ space: 6 }) {
+      Button(this.cameraMode === 'view' ? '装修' : '视角')
+        .fontSize(11)
+        .height(28)
+        .padding({ left: 9, right: 9 })
+        .fontColor(this.cameraMode === 'view' ? '#FFF9F0' : '#5A3D26')
+        .backgroundColor(this.cameraMode === 'view' ? '#B96A37' : '#FFF9F0')
+        .onClick((): void => {
+          this.toggleCameraMode()
+        })
+      if (this.cameraMode === 'view') {
+        Button('俯视')
+          .fontSize(11)
+          .height(28)
+          .padding({ left: 8, right: 8 })
+          .fontColor(this.presetFontColor('top'))
+          .backgroundColor(this.presetBgColor('top'))
+          .onClick((): void => {
+            this.setViewPreset('top')
+          })
+        Button('3D')
+          .fontSize(11)
+          .height(28)
+          .padding({ left: 8, right: 8 })
+          .fontColor(this.presetFontColor('orbit'))
+          .backgroundColor(this.presetBgColor('orbit'))
+          .onClick((): void => {
+            this.setViewPreset('orbit')
+          })
+        Button('室内')
+          .fontSize(11)
+          .height(28)
+          .padding({ left: 8, right: 8 })
+          .fontColor(this.presetFontColor('inside'))
+          .backgroundColor(this.presetBgColor('inside'))
+          .onClick((): void => {
+            this.setViewPreset('inside')
+          })
+        Button('＋')
+          .fontSize(14)
+          .height(28)
+          .padding({ left: 9, right: 9 })
+          .fontColor('#5A3D26')
+          .backgroundColor('#FFF9F0')
+          .onClick((): void => {
+            this.zoomByFactor(0.85)
+          })
+        Button('－')
+          .fontSize(14)
+          .height(28)
+          .padding({ left: 9, right: 9 })
+          .fontColor('#5A3D26')
+          .backgroundColor('#FFF9F0')
+          .onClick((): void => {
+            this.zoomByFactor(1.15)
+          })
+      }
+    }
+    .padding(6)
+    .backgroundColor('#FFF9F0')
+    .borderRadius(999)
+    .border({ width: 1, color: '#E8D9C6' })
+    .shadow({ radius: 10, color: '#402B1A12', offsetY: 4 })
+    .position({ x: 8, y: 8 })
   }
 
   @Builder
@@ -842,6 +1562,8 @@ struct HouseDecorPage {
           .onAreaChange((_oldArea: Area, newArea: Area): void => {
             this.viewWidth = newArea.width as number
             this.viewHeight = newArea.height as number
+            this.viewLeft = newArea.globalPosition.x as number
+            this.viewTop = newArea.globalPosition.y as number
             this.updateCameraFit()
           })
       } else if (this.errorMessage.length > 0) {
@@ -870,6 +1592,9 @@ struct HouseDecorPage {
         .width('100%')
         .height('100%')
       }
+      if (this.sceneOpt !== null) {
+        this.ViewToolbar()
+      }
     }
     .width('100%')
     .height('100%')
@@ -877,20 +1602,54 @@ struct HouseDecorPage {
   }
 
   build() {
-    Row() {
-      Column() {
-        this.Viewport()
-        this.BottomActionBar()
-      }
-      .layoutWeight(1)
-      .height('100%')
+    Stack({ alignContent: Alignment.TopStart }) {
+      Row() {
+        Column() {
+          this.Viewport()
+          this.BottomActionBar()
+        }
+        .layoutWeight(1)
+        .height('100%')
 
-      this.CatalogPanel()
+        this.CatalogPanel()
+      }
+      .width('100%')
+      .height('100%')
+      .padding({ top: this.topAvoidVp, bottom: this.bottomAvoidVp })
+      .backgroundColor('#F4EBDD')
+
+      if (this.draggingAssetId.length > 0) {
+        this.DragPreview()
+      }
     }
     .width('100%')
     .height('100%')
-    .padding({ top: this.topAvoidVp, bottom: this.bottomAvoidVp })
     .backgroundColor('#F4EBDD')
+    .onAreaChange((_oldArea: Area, newArea: Area): void => {
+      this.rootLeft = newArea.globalPosition.x as number
+      this.rootTop = newArea.globalPosition.y as number
+    })
+  }
+}
+
+
+@Entry
+@ComponentV2
+struct HouseDecorPage {
+  build() {
+    Stack() {
+      HouseDecorGame({
+        onClose: (): void => {
+          if (houseDecorPagePathStack !== null && houseDecorPagePathStack.size() > 0) {
+            houseDecorPagePathStack.pop()
+          } else {
+            router.back()
+          }
+        }
+      })
+    }
+    .width('100%')
+    .height('100%')
   }
 }
 

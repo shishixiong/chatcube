@@ -58,7 +58,7 @@ export struct KidsHomeView {
   @Event onGatePassed: () => void = () => {}
   /** 点击星星药丸 → 打开星星商城（spec 2026-10-19 §5.2, Index push GiftShopPage） */
   @Event onOpenGiftShop: () => void = () => {}
-  /** 点击梦想小屋 → 打开全屋装修独立页面（Index push HouseDecorPage） */
+  /** 点击梦想小屋 → Index 全屏 content cover 打开 HouseDecorGame（不跳 NavDestination 分栏） */
   @Event onOpenHouseDecor: () => void = () => {}
   /** 可用余额（累计获得 − 已兑换礼物），非累计总量——口径见 GiftShopService.getStarBalance */
   @Local starBalance: number = 0
