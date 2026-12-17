@@ -7,8 +7,8 @@
  *   - 布局写入 Preferences，下次进入自动恢复；
  *   - 强制横屏，退出页面恢复原方向。
  *
- * 入口：NavPathStack.pushPath({ name: 'HouseDecorPage' })。
- * 这个页面故意先不做首页入口，方便先把摆放机制调稳再接主屏。
+ * 入口：儿童主屏「动手玩 · 梦想小屋」卡片；也可通过
+ * NavPathStack.pushPath({ name: 'HouseDecorPage' }) 直接打开。
  */
 
 import { router, window } from '@kit.ArkUI'

@@ -2748,6 +2748,9 @@ struct Index {
         onOpenGiftShop: (): void => {
           this.chatTabNavStack.pushPath({ name: 'GiftShopPage' })
         },
+        onOpenHouseDecor: (): void => {
+          this.chatTabNavStack.pushPath({ name: 'HouseDecorPage' })
+        },
         onGatePassed: (): void => this.handleKidsGatePassed()
       })
     }

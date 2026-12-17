@@ -33,7 +33,7 @@ const KIDS_GARDEN_DAY_LIMIT: number = 7
  * 儿童主屏 v2（spec 2026-09-15 三段式布局）:
  * 问候行（昵称头像 + 时段问候 + 星星药丸）-> hero 一天一会话主卡（今日日期眉标 +
  * 静态星星图标 + 两态副文案 + 主 CTA + 今日星星徽章 + 看明细）-> 2×2 学科卡
- * 「来获取星星」-> 学习乐园按天分组（KidsDayGroupCard，7 天上限，同日 >3 折叠）
+ * 「来获取星星」-> 梦想小屋装修游戏入口 -> 学习乐园按天分组（KidsDayGroupCard，7 天上限，同日 >3 折叠）
  * -> 居中家长入口。
  *
  * hero 一天一会话: 今日的小星老师会话存在 -> onOpenSession 续接，否则
@@ -58,6 +58,8 @@ export struct KidsHomeView {
   @Event onGatePassed: () => void = () => {}
   /** 点击星星药丸 → 打开星星商城（spec 2026-10-19 §5.2, Index push GiftShopPage） */
   @Event onOpenGiftShop: () => void = () => {}
+  /** 点击梦想小屋 → 打开全屋装修独立页面（Index push HouseDecorPage） */
+  @Event onOpenHouseDecor: () => void = () => {}
   /** 可用余额（累计获得 − 已兑换礼物），非累计总量——口径见 GiftShopService.getStarBalance */
   @Local starBalance: number = 0
   @Local todayStars: number = 0
@@ -80,6 +82,8 @@ export struct KidsHomeView {
   @Local pressedSubjectId: string = ''
   /** 按压反馈: 星星药丸（scale 0.96 + 70ms, spec 2026-10-19 §5.2） */
   @Local starPillPressed: boolean = false
+  /** 按压反馈: 梦想小屋入口 */
+  @Local houseDecorPressed: boolean = false
 
   @Monitor('starRefreshTick')
   onStarRefreshTickChanged(): void {
@@ -296,6 +300,7 @@ export struct KidsHomeView {
         Column({ space: 16 }) {
           this.HeroCard()
           this.SubjectSection()
+          this.HouseDecorSection()
           if (this.kidsSessions().length > 0) {
             this.GardenSection()
           }
@@ -586,6 +591,74 @@ export struct KidsHomeView {
         this.onNewChat(item.startPrompt, item.assistantId)
       }
     })
+  }
+
+  @Builder
+  HouseDecorSection() {
+    Column({ space: 12 }) {
+      Row() {
+        Text('动手玩')
+          .fontSize(17.5)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(KIDS_FG)
+        Blank()
+        Text('全屋装修')
+          .fontSize(11.5)
+          .fontColor(KIDS_SUBTLE)
+      }
+      .width('100%')
+      .alignItems(VerticalAlign.Bottom)
+
+      Row({ space: 12 }) {
+        Column() {
+          Image($rawfile('kids/house_decor.svg')).width(26).height(26)
+        }
+        .width(46)
+        .height(46)
+        .borderRadius(14)
+        .justifyContent(FlexAlign.Center)
+        .backgroundColor(withColorAlpha(KIDS_ACCENT, '26'))
+
+        Column({ space: 3 }) {
+          Text('梦想小屋')
+            .fontSize(17)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(KIDS_FG)
+          Text('选餐桌、餐椅，摆到喜欢的房间')
+            .fontSize(11.5)
+            .fontColor(KIDS_MUTED)
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+        }
+        .alignItems(HorizontalAlign.Start)
+        .layoutWeight(1)
+
+        Text('去装修 ›')
+          .fontSize(12)
+          .fontWeight(FontWeight.Bold)
+          .fontColor('#B96A37')
+      }
+      .width('100%')
+      .padding({ left: 14, right: 14, top: 14, bottom: 14 })
+      .borderRadius(19)
+      .backgroundColor(KIDS_SURFACE)
+      .border({ width: 1, color: KIDS_BORDER })
+      .shadow({ radius: 8, color: '#1424211C', offsetY: 3 })
+      .scale(this.houseDecorPressed ? { x: 0.98, y: 0.98 } : { x: 1, y: 1 })
+      .animation({ duration: 70, curve: Curve.EaseOut })
+      .onTouch((e: TouchEvent): void => {
+        if (e.type === TouchType.Down) {
+          this.houseDecorPressed = true
+        } else if (e.type === TouchType.Up || e.type === TouchType.Cancel) {
+          this.houseDecorPressed = false
+        }
+      })
+      .onClick((): void => {
+        this.onOpenHouseDecor()
+      })
+      .accessibilityText('打开梦想小屋装修游戏')
+    }
+    .width('100%')
   }
 
   @Builder
