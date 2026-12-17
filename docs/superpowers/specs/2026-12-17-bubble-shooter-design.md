@@ -85,7 +85,7 @@
   右侧徽章「泡泡 13」「泡泡弹 16」。
 - 中部 Canvas 画全部游戏：天空、云、蜂窝泡泡（颜色 + 形状双编码）、
   危险线、瞄准虚线、落点幽灵、泡泡龙、当前/下一颗泡泡。
-- 底部操作条：说明文字 + 三个 44vp 大按钮「换泡泡 / 小提示 / 发射」。
+- 底部操作条：说明文字 + 右侧「♪ 开/关」音乐开关 + 三个 44vp 大按钮「换泡泡 / 小提示 / 发射」。
 - 结算面板：星星、本局用了多少发、本次玩了几局赢了几局、本次最佳星数、
   「下一关 / 再试一次」和「玩够了」。
 
@@ -104,6 +104,36 @@
   颜色之外再给一个形状，色觉不同的孩子也能玩。
 - 泡泡颜色、形状、描边和高光都在 Canvas 内自绘，无第三方资源。
 - 泡泡龙会跟着瞄准方向转头看。
+
+## 6.1 音频
+
+### 背景音乐
+
+- 8 小节、100 BPM、C 大调，19.2 秒循环；钟琴感的音乐盒主旋律 + 慢起慢收的暖垫和弦 + 轻低音
+- 原创纯合成，不依赖任何第三方音频素材；尾巴在循环缓冲里绕回开头，边界落差约 0.001，可无缝循环
+- 默认开启，卡片上有「♪ 开/关」按钮；BGM 循环播放，卡片销毁/关闭时停止释放
+
+### 反馈音
+
+| 事件 | 音效 |
+|---|---|
+| 按下「发射」 | `sfx_fire.wav` 短促上滑 |
+| 子弹撞左右墙 | `sfx_bounce.wav` 轻弹一下；一枪可响多次，跟飞行轨迹同步 |
+| 同色三连爆破 | `sfx_pop.wav` 明亮的钟琴 pop |
+| 悬空泡泡掉落 | `sfx_drop.wav` 下行滑音，爆破后 170ms 响起 |
+| 接到盘面但没有消除 | `sfx_stick.wav` 轻「嗒」 |
+| 换泡泡 | `sfx_swap.wav` 两音上行 |
+| 小提示 | `sfx_hint.wav` 双铃声 |
+| 通关 / 失败 | `sfx_win.wav` / `sfx_lose.wav` |
+
+### 播放
+
+`services/BubbleShooterAudioService.ets`：使用系统 SoundPool（低延迟、可并发），从
+rawfile 用 `getRawFdSync` + `SoundPool.load(fd, offset, length)` 加载 10 个 WAV。
+`STREAM_USAGE_MUSIC` 按系统 SoundPool 文档走混音模式，尽量不打断老师语音；BGM 音量 0.30，
+反馈音 0.42-0.72。所有初始化/播放失败静默降级，不影响游戏。每张卡片一个实例，
+`aboutToDisappear` 里 `release()`，避免 BGM 残留。卡片监听 `app_background` 停 BGM，
+回到前台后在下一次瞄准/换泡泡/提示/发射或切关时自动续播。
 
 ## 7. 结果载荷
 
@@ -137,6 +167,9 @@
 | `utils/BubbleShooterLevels.ets` | 12 关固定 seed 表 |
 | `utils/BubbleShooterValidation.ets` | difficulty 1-4 clamp + 档位标签 |
 | `components/BubbleShooterCard.ets` | 全屏卡片：Canvas、拖动瞄准、动画、session、结算 |
+| `services/BubbleShooterAudioService.ets` | SoundPool：循环 BGM + 反馈音 + 音乐开关 + 释放 |
+| `resources/rawfile/bubble/*.wav` | 原创合成音频（BGM + 9 个反馈音） |
+| `tools/bubble-audio/generate.mjs` | 音频素材生成器（可复现） |
 | `components/MessageBubble.ets` | 待答入口横幅 + 时间线结果摘要 |
 | `components/chat/ChatMessageListSection.ets` | 透传 `onOpenBubbleShooterSheet` |
 | `pages/ChatPage.ets` | sheet 状态、builder、onAnswer |
@@ -162,7 +195,8 @@
 - 纯逻辑离线验证（Node + 与 ArkTS 同算法）：
   - 12 关初始盘面无三连、每色有对、小提示策略通关；
   - 单元测试覆盖固定盘面、行长度、三消 + 悬空、几何、小提示存在性、星级。
-- 未做：声音效果、最佳星数持久化、真机安装验证（本次环境没有连接设备/签名）。
+- 音频素材：`node tools/bubble-audio/generate.mjs` 生成 10 个 WAV，已确认 HAP 内含 `resources/rawfile/bubble/`；本环境无法试听，听感需要在真机/耳机里确认。
+- 未做：最佳星数持久化、真机安装/听感验证（本次环境没有连接设备/签名）。
 
 ## 10. 参考
 

@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased · 泡泡龙：背景音乐与反馈音
+
+给泡泡龙补了儿童向循环 BGM 和 9 个反馈音，全部为纯合成原创音频，无第三方素材。
+
+### 新增
+
+- BGM：8 小节 100BPM C 大调 19.2 秒循环（钟琴主旋律 + 暖垫 + 轻低音），无缝循环
+- 反馈音：`fire` 发射、`bounce` 撞墙、`pop` 泡泡爆破、`drop` 悬空掉落、`stick` 接住未消、`swap` 换泡泡、`hint` 小提示、`win` 通关、`lose` 失败
+- `services/BubbleShooterAudioService.ets`：SoundPool 加载 rawfile WAV，BGM 循环、反馈音并发；`STREAM_USAGE_MUSIC` 按系统文档走混音模式；卡片「♪ 开/关」按钮；卡片关闭时释放
+- 撞墙音按轨迹折返点逐次播放；掉落音在爆破后 170ms 响起
+- 素材生成器 `tools/bubble-audio/generate.mjs` + 说明，10 个 WAV 位于 `entry/src/main/resources/rawfile/bubble/`
+- 工具描述与小星游戏老师提示词同步告知「卡片有音乐开关」
+- 切到后台自动停 BGM；回到前台后下一次瞄准/换泡泡/提示/发射或切关自动续播
+
 ## Unreleased · 泡泡龙（bubble_shooter）
 
 小星游戏老师多了一个给 5-9 岁孩子的泡泡龙：7 列蜂窝盘面、拖动瞄准、虚线全轨迹 + 落点幽灵；三个同色泡泡连在一起就消掉，悬空泡泡会掉下来。没有计时，靠「泡泡弹用完」或「越过红线」结束。按难度 1-4 对应 5 / 5-6 / 7-8 / 8-9 岁，每档 3 个固定种子关卡。

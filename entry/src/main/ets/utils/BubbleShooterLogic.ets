@@ -687,6 +687,31 @@ export function applyBubbleShot(board: number[][], color: number, angle: number,
   }
 }
 
+/**
+ * 从轨迹里找出「碰到左右墙」的索引，给撞墙音效用。
+ * 只认方向折返的墙点；落点（吸附格中心）不在传入轨迹里，避免把贴墙泡泡误判成反弹。
+ */
+export function findBubbleBounceIndices(path: BubblePoint[], geo: BubbleGeometry): number[] {
+  const out: number[] = []
+  if (path.length < 3 || geo.radius <= 0) {
+    return out
+  }
+  const leftWall: number = geo.left + geo.radius
+  const rightWall: number = geo.right - geo.radius
+  const eps: number = 0.05
+  for (let i = 1; i < path.length - 1; i++) {
+    const x: number = path[i].x
+    const prevX: number = path[i - 1].x
+    const nextX: number = path[i + 1].x
+    if (Math.abs(x - leftWall) <= eps && prevX > x + eps && nextX > x + eps) {
+      out.push(i)
+    } else if (Math.abs(x - rightWall) <= eps && prevX < x - eps && nextX < x - eps) {
+      out.push(i)
+    }
+  }
+  return out
+}
+
 /** 小提示：在 73 个候选角度中，选出「当枪消得最多，否则最容易接出同色对」的方向 */
 export function findBestBubbleShot(board: number[][], color: number, geo: BubbleGeometry): BubbleHint {
   let found: boolean = false

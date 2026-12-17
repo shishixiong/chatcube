@@ -9,6 +9,7 @@ import { describe, it, expect } from '@ohos/hypium'
 import {
   BubbleGeometry,
   BubbleHint,
+  BubblePoint,
   BubbleResolveResult,
   bubbleNeighborCells,
   bubbleRowLength,
@@ -17,6 +18,7 @@ import {
   computeBubbleShooterStars,
   countBubbles,
   findBestBubbleShot,
+  findBubbleBounceIndices,
   pickBubbleColor,
   resolveBubbleMatches,
   BubbleRng
@@ -130,6 +132,27 @@ export default function BubbleShooterLogicTest() {
       expect(geo.rowHeight > geo.radius).assertTrue()
       expect(geo.maxSafeRow >= 4).assertTrue()
       expect(geo.shooterY > geo.dangerY).assertTrue()
+    })
+
+    it('bounce_indices_detect_left_and_right_walls', 0, () => {
+      const geo: BubbleGeometry = {
+        radius: 10, rowHeight: 17.32, left: 0, right: 100, top: 0,
+        width: 100, height: 200, shooterX: 50, shooterY: 150,
+        dangerY: 120, maxSafeRow: 2
+      }
+      const path: BubblePoint[] = [
+        { x: 50, y: 150 },
+        { x: 30, y: 130 },
+        { x: 10, y: 110 },
+        { x: 30, y: 90 },
+        { x: 60, y: 60 },
+        { x: 90, y: 30 },
+        { x: 70, y: 10 }
+      ]
+      const indices: number[] = findBubbleBounceIndices(path, geo)
+      expect(indices.length).assertEqual(2)
+      expect(indices[0]).assertEqual(2)
+      expect(indices[1]).assertEqual(5)
     })
 
     it('hint_finder_returns_a_valid_shot', 0, () => {

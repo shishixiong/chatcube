@@ -17,13 +17,16 @@
  * 可以在不打断瞄准的情况下使用。瞄准虚线和落点幽灵会让「按压-移动-按按钮」
  * 的因果关系清楚可见。
  *
+ * 音频：SoundPool 循环 BGM + 9 个反馈音，卡片有「♪ 开/关」；素材为原创合成 WAV。
  * 画面全部 Canvas 自绘（镜像 ChainFactoryCard / SnakeCard），无第三方依赖。
  */
 
+import { common } from '@kit.AbilityKit'
 import { ToolCall } from '../models/ChatModels'
 import { CardShell } from './cardshell/CardShell'
 import { CardShellConfig } from './cardshell/CardShellTypes'
 import { CardShellState } from './cardshell/CardShellState'
+import { BubbleShooterAudioService } from '../services/BubbleShooterAudioService'
 import {
   BUBBLE_MAX_ANGLE,
   BubbleGeometry,
@@ -40,6 +43,7 @@ import {
   computeBubbleShooterStars,
   countBubbles,
   findBestBubbleShot,
+  findBubbleBounceIndices,
   hasBubbleColor,
   pickBubbleColor,
   simulateBubbleShot
@@ -139,6 +143,7 @@ export struct BubbleShooterCard {
   @Local sessionBestStars: number = 0
   @Local sessionRoundsWon: number = 0
   @Local sessionRoundsPlayed: number = 0
+  @Local soundOn: boolean = true
 
   // ── 棋盘/几何（Canvas 手动重绘，无需响应式）──────────
   private level: BubbleLevelSpec | null = null
@@ -151,6 +156,13 @@ export struct BubbleShooterCard {
   private currentColor: number = 0
   private nextColor: number = 0
   private misfires: number = 0
+  private audio: BubbleShooterAudioService = new BubbleShooterAudioService()
+  private appBackgroundListener = (): void => {
+    this.audio.pauseForBackground()
+  }
+  private bounceIndices: number[] = []
+  private bounceNext: number = 0
+  private delayedSfxTimerId: number = -1
 
   // ── Canvas ──────────────────────────────────────────
   private canvasCtx: CanvasRenderingContext2D = new CanvasRenderingContext2D(
@@ -195,13 +207,72 @@ export struct BubbleShooterCard {
     this.bestMisfires = 0
     this.bestLevelId = ''
     this.loadLevel(0)
+    this.startAudio()
+    try {
+      getContext(this).eventHub.on('app_background', this.appBackgroundListener)
+    } catch (_error) {
+      // 没有 eventHub 时不影响游戏
+    }
   }
 
   aboutToDisappear(): void {
     this.clearAnimTimer()
+    this.clearDelayedSfx()
+    try {
+      getContext(this).eventHub.off('app_background', this.appBackgroundListener)
+    } catch (_error) {
+      // ignore
+    }
+    // 先收音频，避免 sheet 关闭动画期间 BGM 还在播
+    this.audio.release()
     this.finalizePendingIfAny()
     // 孩子直接切走会话或下拉关闭 sheet 时不能丢结果
     this.submitOnce()
+  }
+
+  private startAudio(): void {
+    if (this.isAnswered) {
+      return
+    }
+    try {
+      const context = getContext(this) as common.UIAbilityContext
+      this.audio.setSoundOn(this.soundOn)
+      this.audio.init(context).catch((_error: Object) => {
+        // 音频不可用不影响游戏
+      })
+    } catch (_error) {
+      // 无音频上下文时静默降级
+    }
+  }
+
+  private handleToggleSound(): void {
+    this.soundOn = !this.soundOn
+    this.audio.setSoundOn(this.soundOn)
+  }
+
+  private clearDelayedSfx(): void {
+    if (this.delayedSfxTimerId >= 0) {
+      clearTimeout(this.delayedSfxTimerId)
+      this.delayedSfxTimerId = -1
+    }
+  }
+
+  private resetBounceSfx(): void {
+    this.bounceIndices = []
+    this.bounceNext = 0
+  }
+
+  /** 飞行进度越过墙点索引时播撞墙音；同一枪最多每面墙响一次 */
+  private updateBounceSfx(progress: number): void {
+    if (this.bounceIndices.length === 0 || this.flightPath.length < 2) {
+      return
+    }
+    const index: number = progress * (this.flightPath.length - 1)
+    while (this.bounceNext < this.bounceIndices.length &&
+      index >= this.bounceIndices[this.bounceNext]) {
+      this.audio.playSfx('bounce')
+      this.bounceNext++
+    }
   }
 
   // ─────────────────────────────────────────────────────
@@ -219,6 +290,8 @@ export struct BubbleShooterCard {
     this.level = level
     this.levelName = level.name
     this.colors = Math.max(1, Math.min(MAX_COLORS, level.colors))
+    this.clearDelayedSfx()
+    this.resetBounceSfx()
     this.board = buildBubbleBoard(level.boardSeed, level.rows, level.colors)
     this.shotsTotal = level.shots
     this.shotsLeft = level.shots
@@ -245,6 +318,7 @@ export struct BubbleShooterCard {
     this.recomputePreview()
     this.refreshShell()
     this.redraw()
+    this.audio.resumeAfterBackground()
   }
 
   private nextLevel(): void {
@@ -288,6 +362,7 @@ export struct BubbleShooterCard {
     if (this.phase !== 'playing' || this.level === null || this.geo.radius <= 0) {
       return
     }
+    this.audio.resumeAfterBackground()
     if (event.type !== TouchType.Down && event.type !== TouchType.Move) {
       return
     }
@@ -328,6 +403,7 @@ export struct BubbleShooterCard {
     if (this.phase !== 'playing' || this.level === null || this.shotsLeft <= 0) {
       return
     }
+    this.audio.resumeAfterBackground()
     const sim: BubbleShotSimulation = simulateBubbleShot(this.board, this.angle, this.geo)
     if (!sim.valid) {
       this.hintText = '这个角度接不住泡泡，换个方向试试。'
@@ -350,6 +426,9 @@ export struct BubbleShooterCard {
       const dy: number = path[i].y - path[i - 1].y
       length += Math.sqrt(dx * dx + dy * dy)
     }
+    this.resetBounceSfx()
+    this.bounceIndices = findBubbleBounceIndices(sim.path, this.geo)
+    this.audio.playSfx('fire')
     this.flightPath = path
     this.flightStartMs = Date.now()
     this.flightDurationMs = Math.max(FLIGHT_MIN_MS, length / FLIGHT_SPEED_PER_MS)
@@ -368,9 +447,11 @@ export struct BubbleShooterCard {
     if (this.phase !== 'playing') {
       return
     }
+    this.audio.resumeAfterBackground()
     const tmp: number = this.currentColor
     this.currentColor = this.nextColor
     this.nextColor = tmp
+    this.audio.playSfx('swap')
     this.hintText = '换好啦！再瞄一瞄。'
     this.recomputePreview()
     this.redraw()
@@ -380,12 +461,14 @@ export struct BubbleShooterCard {
     if (this.phase !== 'playing') {
       return
     }
+    this.audio.resumeAfterBackground()
     const hint: BubbleHint = findBestBubbleShot(this.board, this.currentColor, this.geo)
     if (!hint.found) {
       this.hintText = '这个位置有点难，换个方向试试。'
       this.redraw()
       return
     }
+    this.audio.playSfx('hint')
     this.angle = hint.angle
     if (hint.poppedCount > 0) {
       const total: number = hint.poppedCount + hint.floatingCount
@@ -407,6 +490,7 @@ export struct BubbleShooterCard {
     if (this.flightPath.length === 0) {
       return
     }
+    this.updateBounceSfx(progress)
     const maxIndex: number = this.flightPath.length - 1
     const f: number = Math.max(0, Math.min(1, progress)) * maxIndex
     const i: number = Math.floor(f)
@@ -460,6 +544,19 @@ export struct BubbleShooterCard {
       ))
     }
     this.effectsEndMs = now + (this.effects.length > 0 ? EFFECT_TOTAL_MS : 0)
+
+    this.clearDelayedSfx()
+    if (outcome.poppedCount > 0) {
+      this.audio.playSfx('pop')
+      if (outcome.floatingCount > 0) {
+        this.delayedSfxTimerId = setTimeout(() => {
+          this.delayedSfxTimerId = -1
+          this.audio.playSfx('drop')
+        }, 170)
+      }
+    } else {
+      this.audio.playSfx('stick')
+    }
 
     this.pendingOutcome = ''
     this.pendingReason = ''
@@ -515,6 +612,7 @@ export struct BubbleShooterCard {
         this.bestMisfires = this.misfires
         this.bestLevelId = this.level !== null ? this.level.id : ''
       }
+      this.audio.playSfx('win')
       this.phase = 'win'
       this.remainingBubbles = 0
       this.hintText = '泡泡都消掉啦！'
@@ -527,6 +625,7 @@ export struct BubbleShooterCard {
       this.roundStars = 0
       this.outcomeReason = reason
       this.sessionRoundsPlayed++
+      this.audio.playSfx('lose')
       this.phase = 'lose'
       this.hintText = '差一点点，再来一次吧。'
       this.refreshShell()
@@ -718,14 +817,44 @@ export struct BubbleShooterCard {
   }
 
   @Builder
+  SoundToggle() {
+    Button() {
+      Row({ space: 2 }) {
+        SymbolGlyph($r('sys.symbol.speaker_wave_2'))
+          .fontSize(13)
+          .fontColor([this.soundOn ? '#2E6D90' : '#9AA6AE'])
+        Text(this.soundOn ? '开' : '关')
+          .fontSize(11)
+          .fontColor(this.soundOn ? '#2E6D90' : '#9AA6AE')
+      }
+      .alignItems(VerticalAlign.Center)
+    }
+    .type(ButtonType.Normal)
+    .height(32)
+    .padding({ left: 8, right: 8, top: 0, bottom: 0 })
+    .backgroundColor(this.soundOn ? '#E6F3FB' : '#F1F3F5')
+    .borderRadius(16)
+    .border({ width: 1, color: this.soundOn ? '#B9D5E8' : '#DDE3E7' })
+    .onClick(() => {
+      this.handleToggleSound()
+    })
+  }
+
+  @Builder
   ActionBar() {
     Column({ space: 8 }) {
-      Text(this.hintText)
-        .fontSize(12)
-        .fontColor('#4E6B7A')
-        .lineHeight(18)
-        .width('100%')
-        .constraintSize({ minHeight: 36 })
+      Row({ space: 6 }) {
+        Text(this.hintText)
+          .fontSize(12)
+          .fontColor('#4E6B7A')
+          .lineHeight(18)
+          .layoutWeight(1)
+          .constraintSize({ minHeight: 36 })
+
+        this.SoundToggle()
+      }
+      .width('100%')
+      .alignItems(VerticalAlign.Center)
 
       Row({ space: 8 }) {
         Button('换泡泡')
@@ -775,6 +904,13 @@ export struct BubbleShooterCard {
   @Builder
   ResultPanel() {
     Column({ space: 10 }) {
+      Row() {
+        Blank()
+        this.SoundToggle()
+      }
+      .width('100%')
+      .alignItems(VerticalAlign.Center)
+
       Text(this.phase === 'win' ? '🎉 太棒啦！' : '💪 差一点点！')
         .fontSize(20)
         .fontWeight(FontWeight.Bold)
