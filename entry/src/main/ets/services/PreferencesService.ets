@@ -55,6 +55,9 @@ export class PreferenceKeys {
   // 儿童学习画像
   static readonly CHILD_PROFILE_JSON: string = 'child_profile_json'
 
+  // 装修小屋：已摆放家具布局 JSON（HouseDecorSavedItem[]）
+  static readonly HOUSE_DECOR_LAYOUT_JSON: string = 'house_decor_layout_json'
+
   // 儿童动画片片库（CartoonEntry[] JSON，家长端「动画片管理」）
   static readonly CARTOON_LIBRARY_JSON: string = 'cartoon_library_json'
 

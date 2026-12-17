@@ -169,6 +169,11 @@
       "name": "CartoonLibraryPage",
       "pageSourceFile": "src/main/ets/pages/CartoonLibraryPage.ets",
       "buildFunction": "CartoonLibraryPageBuilder"
+    },
+    {
+      "name": "HouseDecorPage",
+      "pageSourceFile": "src/main/ets/pages/HouseDecorPage.ets",
+      "buildFunction": "HouseDecorPageBuilder"
     }
   ]
 }
