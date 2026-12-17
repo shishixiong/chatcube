@@ -161,6 +161,7 @@ import { CozyFarmEnglishAnswerPayload, CozyFarmEnglishCard } from '../components
 import { NumberBlocksAnswerPayload, NumberBlocksCard } from '../components/numberblocks/NumberBlocksCard'
 import { MusicEarCard } from '../components/MusicEarCard'
 import { ChainFactoryCard } from '../components/ChainFactoryCard'
+import { BubbleShooterCard } from '../components/BubbleShooterCard'
 import { MapQuizCard } from '../components/map/MapQuizCard'
 import { MapQuizAnswerPayload, parseMapQuizArgs } from '../components/map/MapQuizTypes'
 import { MessagePartKind } from '../models/MessageParts'
@@ -374,6 +375,8 @@ export struct ChatPage {
   @Local musicEarToolCall: ToolCall = new ToolCall()
   @Local showChainFactorySheet: boolean = false
   @Local chainFactoryToolCall: ToolCall = new ToolCall()
+  @Local showBubbleShooterSheet: boolean = false
+  @Local bubbleShooterToolCall: ToolCall = new ToolCall()
   // 3D 探索卡挂载时注册的回执 provider：下拉收起 sheet 时调用，拿到「此刻 = 完成本课」的
   // 正常回执（含已点开的单词），而不是把它当成一次被取消的工具调用。
   private roomEnglishDismissPayload: (() => string) | null = null
@@ -2677,6 +2680,10 @@ export struct ChatPage {
             this.chainFactoryToolCall = toolCall
             this.showChainFactorySheet = true
           },
+          onOpenBubbleShooterSheet: (toolCall: ToolCall): void => {
+            this.bubbleShooterToolCall = toolCall
+            this.showBubbleShooterSheet = true
+          },
           onOpenCartoonPlayer: (toolCall: ToolCall): void => {
             this.openCartoonPlayer(toolCall)
           },
@@ -3479,6 +3486,23 @@ export struct ChatPage {
             }
           })
 
+
+        // 泡泡龙: 卡片自己在 aboutToDisappear 里唯一提交, 这里只复位 UI
+        Column()
+          .width(0)
+          .height(0)
+          .bindSheet($$this.showBubbleShooterSheet, this.BubbleShooterSheetBuilder(), {
+            height: SheetSize.LARGE,
+            dragBar: true,
+            showClose: true,
+            blurStyle: BlurStyle.Thick,
+            backgroundColor: this.themeBackground,
+            preferType: SheetType.BOTTOM,
+            onDisappear: () => {
+              this.showBubbleShooterSheet = false
+            }
+          })
+
         // 多选工具栏（多选模式时显示）
         if (this.isMultiSelectMode) {
           Column() {
@@ -4233,6 +4257,23 @@ export struct ChatPage {
       // 缺这条回调时，回执提交了但 sheet 不动，表现就是「点玩够了没反应」。
       onRequestClose: (): void => {
         this.showChainFactorySheet = false
+      }
+    })
+  }
+
+
+  @Builder
+  BubbleShooterSheetBuilder() {
+    BubbleShooterCard({
+      toolCall: this.bubbleShooterToolCall,
+      isAnswered: false,
+      answeredPayload: '',
+      largeSize: true,
+      onAnswer: (toolCallId: string, answerJson: string): void => {
+        this.handleAskUserAnswer(toolCallId, answerJson)
+      },
+      onRequestClose: (): void => {
+        this.showBubbleShooterSheet = false
       }
     })
   }

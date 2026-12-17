@@ -99,8 +99,8 @@ export const KIDS_SUBJECTS: KidsSubjectItem[] = [
     ink: KIDS_GAMES_INK,
     countUnit: '局',
     dailyLimit: 20,
-    startPrompt: '我想玩益智游戏：华容道、走迷宫、数独、连一连、分类都可以，请换着花样开始一局吧',
-    activityTypes: ['number_puzzle', 'maze', 'sudoku', 'matching_pairs', 'memory_match', 'categorization', 'snake_game']
+    startPrompt: '我想玩益智游戏：华容道、走迷宫、数独、连一连、分类、泡泡龙都可以，请换着花样开始一局吧',
+    activityTypes: ['number_puzzle', 'maze', 'sudoku', 'matching_pairs', 'memory_match', 'categorization', 'snake_game', 'bubble_shooter']
   }
 ]
 

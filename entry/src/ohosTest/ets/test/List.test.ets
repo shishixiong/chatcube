@@ -55,6 +55,8 @@ import strokeOrderCoverageTest from './utils/StrokeOrderCoverage.test';
 import strokeOrderExpansionTest from './utils/StrokeOrderExpansion.test';
 import chineseLedgerDimensionsTest from './utils/ChineseLedgerDimensions.test';
 import learningDashboardModelsTest from './utils/LearningDashboardModels.test';
+import bubbleShooterLogicTest from './utils/BubbleShooterLogic.test';
+import bubbleShooterValidationTest from './utils/BubbleShooterValidation.test';
 
 export default function testsuite() {
   abilityTest();
@@ -114,4 +116,6 @@ export default function testsuite() {
   strokeOrderExpansionTest();
   chineseLedgerDimensionsTest();
   learningDashboardModelsTest();
+  bubbleShooterLogicTest();
+  bubbleShooterValidationTest();
 }

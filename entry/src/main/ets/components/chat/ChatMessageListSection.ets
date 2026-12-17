@@ -68,6 +68,7 @@ export struct ChatMessageListSection {
   @Event onOpenNumberBlocksSheet: (toolCall: ToolCall) => void = (_toolCall: ToolCall): void => {}
   @Event onOpenMusicEarSheet: (toolCall: ToolCall) => void = (_toolCall: ToolCall): void => {}
   @Event onOpenChainFactorySheet: (toolCall: ToolCall) => void = (_toolCall: ToolCall): void => {}
+  @Event onOpenBubbleShooterSheet: (toolCall: ToolCall) => void = (_toolCall: ToolCall): void => {}
   @Event onOpenCartoonPlayer: (toolCall: ToolCall) => void = (_toolCall: ToolCall): void => {}
   @Event onOpenMapQuizSheet: (toolCall: ToolCall) => void = (_toolCall: ToolCall): void => {}
   @Event onListAppear: () => void = (): void => {}
@@ -524,6 +525,9 @@ export struct ChatMessageListSection {
                     },
                     onOpenChainFactorySheet: (toolCall: ToolCall): void => {
                       this.onOpenChainFactorySheet(toolCall)
+                    },
+                    onOpenBubbleShooterSheet: (toolCall: ToolCall): void => {
+                      this.onOpenBubbleShooterSheet(toolCall)
                     },
                     onOpenCartoonPlayer: (toolCall: ToolCall): void => {
                       this.onOpenCartoonPlayer(toolCall)

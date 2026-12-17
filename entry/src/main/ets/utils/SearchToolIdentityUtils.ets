@@ -73,6 +73,9 @@ export const NUMBER_BLOCKS_TOOL_ID: string = 'number_blocks'
 // 工厂预置大半机关链, 孩子只补 2-4 个缺口; 按下开始看球按他想的路线跑完。
 // 离散格子确定性递推（非物理引擎）—— 5-8 岁建立因果模型需要「同一摆法永远同一结果」。
 export const CHAIN_FACTORY_TOOL_ID: string = 'chain_factory'
+// 泡泡龙（2026-12-17）：泡泡射击小游戏，kids_games 专属。
+// 拖一拖瞄准 + 虚线落点 + 小提示；三连消除，悬空掉落；难度 1-4 对应 5-9 岁。
+export const BUBBLE_SHOOTER_TOOL_ID: string = 'bubble_shooter'
 
 
 export function normalizeToolFunctionName(raw: string): string {
@@ -268,6 +271,10 @@ export function isNumberBlocksFunctionName(functionName: string): boolean {
 
 export function isChainFactoryFunctionName(functionName: string): boolean {
   return normalizeToolFunctionName(functionName) === CHAIN_FACTORY_TOOL_ID
+}
+
+export function isBubbleShooterFunctionName(functionName: string): boolean {
+  return normalizeToolFunctionName(functionName) === BUBBLE_SHOOTER_TOOL_ID
 }
 
 export function isHuarongdaoFunctionName(functionName: string): boolean {

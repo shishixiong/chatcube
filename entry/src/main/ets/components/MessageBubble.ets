@@ -56,7 +56,8 @@ import {
   getMarkdownTitleSizes
 } from '../utils/MarkdownTypographyUtils'
 import { withColorAlpha } from '../utils/ColorAlphaUtils'
-import { isSearchToolFunctionName, isSearchToolId, isAskUserFunctionName, isScrapeWebFunctionName, isSearchWebFunctionName, isImageGenerationFunctionName, isMathQuizFunctionName, isMathTeachFunctionName, isEnglishQuizFunctionName, isHuarongdaoFunctionName, isNumberPuzzleFunctionName, isHandwritingPracticeFunctionName, isCategorizationFunctionName, isVerticalMathFunctionName, isMusicGenerationFunctionName, isMazeFunctionName, isSudokuFunctionName, isPictureVocabFunctionName, isListeningQuizFunctionName, isPinyinQuizFunctionName, isMatchingPairsFunctionName, isMemoryMatchFunctionName, isSnakeGameFunctionName, isHanziCardFunctionName, isPinyinCardFunctionName, isPictureTalkFunctionName, isChineseQuizFunctionName, isMapCardFunctionName, isMapQuizFunctionName, isMapPuzzleFunctionName, isRoomEnglishFunctionName, isCityEnglishFunctionName, isFarmEnglishFunctionName, isAirportEnglishFunctionName, isChristmasEnglishFunctionName, isCozyFarmEnglishFunctionName, isNumberBlocksFunctionName, isMusicEarFunctionName, isPlayCartoonFunctionName, isChainFactoryFunctionName, isConstructionSiteEnglishFunctionName } from '../utils/SearchToolIdentityUtils'
+import { bubbleShooterDifficultyLabel } from '../utils/BubbleShooterValidation'
+import { isSearchToolFunctionName, isSearchToolId, isAskUserFunctionName, isScrapeWebFunctionName, isSearchWebFunctionName, isImageGenerationFunctionName, isMathQuizFunctionName, isMathTeachFunctionName, isEnglishQuizFunctionName, isHuarongdaoFunctionName, isNumberPuzzleFunctionName, isHandwritingPracticeFunctionName, isCategorizationFunctionName, isVerticalMathFunctionName, isMusicGenerationFunctionName, isMazeFunctionName, isSudokuFunctionName, isPictureVocabFunctionName, isListeningQuizFunctionName, isPinyinQuizFunctionName, isMatchingPairsFunctionName, isMemoryMatchFunctionName, isSnakeGameFunctionName, isHanziCardFunctionName, isPinyinCardFunctionName, isPictureTalkFunctionName, isChineseQuizFunctionName, isMapCardFunctionName, isMapQuizFunctionName, isMapPuzzleFunctionName, isRoomEnglishFunctionName, isCityEnglishFunctionName, isFarmEnglishFunctionName, isAirportEnglishFunctionName, isChristmasEnglishFunctionName, isCozyFarmEnglishFunctionName, isNumberBlocksFunctionName, isMusicEarFunctionName, isPlayCartoonFunctionName, isChainFactoryFunctionName, isConstructionSiteEnglishFunctionName, isBubbleShooterFunctionName } from '../utils/SearchToolIdentityUtils'
 import { MessagePart, MessagePartKind, ToolPartStatus } from '../models/MessageParts'
 import {
   ensureMessageParts,
@@ -348,6 +349,7 @@ export struct MessageBubble {
   @Event onOpenHandwritingSheet: (toolCall: ToolCall) => void = () => {}
   @Event onOpenMazeSheet: (toolCall: ToolCall) => void = () => {}
   @Event onOpenChainFactorySheet: (toolCall: ToolCall) => void = () => {}
+  @Event onOpenBubbleShooterSheet: (toolCall: ToolCall) => void = () => {}
   // 中国地图课/题大屏 sheet 入口 (地图在气泡内太小, 参考 maze/handwriting 模式)
   @Event onOpenMapCardSheet: (toolCall: ToolCall) => void = () => {}
   @Event onOpenMapPuzzleSheet: (toolCall: ToolCall) => void = () => {}
@@ -2949,6 +2951,53 @@ export struct MessageBubble {
                 }, (toolCall: ToolCall, index: number) => 'chain_factory_' + toolCall.id + '_' + index.toString())
               }
 
+              // bubble_shooter 待答时显示入口横幅，点开全屏 sheet 玩。
+              if (this.message.hasToolCalls()) {
+                ForEach(this.message.toolCalls, (toolCall: ToolCall, index: number) => {
+                  if (this.shouldRenderBubbleShooterInteractionCard(toolCall, index)) {
+                    Row() {
+                      Column() {
+                        SymbolGlyph($r('sys.symbol.dot_grid_2x2'))
+                          .fontSize(15)
+                          .fontColor([this.themePrimary])
+                      }
+                      .width(32)
+                      .height(32)
+                      .borderRadius(16)
+                      .backgroundColor(withColorAlpha(this.themePrimary, '18'))
+                      .alignItems(HorizontalAlign.Center)
+                      .justifyContent(FlexAlign.Center)
+
+                      Column({ space: 2 }) {
+                        Text(`泡泡龙 · ${this.getBubbleShooterDifficultyText(toolCall)}`)
+                          .fontSize(13)
+                          .fontWeight(FontWeight.Medium)
+                          .fontColor($r('app.color.text_primary'))
+                        Text('点一下，瞄准消泡泡')
+                          .fontSize(11)
+                          .fontColor($r('app.color.text_tertiary'))
+                      }
+                      .alignItems(HorizontalAlign.Start)
+                      .margin({ left: 8 })
+                      .layoutWeight(1)
+
+                      Text('>')
+                        .fontSize(14)
+                        .fontColor($r('app.color.text_tertiary'))
+                    }
+                    .width('100%')
+                    .padding(12)
+                    .backgroundColor(this.themeAiBubble)
+                    .borderRadius(12)
+                    .border({ width: 1, color: $r('app.color.divider') })
+                    .margin({ bottom: 6 })
+                    .onClick(() => {
+                      this.onOpenBubbleShooterSheet(toolCall)
+                    })
+                  }
+                }, (toolCall: ToolCall, index: number) => 'bubble_shooter_' + toolCall.id + '_' + index.toString())
+              }
+
               // sudoku 待答时显示独立互动卡片;提交后收缩到 timeline step 内。
               if (this.message.hasToolCalls()) {
                 ForEach(this.message.toolCalls, (toolCall: ToolCall, index: number) => {
@@ -3583,6 +3632,9 @@ export struct MessageBubble {
     if (isChainFactoryFunctionName(part.toolName)) {
       return this.isSuccessfulToolStep(part)
     }
+    if (isBubbleShooterFunctionName(part.toolName)) {
+      return this.isSuccessfulToolStep(part)
+    }
     if (isPlayCartoonFunctionName(part.toolName)) {
       return this.isSuccessfulToolStep(part)
     }
@@ -3722,7 +3774,7 @@ export struct MessageBubble {
       return true
     }
     // 默认行为: 图片生成/数学游戏/英语看图说话 成功后默认展开查看结果
-    if (isImageGenerationFunctionName(part.toolName) || isMathQuizFunctionName(part.toolName) || isMathTeachFunctionName(part.toolName) || isEnglishQuizFunctionName(part.toolName) || isNumberPuzzleFunctionName(part.toolName) || isHuarongdaoFunctionName(part.toolName) || isHandwritingPracticeFunctionName(part.toolName) || isCategorizationFunctionName(part.toolName) || isMazeFunctionName(part.toolName) || isSudokuFunctionName(part.toolName) || isPictureVocabFunctionName(part.toolName) || isListeningQuizFunctionName(part.toolName) || isPinyinQuizFunctionName(part.toolName) || isMatchingPairsFunctionName(part.toolName) || isMemoryMatchFunctionName(part.toolName) || isSnakeGameFunctionName(part.toolName) || isVerticalMathFunctionName(part.toolName) || isMusicGenerationFunctionName(part.toolName) || isHanziCardFunctionName(part.toolName) || isPinyinCardFunctionName(part.toolName) || isPictureTalkFunctionName(part.toolName) || isChineseQuizFunctionName(part.toolName) || isMapCardFunctionName(part.toolName) || isMapQuizFunctionName(part.toolName) || isRoomEnglishFunctionName(part.toolName) || isCityEnglishFunctionName(part.toolName) || isFarmEnglishFunctionName(part.toolName) || isAirportEnglishFunctionName(part.toolName) || isChristmasEnglishFunctionName(part.toolName) || isCozyFarmEnglishFunctionName(part.toolName) || isNumberBlocksFunctionName(part.toolName) || isMusicEarFunctionName(part.toolName) || isPlayCartoonFunctionName(part.toolName) || isChainFactoryFunctionName(part.toolName) || isConstructionSiteEnglishFunctionName(part.toolName)) {
+    if (isImageGenerationFunctionName(part.toolName) || isMathQuizFunctionName(part.toolName) || isMathTeachFunctionName(part.toolName) || isEnglishQuizFunctionName(part.toolName) || isNumberPuzzleFunctionName(part.toolName) || isHuarongdaoFunctionName(part.toolName) || isHandwritingPracticeFunctionName(part.toolName) || isCategorizationFunctionName(part.toolName) || isMazeFunctionName(part.toolName) || isSudokuFunctionName(part.toolName) || isPictureVocabFunctionName(part.toolName) || isListeningQuizFunctionName(part.toolName) || isPinyinQuizFunctionName(part.toolName) || isMatchingPairsFunctionName(part.toolName) || isMemoryMatchFunctionName(part.toolName) || isSnakeGameFunctionName(part.toolName) || isVerticalMathFunctionName(part.toolName) || isMusicGenerationFunctionName(part.toolName) || isHanziCardFunctionName(part.toolName) || isPinyinCardFunctionName(part.toolName) || isPictureTalkFunctionName(part.toolName) || isChineseQuizFunctionName(part.toolName) || isMapCardFunctionName(part.toolName) || isMapQuizFunctionName(part.toolName) || isRoomEnglishFunctionName(part.toolName) || isCityEnglishFunctionName(part.toolName) || isFarmEnglishFunctionName(part.toolName) || isAirportEnglishFunctionName(part.toolName) || isChristmasEnglishFunctionName(part.toolName) || isCozyFarmEnglishFunctionName(part.toolName) || isNumberBlocksFunctionName(part.toolName) || isMusicEarFunctionName(part.toolName) || isPlayCartoonFunctionName(part.toolName) || isChainFactoryFunctionName(part.toolName) || isBubbleShooterFunctionName(part.toolName) || isConstructionSiteEnglishFunctionName(part.toolName)) {
       return this.isSuccessfulToolStep(part)
     }
     return false
@@ -3732,7 +3784,7 @@ export struct MessageBubble {
     const key = this.getToolStepKey(part)
     // 默认展开的工具类型: 图片生成、数学游戏、英语看图说话、数字华容道、迷宫等
     const isDefaultExpanded = this.isSuccessfulToolStep(part) &&
-      (isImageGenerationFunctionName(part.toolName) || isMathQuizFunctionName(part.toolName) || isMathTeachFunctionName(part.toolName) || isEnglishQuizFunctionName(part.toolName) || isNumberPuzzleFunctionName(part.toolName) || isHuarongdaoFunctionName(part.toolName) || isHandwritingPracticeFunctionName(part.toolName) || isCategorizationFunctionName(part.toolName) || isMazeFunctionName(part.toolName) || isSudokuFunctionName(part.toolName) || isPictureVocabFunctionName(part.toolName) || isListeningQuizFunctionName(part.toolName) || isPinyinQuizFunctionName(part.toolName) || isMatchingPairsFunctionName(part.toolName) || isMemoryMatchFunctionName(part.toolName) || isSnakeGameFunctionName(part.toolName) || isVerticalMathFunctionName(part.toolName) || isMusicGenerationFunctionName(part.toolName) || isHanziCardFunctionName(part.toolName) || isPinyinCardFunctionName(part.toolName) || isPictureTalkFunctionName(part.toolName) || isChineseQuizFunctionName(part.toolName) || isMapCardFunctionName(part.toolName) || isMapQuizFunctionName(part.toolName) || isRoomEnglishFunctionName(part.toolName) || isCityEnglishFunctionName(part.toolName) || isFarmEnglishFunctionName(part.toolName) || isAirportEnglishFunctionName(part.toolName) || isChristmasEnglishFunctionName(part.toolName) || isCozyFarmEnglishFunctionName(part.toolName) || isNumberBlocksFunctionName(part.toolName) || isMusicEarFunctionName(part.toolName) || isPlayCartoonFunctionName(part.toolName) || isChainFactoryFunctionName(part.toolName) || isConstructionSiteEnglishFunctionName(part.toolName))
+      (isImageGenerationFunctionName(part.toolName) || isMathQuizFunctionName(part.toolName) || isMathTeachFunctionName(part.toolName) || isEnglishQuizFunctionName(part.toolName) || isNumberPuzzleFunctionName(part.toolName) || isHuarongdaoFunctionName(part.toolName) || isHandwritingPracticeFunctionName(part.toolName) || isCategorizationFunctionName(part.toolName) || isMazeFunctionName(part.toolName) || isSudokuFunctionName(part.toolName) || isPictureVocabFunctionName(part.toolName) || isListeningQuizFunctionName(part.toolName) || isPinyinQuizFunctionName(part.toolName) || isMatchingPairsFunctionName(part.toolName) || isMemoryMatchFunctionName(part.toolName) || isSnakeGameFunctionName(part.toolName) || isVerticalMathFunctionName(part.toolName) || isMusicGenerationFunctionName(part.toolName) || isHanziCardFunctionName(part.toolName) || isPinyinCardFunctionName(part.toolName) || isPictureTalkFunctionName(part.toolName) || isChineseQuizFunctionName(part.toolName) || isMapCardFunctionName(part.toolName) || isMapQuizFunctionName(part.toolName) || isRoomEnglishFunctionName(part.toolName) || isCityEnglishFunctionName(part.toolName) || isFarmEnglishFunctionName(part.toolName) || isAirportEnglishFunctionName(part.toolName) || isChristmasEnglishFunctionName(part.toolName) || isCozyFarmEnglishFunctionName(part.toolName) || isNumberBlocksFunctionName(part.toolName) || isMusicEarFunctionName(part.toolName) || isPlayCartoonFunctionName(part.toolName) || isChainFactoryFunctionName(part.toolName) || isBubbleShooterFunctionName(part.toolName) || isConstructionSiteEnglishFunctionName(part.toolName))
     const next: string[] = []
     let found = false
     let foundCollapsed = false
@@ -4059,6 +4111,23 @@ export struct MessageBubble {
       return '入门 · 5 岁'
     } catch (_e) {
       return '入门 · 5 岁'
+    }
+  }
+
+  private shouldRenderBubbleShooterInteractionCard(toolCall: ToolCall, index: number): boolean {
+    if (!isBubbleShooterFunctionName(toolCall.functionName) || this.shouldHideToolCallCard(toolCall)) {
+      return false
+    }
+    return !this.isAskUserToolCallAnswered(toolCall, index)
+  }
+
+  private getBubbleShooterDifficultyText(toolCall: ToolCall): string {
+    try {
+      const parsed = JSON.parse(toolCall.arguments) as Record<string, Object>
+      const diff = Math.floor((parsed['difficulty'] as number) ?? 1)
+      return bubbleShooterDifficultyLabel(diff)
+    } catch (_e) {
+      return bubbleShooterDifficultyLabel(1)
     }
   }
 
@@ -4450,6 +4519,11 @@ export struct MessageBubble {
     }
     // 连锁反应工厂: 展开/折叠查看结果
     if (isChainFactoryFunctionName(part.toolName)) {
+      this.toggleToolStep(part)
+      return
+    }
+    // 泡泡龙: 展开/折叠查看 session 结果
+    if (isBubbleShooterFunctionName(part.toolName)) {
       this.toggleToolStep(part)
       return
     }
@@ -5017,6 +5091,8 @@ export struct MessageBubble {
       this.MazeStepContent(step)
     } else if (isChainFactoryFunctionName(step.toolName)) {
       this.ChainFactoryStepContent(step)
+    } else if (isBubbleShooterFunctionName(step.toolName)) {
+      this.BubbleShooterStepContent(step)
     } else if (isPlayCartoonFunctionName(step.toolName)) {
       this.CartoonStepContent(step)
     } else if (isSudokuFunctionName(step.toolName)) {
@@ -6690,6 +6766,48 @@ export struct MessageBubble {
       return '撞了 ' + fails.toString() + ' 次门，最后跑通了，' + star.toString() + ' 颗星。'
     } catch (_e) {
       return '这一局的结果没能读出来。'
+    }
+  }
+
+  // bubble_shooter 工具步骤: 已完成的 session, 在 timeline 中显示一句话结果, 可展开查看详情
+  @Builder
+  BubbleShooterStepContent(step: MessagePart) {
+    Column({ space: 6 }) {
+      Text('泡泡龙')
+        .fontSize(13)
+        .fontWeight(FontWeight.Medium)
+        .fontColor($r('app.color.text_primary'))
+      Text(this.describeBubbleShooterResult(step))
+        .fontSize(12)
+        .fontColor($r('app.color.text_secondary'))
+        .lineHeight(18)
+    }
+    .width('100%')
+    .padding(10)
+    .backgroundColor($r('app.color.surface'))
+    .borderRadius(10)
+    .alignItems(HorizontalAlign.Start)
+  }
+
+  /** 把泡泡龙 session 回执翻译成一句人话 */
+  private describeBubbleShooterResult(step: MessagePart): string {
+    try {
+      const raw: string = step.toolResult !== undefined ? step.toolResult : ''
+      if (raw.trim() === '') {
+        return '这次没有留下结果。'
+      }
+      const parsed: Record<string, Object> = JSON.parse(raw) as Record<string, Object>
+      const completed: boolean = parsed['completed'] === true
+      const star: number = (parsed['star'] as number) ?? 0
+      const roundsWon: number = (parsed['rounds_won'] as number) ?? 0
+      const roundsPlayed: number = (parsed['rounds_played'] as number) ?? 0
+      if (!completed) {
+        return '这次玩了 ' + roundsPlayed.toString() + ' 局，还没通关。下次再来！'
+      }
+      return '赢了 ' + roundsWon.toString() + ' 局（共玩 ' + roundsPlayed.toString() + ' 局），最佳 ' +
+        star.toString() + ' 颗星。'
+    } catch (_e) {
+      return '这次的泡泡龙结果没能读出来。'
     }
   }
 
