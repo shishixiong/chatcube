@@ -4202,7 +4202,7 @@ export struct MessageBubble {
       const diff = Math.floor((parsed['difficulty'] as number) ?? 1)
       return bubbleShooterDifficultyLabel(diff)
     } catch (_e) {
-      return bubbleShooterDifficultyLabel(1)
+      return bubbleShooterDifficultyLabel(0)
     }
   }
 
@@ -6968,8 +6968,16 @@ export struct MessageBubble {
       if (!completed) {
         return '这次玩了 ' + roundsPlayed.toString() + ' 局，还没通关。下次再来！'
       }
-      return '赢了 ' + roundsWon.toString() + ' 局（共玩 ' + roundsPlayed.toString() + ' 局），最佳 ' +
-        star.toString() + ' 颗星。'
+      const nextDifficulty: number = (parsed['next_difficulty'] as number) ?? 0
+      const stickerUnlocked: boolean = parsed['sticker_unlocked'] === true
+      const sticker: string = (parsed['sticker'] as string) ?? ''
+      const stickerText: string = stickerUnlocked && sticker !== '' ? '解锁新贴纸：' + sticker + '。' : ''
+      if (nextDifficulty > 0) {
+        return '通过 ' + roundsWon.toString() + ' 关（共玩 ' + roundsPlayed.toString() + ' 局），获得 ' +
+          star.toString() + ' 颗星；下一次从难度 ' + nextDifficulty.toString() + ' 开始。' + stickerText
+      }
+      return '通过 ' + roundsWon.toString() + ' 关（共玩 ' + roundsPlayed.toString() + ' 局），获得 ' +
+        star.toString() + ' 颗星。' + stickerText
     } catch (_e) {
       return '这次的泡泡龙结果没能读出来。'
     }

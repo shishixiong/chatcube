@@ -8,7 +8,7 @@
  * - 吸附后，与它相连的同色泡泡 >= 3 个就消除；消除后，不再与顶部相连的泡泡
  *   全部掉落（悬空奖励）。
  * - 泡泡可能向下生长；落在最下面一行时，如果越过危险线就判负。
- * - 难度 = 基础星（1/2/3/5）；通关时泡泡弹剩余不足 20% 再少 1 星，最低 1 星。
+ * - 星星：每通过一关 1 颗；放弃/没通关 0 颗（难度不影响单关星数）。
  *
  * 这里的「确定性」是刻意设计的：同一盘面 + 同一角度永远得到同一落点、同一组消除。
  * 小提示、瞄准虚线和真实发射都走同一套 simulate/apply，孩子看到的就是会发生的事。
@@ -59,6 +59,34 @@ export interface BubbleCellRef {
   color: number
 }
 
+/** 泡泡龙的板面特殊标记：冰块 / 炸弹 / 彩虹（都用行列 key 表示） */
+export interface BubbleSpecialState {
+  ice: Set<string>
+  bomb: Set<string>
+  rainbow: Set<string>
+}
+
+export function createBubbleSpecialState(): BubbleSpecialState {
+  return { ice: new Set<string>(), bomb: new Set<string>(), rainbow: new Set<string>() }
+}
+
+export function cloneBubbleSpecialState(state: BubbleSpecialState | undefined): BubbleSpecialState {
+  const out: BubbleSpecialState = createBubbleSpecialState()
+  if (state === undefined) {
+    return out
+  }
+  state.ice.forEach((key: string) => {
+    out.ice.add(key)
+  })
+  state.bomb.forEach((key: string) => {
+    out.bomb.add(key)
+  })
+  state.rainbow.forEach((key: string) => {
+    out.rainbow.add(key)
+  })
+  return out
+}
+
 export interface BubbleGeometry {
   radius: number
   rowHeight: number
@@ -101,11 +129,17 @@ export interface BubbleShotResult {
   overflow: boolean
   misfire: boolean
   bubblesLeft: number
+  iceBrokenCells: BubbleCellRef[]
+  bombTriggeredCells: BubbleCellRef[]
+  rainbowTriggeredCells: BubbleCellRef[]
 }
 
 export interface BubbleResolveResult {
   poppedCells: BubbleCellRef[]
   floatingCells: BubbleCellRef[]
+  iceBrokenCells: BubbleCellRef[]
+  bombTriggeredCells: BubbleCellRef[]
+  rainbowTriggeredCells: BubbleCellRef[]
 }
 
 export interface BubbleHint {
@@ -116,6 +150,7 @@ export interface BubbleHint {
   poppedCount: number
   floatingCount: number
   sameNeighbors: number
+  iceBrokenCount: number
   score: number
 }
 
@@ -336,16 +371,97 @@ function trimTrailingEmptyRows(board: number[][]): void {
   }
 }
 
+function bubbleCellKey(row: number, col: number): string {
+  return row.toString() + ',' + col.toString()
+}
+
+/** 标记一个格子进入消除集合；炸弹/彩虹炸到的冰块也直接移除，所以顺手删冰标记 */
+function enqueueRemovedCell(board: number[][], removedSet: Set<string>,
+  removedOrder: BubblePosition[], specials: BubbleSpecialState | undefined,
+  row: number, col: number): void {
+  if (row < 0 || row >= board.length || col < 0 || col >= board[row].length) {
+    return
+  }
+  if (board[row][col] < 0) {
+    return
+  }
+  const key: string = bubbleCellKey(row, col)
+  if (removedSet.has(key)) {
+    return
+  }
+  removedSet.add(key)
+  removedOrder.push({ row: row, col: col })
+  if (specials !== undefined) {
+    specials.ice.delete(key)
+  }
+}
+
+/** 从顶行连通；剩下的就是悬空泡泡，直接清掉并返回 */
+function collectFloatingCells(board: number[][]): BubbleCellRef[] {
+  const connected: Set<string> = new Set<string>()
+  const queue: BubblePosition[] = []
+  if (board.length > 0) {
+    for (let c = 0; c < board[0].length; c++) {
+      if (board[0][c] >= 0) {
+        connected.add('0,' + c.toString())
+        queue.push({ row: 0, col: c })
+      }
+    }
+  }
+  let head: number = 0
+  while (head < queue.length) {
+    const cur: BubblePosition = queue[head]
+    head++
+    const neighbors: BubblePosition[] = bubbleNeighborCells(cur.row, cur.col)
+    for (let i = 0; i < neighbors.length; i++) {
+      const nr: number = neighbors[i].row
+      const nc: number = neighbors[i].col
+      if (nr < 0 || nr >= board.length || nc < 0 || nc >= board[nr].length) {
+        continue
+      }
+      if (board[nr][nc] < 0) {
+        continue
+      }
+      const key: string = bubbleCellKey(nr, nc)
+      if (connected.has(key)) {
+        continue
+      }
+      connected.add(key)
+      queue.push({ row: nr, col: nc })
+    }
+  }
+  const floatingCells: BubbleCellRef[] = []
+  for (let r = 0; r < board.length; r++) {
+    for (let c = 0; c < board[r].length; c++) {
+      if (board[r][c] < 0) {
+        continue
+      }
+      const key: string = bubbleCellKey(r, c)
+      if (connected.has(key)) {
+        continue
+      }
+      floatingCells.push({ row: r, col: c, color: board[r][c] })
+      board[r][c] = -1
+    }
+  }
+  trimTrailingEmptyRows(board)
+  return floatingCells
+}
+
 /**
  * 在 (row,col) 放下一颗 color 后，消掉相连的同色组（>=3），并清掉所有悬空泡泡。
- * 返回被消除/掉落的泡泡列表，供动画使用。group < 3 时整个操作不产生任何消除。
+ * 支持特殊的板面标记：
+ * - 冰块：参与同色组时先碎冰（本发不消掉它），下一发再消；炸弹/彩虹可以连同冰块一起清掉。
+ * - 炸弹：被消掉时炸掉周围 6 个邻居（可连锁炸弹/彩虹）。
+ * - 彩虹：被消掉时清掉场上所有同色泡泡（可连锁）。
+ * 所有传入的 specials 会被原地更新（碎冰、移除已消失标记）。
  */
 export function resolveBubbleMatches(board: number[][], row: number, col: number,
-  color: number): BubbleResolveResult {
+  color: number, specials?: BubbleSpecialState): BubbleResolveResult {
   const group: BubblePosition[] = []
   const groupSeen: Set<string> = new Set<string>()
   const groupQueue: BubblePosition[] = []
-  groupSeen.add(row.toString() + ',' + col.toString())
+  groupSeen.add(bubbleCellKey(row, col))
   groupQueue.push({ row: row, col: col })
   let head: number = 0
   while (head < groupQueue.length) {
@@ -362,7 +478,7 @@ export function resolveBubbleMatches(board: number[][], row: number, col: number
       if (board[nr][nc] !== color) {
         continue
       }
-      const key: string = nr.toString() + ',' + nc.toString()
+      const key: string = bubbleCellKey(nr, nc)
       if (groupSeen.has(key)) {
         continue
       }
@@ -371,64 +487,96 @@ export function resolveBubbleMatches(board: number[][], row: number, col: number
     }
   }
   if (group.length < 3) {
-    return { poppedCells: [], floatingCells: [] }
+    return {
+      poppedCells: [],
+      floatingCells: [],
+      iceBrokenCells: [],
+      bombTriggeredCells: [],
+      rainbowTriggeredCells: []
+    }
+  }
+
+  const iceBrokenCells: BubbleCellRef[] = []
+  const bombTriggeredCells: BubbleCellRef[] = []
+  const rainbowTriggeredCells: BubbleCellRef[] = []
+  const removedSet: Set<string> = new Set<string>()
+  const removedOrder: BubblePosition[] = []
+
+  for (let i = 0; i < group.length; i++) {
+    const gr: number = group[i].row
+    const gc: number = group[i].col
+    const key: string = bubbleCellKey(gr, gc)
+    if (specials !== undefined && specials.ice.has(key)) {
+      // 第一发只碎冰，泡泡保留
+      iceBrokenCells.push({ row: gr, col: gc, color: board[gr][gc] })
+      specials.ice.delete(key)
+      continue
+    }
+    removedSet.add(key)
+    removedOrder.push({ row: gr, col: gc })
+  }
+
+  // 处理炸弹/彩虹；removedOrder 只追加不重复，直接当队列用
+  head = 0
+  while (head < removedOrder.length) {
+    const cur: BubblePosition = removedOrder[head]
+    head++
+    const key: string = bubbleCellKey(cur.row, cur.col)
+    if (specials === undefined) {
+      continue
+    }
+    if (specials.bomb.has(key)) {
+      bombTriggeredCells.push({ row: cur.row, col: cur.col, color: board[cur.row][cur.col] })
+      const neighbors: BubblePosition[] = bubbleNeighborCells(cur.row, cur.col)
+      for (let i = 0; i < neighbors.length; i++) {
+        enqueueRemovedCell(board, removedSet, removedOrder, specials,
+          neighbors[i].row, neighbors[i].col)
+      }
+    }
+    if (specials.rainbow.has(key)) {
+      const waveColor: number = board[cur.row][cur.col]
+      rainbowTriggeredCells.push({ row: cur.row, col: cur.col, color: waveColor })
+      for (let r = 0; r < board.length; r++) {
+        for (let c = 0; c < board[r].length; c++) {
+          if (board[r][c] === waveColor) {
+            enqueueRemovedCell(board, removedSet, removedOrder, specials, r, c)
+          }
+        }
+      }
+    }
   }
 
   const poppedCells: BubbleCellRef[] = []
-  for (let i = 0; i < group.length; i++) {
-    poppedCells.push({ row: group[i].row, col: group[i].col, color: color })
-    board[group[i].row][group[i].col] = -1
+  for (let i = 0; i < removedOrder.length; i++) {
+    const pr: number = removedOrder[i].row
+    const pc: number = removedOrder[i].col
+    const colorNow: number = board[pr][pc]
+    poppedCells.push({ row: pr, col: pc, color: colorNow })
+    board[pr][pc] = -1
+    if (specials !== undefined) {
+      const key: string = bubbleCellKey(pr, pc)
+      specials.ice.delete(key)
+      specials.bomb.delete(key)
+      specials.rainbow.delete(key)
+    }
   }
 
-  // 从顶行所有还活着的泡泡出发做连通，剩下的就是悬空泡泡
-  const connected: Set<string> = new Set<string>()
-  const queue: BubblePosition[] = []
-  if (board.length > 0) {
-    for (let c = 0; c < board[0].length; c++) {
-      if (board[0][c] >= 0) {
-        connected.add('0,' + c.toString())
-        queue.push({ row: 0, col: c })
-      }
+  const floatingCells: BubbleCellRef[] = collectFloatingCells(board)
+  if (specials !== undefined) {
+    for (let i = 0; i < floatingCells.length; i++) {
+      const key: string = bubbleCellKey(floatingCells[i].row, floatingCells[i].col)
+      specials.ice.delete(key)
+      specials.bomb.delete(key)
+      specials.rainbow.delete(key)
     }
   }
-  head = 0
-  while (head < queue.length) {
-    const cur: BubblePosition = queue[head]
-    head++
-    const neighbors: BubblePosition[] = bubbleNeighborCells(cur.row, cur.col)
-    for (let i = 0; i < neighbors.length; i++) {
-      const nr: number = neighbors[i].row
-      const nc: number = neighbors[i].col
-      if (nr < 0 || nr >= board.length || nc < 0 || nc >= board[nr].length) {
-        continue
-      }
-      if (board[nr][nc] < 0) {
-        continue
-      }
-      const key: string = nr.toString() + ',' + nc.toString()
-      if (connected.has(key)) {
-        continue
-      }
-      connected.add(key)
-      queue.push({ row: nr, col: nc })
-    }
+  return {
+    poppedCells: poppedCells,
+    floatingCells: floatingCells,
+    iceBrokenCells: iceBrokenCells,
+    bombTriggeredCells: bombTriggeredCells,
+    rainbowTriggeredCells: rainbowTriggeredCells
   }
-  const floatingCells: BubbleCellRef[] = []
-  for (let r = 0; r < board.length; r++) {
-    for (let c = 0; c < board[r].length; c++) {
-      if (board[r][c] < 0) {
-        continue
-      }
-      const key: string = r.toString() + ',' + c.toString()
-      if (connected.has(key)) {
-        continue
-      }
-      floatingCells.push({ row: r, col: c, color: board[r][c] })
-      board[r][c] = -1
-    }
-  }
-  trimTrailingEmptyRows(board)
-  return { poppedCells: poppedCells, floatingCells: floatingCells }
 }
 
 /** 找到第一个碰撞的泡泡；阈值与离线验证脚本一致（2r - 0.6） */
@@ -636,7 +784,10 @@ function invalidShotResult(path: BubblePoint[], bubblesLeft: number): BubbleShot
     floatingCount: 0,
     overflow: false,
     misfire: false,
-    bubblesLeft: bubblesLeft
+    bubblesLeft: bubblesLeft,
+    iceBrokenCells: [],
+    bombTriggeredCells: [],
+    rainbowTriggeredCells: []
   }
 }
 
@@ -645,7 +796,7 @@ function invalidShotResult(path: BubblePoint[], bubblesLeft: number): BubbleShot
  * 直接修改传入的 board。
  */
 export function applyBubbleShot(board: number[][], color: number, angle: number,
-  geo: BubbleGeometry): BubbleShotResult {
+  geo: BubbleGeometry, specials?: BubbleSpecialState): BubbleShotResult {
   const sim: BubbleShotSimulation = simulateBubbleShot(board, angle, geo)
   if (!sim.valid) {
     return invalidShotResult(sim.path, countBubbles(board))
@@ -666,7 +817,7 @@ export function applyBubbleShot(board: number[][], color: number, angle: number,
   }
   ensureBubbleRowExists(board, row)
   board[row][col] = color
-  const resolved: BubbleResolveResult = resolveBubbleMatches(board, row, col, color)
+  const resolved: BubbleResolveResult = resolveBubbleMatches(board, row, col, color, specials)
   const poppedCount: number = resolved.poppedCells.length
   const floatingCount: number = resolved.floatingCells.length
   return {
@@ -683,7 +834,10 @@ export function applyBubbleShot(board: number[][], color: number, angle: number,
     floatingCount: floatingCount,
     overflow: row > geo.maxSafeRow,
     misfire: poppedCount === 0,
-    bubblesLeft: countBubbles(board)
+    bubblesLeft: countBubbles(board),
+    iceBrokenCells: resolved.iceBrokenCells,
+    bombTriggeredCells: resolved.bombTriggeredCells,
+    rainbowTriggeredCells: resolved.rainbowTriggeredCells
   }
 }
 
@@ -713,7 +867,8 @@ export function findBubbleBounceIndices(path: BubblePoint[], geo: BubbleGeometry
 }
 
 /** 小提示：在 73 个候选角度中，选出「当枪消得最多，否则最容易接出同色对」的方向 */
-export function findBestBubbleShot(board: number[][], color: number, geo: BubbleGeometry): BubbleHint {
+export function findBestBubbleShot(board: number[][], color: number, geo: BubbleGeometry,
+  specials?: BubbleSpecialState): BubbleHint {
   let found: boolean = false
   let bestAngle: number = 0
   let bestScore: number = -1e18
@@ -722,10 +877,13 @@ export function findBestBubbleShot(board: number[][], color: number, geo: Bubble
   let bestPopped: number = 0
   let bestFloating: number = 0
   let bestSame: number = 0
+  let bestIceBroken: number = 0
   for (let i = 0; i <= BUBBLE_HINT_SAMPLES; i++) {
     const angle: number = -BUBBLE_MAX_ANGLE + (2 * BUBBLE_MAX_ANGLE * i) / BUBBLE_HINT_SAMPLES
     const testBoard: number[][] = cloneBubbleBoard(board)
-    const outcome: BubbleShotResult = applyBubbleShot(testBoard, color, angle, geo)
+    const testSpecials: BubbleSpecialState | undefined = specials !== undefined ?
+      cloneBubbleSpecialState(specials) : undefined
+    const outcome: BubbleShotResult = applyBubbleShot(testBoard, color, angle, geo, testSpecials)
     if (!outcome.valid) {
       continue
     }
@@ -735,6 +893,8 @@ export function findBestBubbleShot(board: number[][], color: number, geo: Bubble
     } else {
       score = outcome.sameNeighbors * 10
     }
+    // 冰块第一发只碎冰不消泡泡，给小提示一个可观的分数，避免它一直不碰冰
+    score += outcome.iceBrokenCells.length * 500
     if (outcome.overflow) {
       score -= 100000
     }
@@ -747,6 +907,7 @@ export function findBestBubbleShot(board: number[][], color: number, geo: Bubble
       bestPopped = outcome.poppedCount
       bestFloating = outcome.floatingCount
       bestSame = outcome.sameNeighbors
+      bestIceBroken = outcome.iceBrokenCells.length
     }
   }
   return {
@@ -757,29 +918,19 @@ export function findBestBubbleShot(board: number[][], color: number, geo: Bubble
     poppedCount: bestPopped,
     floatingCount: bestFloating,
     sameNeighbors: bestSame,
+    iceBrokenCount: bestIceBroken,
     score: bestScore
   }
 }
 
 /**
- * 星星：难度定基础（1 / 2 / 3 / 5），通关时泡泡弹剩余不到 20% 再少 1 颗，最低 1 颗。
- * 未通关 0 颗。服务端与卡片共用此函数，避免两处漂移。
+ * 星星：每通过一关 1 颗；放弃/没通关 0 颗。
+ * 一次 session 里通关几关就记几颗（roundsWon）。服务端与卡片共用此规则。
  */
-export function computeBubbleShooterStars(difficulty: number, completed: boolean,
-  shotsLeft: number, shotsTotal: number): number {
+export function computeBubbleShooterStars(completed: boolean, roundsWon: number): number {
   if (!completed) {
     return 0
   }
-  let base: number = 1
-  if (difficulty >= 4) {
-    base = 5
-  } else if (difficulty === 3) {
-    base = 3
-  } else if (difficulty === 2) {
-    base = 2
-  }
-  if (shotsTotal > 0 && Math.max(0, shotsLeft) * 5 < shotsTotal) {
-    base -= 1
-  }
-  return Math.max(1, base)
+  const passed: number = Math.max(0, Math.floor(roundsWon))
+  return passed
 }

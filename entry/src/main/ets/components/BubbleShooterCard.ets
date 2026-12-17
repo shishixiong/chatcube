@@ -5,10 +5,14 @@
  * - 不用计时器，也没有「几分钟内通关」的压力；
  * - 拖动盘面瞄准，虚线 + 幽灵泡泡会提前告诉孩子「这一发会落在哪里」；
  * - 拖动不会误发射，确认后按大按钮「发射」，避免 5 岁孩子手一抖浪费子弹；
- * - 「换泡泡」可以交换当前/下一颗颜色；「小提示」会在 73 个方向里挑当枪最优的方向；
+ * - 8 种泡泡颜色/形状；「换泡泡」交换当前/下一颗，「小提示」在 73 个方向里挑当枪最优；
  * - 下一颗泡泡只会从「场上还有至少 2 个同色」的颜色里挑，不给孩子场上根本没有的颜色；
- * - 每关初始盘面没有现成的三连（离线验证 seed），每种颜色都有一个可打的同色对；
- * - 星星按难度给基础星（1/2/3/5），通关时剩余泡泡弹不足 20% 再少 1 颗；
+ * - 20 档难度、每档 3 关；每关初始盘面无现成三连；3-4 色的低 8 档还保证每色有同色对；
+ * - 4 个世界（云朵/森林/海洋/星空），逐步出现炸弹、彩虹、冰块；
+ * - 目标轮流：清盘 / 救龙蛋 / 限发数清盘 / 收集星星泡泡；每关一张贴纸，首次通关解锁；
+ * - 学习模式：颜色/形状/数字(1-20)/字母(A-Z) 显示在泡泡上，破泡时语音读出；
+ * - 逐关进度持久化；一档的 3 关都通关后，下次自动从下一难度开始；
+ * - 每通过一关 1 颗星，放弃/没通关 0 颗（一次 session 通过几关就是几颗）；
  * - 一局结束不提交，累计 session（镜像 ChainFactoryCard），孩子点「玩够了」/「不玩了」
  *   或卡片销毁时才提交一次；提交后 approvalState 变 answered，卡片会从消息流消失。
  *
@@ -17,7 +21,8 @@
  * 可以在不打断瞄准的情况下使用。瞄准虚线和落点幽灵会让「按压-移动-按按钮」
  * 的因果关系清楚可见。
  *
- * 音频：SoundPool 循环 BGM + 9 个反馈音，卡片有「♪ 开/关」；素材为原创合成 WAV。
+ * 音频：SoundPool 循环 BGM + 9 个反馈音，卡片有「♪ 开/关」；学习模式破泡时
+ * 通过 TTSService 朗读颜色/形状/数字/字母（同样受总静音开关控制）。
  * 画面全部 Canvas 自绘（镜像 ChainFactoryCard / SnakeCard），无第三方依赖。
  */
 
@@ -27,6 +32,8 @@ import { CardShell } from './cardshell/CardShell'
 import { CardShellConfig } from './cardshell/CardShellTypes'
 import { CardShellState } from './cardshell/CardShellState'
 import { BubbleShooterAudioService } from '../services/BubbleShooterAudioService'
+import { BubbleShooterProgressService, getBubbleShooterProgressService } from '../services/BubbleShooterProgressService'
+import { ServiceRegistry } from '../services/ServiceRegistry'
 import {
   BUBBLE_MAX_ANGLE,
   BubbleGeometry,
@@ -35,23 +42,44 @@ import {
   BubbleRng,
   BubbleShotResult,
   BubbleShotSimulation,
+  BubbleSpecialState,
   applyBubbleShot,
-  buildBubbleBoard,
   bubbleCellX,
   bubbleCellY,
   computeBubbleGeometry,
-  computeBubbleShooterStars,
   countBubbles,
+  createBubbleSpecialState,
   findBestBubbleShot,
   findBubbleBounceIndices,
   hasBubbleColor,
   pickBubbleColor,
   simulateBubbleShot
 } from '../utils/BubbleShooterLogic'
-import { BubbleLevelSpec, levelsOfBubbleDifficulty } from '../utils/BubbleShooterLevels'
+import { BUBBLE_SHOOTER_MAX_DIFFICULTY, BubbleLevelSpec, levelsOfBubbleDifficulty } from '../utils/BubbleShooterLevels'
+import {
+  bubbleLearnDisplayText,
+  bubbleLearnModeLabel,
+  bubbleLearnSpeakText,
+  nextBubbleLearnMode
+} from '../utils/BubbleShooterLearn'
+import {
+  BUBBLE_GOAL_RESCUE,
+  BUBBLE_GOAL_STARS,
+  bubbleGoalHeadBadge,
+  bubbleGoalHint,
+  bubbleGoalNeedsTargets,
+  bubbleGoalWinText
+} from '../utils/BubbleShooterGoals'
+import {
+  BUBBLE_STICKERS,
+  BubbleStickerSpec,
+  bubbleStickerCount,
+  bubbleStickerForLevelIndex
+} from '../utils/BubbleShooterStickers'
+import { BUBBLE_WORLDS, BubbleWorldSpec, bubbleWorldForDifficulty } from '../utils/BubbleShooterWorlds'
+import { BubbleLevelRuntime, buildBubbleLevelRuntime } from '../utils/BubbleShooterSetup'
 import {
   BubbleShooterArgsValidation,
-  bubbleShooterDifficultyName,
   validateBubbleShooterArgs
 } from '../utils/BubbleShooterValidation'
 
@@ -70,6 +98,12 @@ export interface BubbleShooterResult {
   rounds_won: number
   session_popped: number
   bubbles_left: number
+  next_difficulty: number
+  learn_mode: string
+  goal: string
+  goal_met: boolean
+  sticker_unlocked: boolean
+  sticker: string
 }
 
 interface BubbleFx {
@@ -80,13 +114,11 @@ interface BubbleFx {
   startMs: number
 }
 
-/** 泡泡颜色（前 4 个颜色在关卡里实际使用：红、黄、蓝、绿；第 5 个预留给后续难度） */
-const BUBBLE_FILL: string[] = ['#FF6B6B', '#FFC83D', '#4EA8F5', '#52C77A', '#A78BFA']
-const BUBBLE_STROKE: string[] = ['#D94F4F', '#D9A21B', '#2C7CC4', '#2E9E59', '#7C5FD6']
-const BUBBLE_GLYPH: string[] = ['#FFFFFF', '#8A5A00', '#FFFFFF', '#FFFFFF', '#FFFFFF']
+/** 泡泡颜色/形状：红心、黄星、蓝水滴、绿四叶草、紫菱形、橙三角、粉花朵、青六边形 */
+const BUBBLE_FILL: string[] = ['#FF6B6B', '#FFC83D', '#4EA8F5', '#52C77A', '#A78BFA', '#FF9F45', '#FF7FB6', '#22C7B8']
+const BUBBLE_STROKE: string[] = ['#D94F4F', '#D9A21B', '#2C7CC4', '#2E9E59', '#7C5FD6', '#D97C1A', '#D9518D', '#128F85']
+const BUBBLE_GLYPH: string[] = ['#FFFFFF', '#8A5A00', '#FFFFFF', '#FFFFFF', '#FFFFFF', '#FFFFFF', '#FFFFFF', '#FFFFFF']
 
-const SKY_TOP: string = '#DFF4FF'
-const SKY_BOTTOM: string = '#F7FDFF'
 const DRAGON_BODY: string = '#7ED9B5'
 const DRAGON_STROKE: string = '#4AA887'
 const HORN_FILL: string = '#FFD45C'
@@ -97,7 +129,7 @@ const AIM_BLUE: string = '#2F7DE1'
 const CARD_SURFACE: string = '#FFFDF8'
 const BUTTON_BLUE: string = '#3B82E0'
 
-const DEFAULT_HINT_TEXT: string = '把泡泡都消掉就过关！3 个同色的连在一起就会消。拖一拖瞄准，再点「发射」！'
+const DEFAULT_HINT_TEXT: string = '拖一拖瞄准，再点「发射」！3 个同色的连在一起就会消。'
 const FLIGHT_SPEED_PER_MS: number = 0.9
 const FLIGHT_MIN_MS: number = 150
 const ANIM_TICK_MS: number = 20
@@ -131,6 +163,7 @@ export struct BubbleShooterCard {
 
   // ── 游戏状态 ────────────────────────────────────────
   @Local phase: string = 'playing' // playing | flying | resolving | win | lose
+  @Local loading: boolean = true
   @Local difficulty: number = 1
   @Local levelIndexInTier: number = 0
   @Local levelName: string = ''
@@ -140,10 +173,19 @@ export struct BubbleShooterCard {
   @Local hintText: string = DEFAULT_HINT_TEXT
   @Local roundStars: number = 0
   @Local outcomeReason: string = ''
-  @Local sessionBestStars: number = 0
+  @Local sessionStars: number = 0
   @Local sessionRoundsWon: number = 0
   @Local sessionRoundsPlayed: number = 0
+  @Local difficultyJustCompleted: boolean = false
   @Local soundOn: boolean = true
+  @Local learnMode: string = 'off'
+  @Local goal: string = 'clear'
+  @Local goalRemaining: number = 0
+  @Local goalTotal: number = 0
+  @Local newStickerUnlocked: boolean = false
+  @Local newStickerEmoji: string = ''
+  @Local newStickerName: string = ''
+  @Local showStickerBook: boolean = false
 
   // ── 棋盘/几何（Canvas 手动重绘，无需响应式）──────────
   private level: BubbleLevelSpec | null = null
@@ -156,6 +198,10 @@ export struct BubbleShooterCard {
   private currentColor: number = 0
   private nextColor: number = 0
   private misfires: number = 0
+  private goalTargets: Set<string> = new Set<string>()
+  private specialState: BubbleSpecialState = createBubbleSpecialState()
+  private requestedDifficulty: number = 0
+  private progress: BubbleShooterProgressService = getBubbleShooterProgressService()
   private audio: BubbleShooterAudioService = new BubbleShooterAudioService()
   private appBackgroundListener = (): void => {
     this.audio.pauseForBackground()
@@ -192,13 +238,17 @@ export struct BubbleShooterCard {
   private bestLevelId: string = ''
   private sessionPopped: number = 0
   private submitted: boolean = false
+  private disposed: boolean = false
 
   private shellState: CardShellState = new CardShellState()
 
   aboutToAppear(): void {
     const validation: BubbleShooterArgsValidation = validateBubbleShooterArgs(this.toolCall.arguments)
-    this.difficulty = validation.ok ? validation.difficulty : 1
-    this.sessionBestStars = 0
+    this.requestedDifficulty = validation.ok ? validation.difficulty : 0
+    this.learnMode = validation.ok ? validation.learnMode : 'off'
+    this.difficulty = 1
+    this.loading = true
+    this.sessionStars = 0
     this.sessionRoundsWon = 0
     this.sessionRoundsPlayed = 0
     this.sessionPopped = 0
@@ -206,16 +256,53 @@ export struct BubbleShooterCard {
     this.bestShotsTotal = 0
     this.bestMisfires = 0
     this.bestLevelId = ''
-    this.loadLevel(0)
+    this.difficultyJustCompleted = false
+    this.goal = 'clear'
+    this.goalRemaining = 0
+    this.goalTotal = 0
+    this.goalTargets.clear()
+    this.newStickerUnlocked = false
+    this.newStickerEmoji = ''
+    this.newStickerName = ''
+    this.showStickerBook = false
     this.startAudio()
     try {
       getContext(this).eventHub.on('app_background', this.appBackgroundListener)
     } catch (_error) {
       // 没有 eventHub 时不影响游戏
     }
+    this.initProgressAndLevel()
+  }
+
+  /**
+   * 读存档后再开局：不传 difficulty（或传 0）时自动从第一个没完成的难度开始；
+   * 传 1-20 是手动指定。无论哪种，都从该难度第一个未通关的关卡开始。
+   */
+  private async initProgressAndLevel(): Promise<void> {
+    try {
+      await this.progress.ensureLoaded()
+    } catch (_error) {
+      // 读失败也按空进度继续
+    }
+    if (this.disposed) {
+      return
+    }
+    let target: number = this.requestedDifficulty
+    if (target <= 0) {
+      target = this.progress.getAutoStartDifficulty()
+    }
+    target = Math.max(1, Math.min(BUBBLE_SHOOTER_MAX_DIFFICULTY, target))
+    this.difficulty = target
+    let startIndex: number = this.progress.getFirstUnclearedLevelIndex(target)
+    if (startIndex < 0) {
+      startIndex = 0
+    }
+    this.loadLevel(startIndex)
+    this.loading = false
   }
 
   aboutToDisappear(): void {
+    this.disposed = true
     this.clearAnimTimer()
     this.clearDelayedSfx()
     try {
@@ -292,7 +379,17 @@ export struct BubbleShooterCard {
     this.colors = Math.max(1, Math.min(MAX_COLORS, level.colors))
     this.clearDelayedSfx()
     this.resetBounceSfx()
-    this.board = buildBubbleBoard(level.boardSeed, level.rows, level.colors)
+    const runtime: BubbleLevelRuntime = buildBubbleLevelRuntime(level)
+    this.board = runtime.board
+    this.specialState = runtime.specials
+    this.goal = level.goal
+    this.goalTargets = runtime.targets
+    this.goalTotal = this.goalTargets.size
+    this.goalRemaining = this.goalTotal
+    this.showStickerBook = false
+    this.newStickerUnlocked = false
+    this.newStickerEmoji = ''
+    this.newStickerName = ''
     this.shotsTotal = level.shots
     this.shotsLeft = level.shots
     this.misfires = 0
@@ -304,6 +401,7 @@ export struct BubbleShooterCard {
     this.preview = null
     this.phase = 'playing'
     this.roundStars = 0
+    this.difficultyJustCompleted = false
     this.outcomeReason = ''
     this.pendingOutcome = ''
     this.pendingReason = ''
@@ -311,7 +409,7 @@ export struct BubbleShooterCard {
     this.flyingActive = false
     this.flightPath = []
     this.clearAnimTimer()
-    this.hintText = DEFAULT_HINT_TEXT
+    this.hintText = bubbleGoalHint(level.goal, this.goalTotal, level.shots)
     if (this.canvasW > 0 && this.canvasH > 0) {
       this.geo = computeBubbleGeometry(this.canvasW, this.canvasH, level.rows)
     }
@@ -321,8 +419,30 @@ export struct BubbleShooterCard {
     this.audio.resumeAfterBackground()
   }
 
+  /** 当前难度三关都过之后，下一难度（跳过已完成的更高档）；封顶在最大难度 */
+  private nextDifficultyAfterCompletion(): number {
+    let next: number = this.difficulty + 1
+    while (next <= BUBBLE_SHOOTER_MAX_DIFFICULTY && this.progress.isDifficultyComplete(next)) {
+      next++
+    }
+    if (next > BUBBLE_SHOOTER_MAX_DIFFICULTY) {
+      next = BUBBLE_SHOOTER_MAX_DIFFICULTY
+    }
+    return next
+  }
+
   private nextLevel(): void {
-    this.loadLevel(this.levelIndexInTier + 1)
+    if (this.level === null) {
+      return
+    }
+    if (this.progress.isDifficultyComplete(this.difficulty)) {
+      this.difficulty = this.nextDifficultyAfterCompletion()
+    }
+    let index: number = this.progress.getFirstUnclearedLevelIndex(this.difficulty)
+    if (index < 0) {
+      index = 0
+    }
+    this.loadLevel(index)
   }
 
   private retryLevel(): void {
@@ -330,7 +450,12 @@ export struct BubbleShooterCard {
   }
 
   private refreshShell(): void {
-    this.shellState.headBadge = '泡泡 ' + this.remainingBubbles.toString()
+    this.shellState.headBadge = bubbleGoalHeadBadge(
+      this.goal,
+      this.goalRemaining,
+      this.goalTotal,
+      this.remainingBubbles
+    )
     this.shellState.headPill = '泡泡弹 ' + this.shotsLeft.toString()
     this.shellState.headPillColor = this.shotsLeft <= 3 ? '#E24B4A' : '#8B72E0'
   }
@@ -457,12 +582,43 @@ export struct BubbleShooterCard {
     this.redraw()
   }
 
+  private handleCycleLearnMode(): void {
+    this.learnMode = nextBubbleLearnMode(this.learnMode)
+    this.redraw()
+  }
+
+  private speakLearn(colorIndex: number): void {
+    if (!this.soundOn || this.learnMode === 'off') {
+      return
+    }
+    const text: string = bubbleLearnSpeakText(
+      this.learnMode,
+      colorIndex,
+      this.difficulty,
+      this.levelIndexInTier
+    )
+    if (text === '') {
+      return
+    }
+    try {
+      ServiceRegistry.tts().speak(text, {
+        onStart: () => {},
+        onComplete: () => {},
+        onError: (_error: string) => {}
+      }, 0.9).catch((_e: Error) => {})
+    } catch (_error) {
+      // TTS 未初始化/不可用时安静降级
+    }
+  }
+
   private handleHint(): void {
     if (this.phase !== 'playing') {
       return
     }
     this.audio.resumeAfterBackground()
-    const hint: BubbleHint = findBestBubbleShot(this.board, this.currentColor, this.geo)
+    const hint: BubbleHint = findBestBubbleShot(
+      this.board, this.currentColor, this.geo, this.specialState
+    )
     if (!hint.found) {
       this.hintText = '这个位置有点难，换个方向试试。'
       this.redraw()
@@ -473,6 +629,8 @@ export struct BubbleShooterCard {
     if (hint.poppedCount > 0) {
       const total: number = hint.poppedCount + hint.floatingCount
       this.hintText = '提示：试试这个方向，可以消掉 ' + total.toString() + ' 个泡泡！'
+    } else if (hint.iceBrokenCount > 0) {
+      this.hintText = '提示：这个方向可以打碎冰块！'
     } else if (hint.sameNeighbors > 0) {
       this.hintText = '提示：先接到同色的泡泡上，下一次就能消掉。'
     } else {
@@ -503,7 +661,9 @@ export struct BubbleShooterCard {
   }
 
   private finishFlight(now: number): void {
-    const outcome: BubbleShotResult = applyBubbleShot(this.board, this.currentColor, this.angle, this.geo)
+    const outcome: BubbleShotResult = applyBubbleShot(
+      this.board, this.currentColor, this.angle, this.geo, this.specialState
+    )
     this.flyingActive = false
     this.flightPath = []
     if (!outcome.valid) {
@@ -548,6 +708,7 @@ export struct BubbleShooterCard {
     this.clearDelayedSfx()
     if (outcome.poppedCount > 0) {
       this.audio.playSfx('pop')
+      this.speakLearn(this.currentColor)
       if (outcome.floatingCount > 0) {
         this.delayedSfxTimerId = setTimeout(() => {
           this.delayedSfxTimerId = -1
@@ -558,9 +719,33 @@ export struct BubbleShooterCard {
       this.audio.playSfx('stick')
     }
 
+    // 目标泡泡：被消掉或悬空掉落都算完成
+    for (let i = 0; i < outcome.poppedCells.length; i++) {
+      const key: string = outcome.poppedCells[i].row.toString() + ',' +
+        outcome.poppedCells[i].col.toString()
+      if (this.goalTargets.has(key)) {
+        this.goalTargets.delete(key)
+        if (this.goalRemaining > 0) {
+          this.goalRemaining--
+        }
+      }
+    }
+    for (let i = 0; i < outcome.floatingCells.length; i++) {
+      const key: string = outcome.floatingCells[i].row.toString() + ',' +
+        outcome.floatingCells[i].col.toString()
+      if (this.goalTargets.has(key)) {
+        this.goalTargets.delete(key)
+        if (this.goalRemaining > 0) {
+          this.goalRemaining--
+        }
+      }
+    }
+
     this.pendingOutcome = ''
     this.pendingReason = ''
-    if (outcome.bubblesLeft === 0) {
+    const goalMet: boolean = bubbleGoalNeedsTargets(this.goal) ?
+      this.goalRemaining <= 0 : outcome.bubblesLeft === 0
+    if (goalMet) {
       this.pendingOutcome = 'win'
     } else if (outcome.overflow) {
       this.pendingOutcome = 'lose'
@@ -580,6 +765,13 @@ export struct BubbleShooterCard {
     } else {
       this.hintText = '这一发没消掉。看看颜色，或者点「小提示」。'
     }
+    if (outcome.bombTriggeredCells.length > 0) {
+      this.hintText = '炸弹泡泡炸开啦！'
+    } else if (outcome.rainbowTriggeredCells.length > 0) {
+      this.hintText = '彩虹泡泡清掉一种颜色啦！'
+    } else if (outcome.iceBrokenCells.length > 0) {
+      this.hintText = '冰块破了一点，下一发就能消掉它啦。'
+    }
 
     this.phase = 'resolving'
     this.refreshShell()
@@ -595,27 +787,32 @@ export struct BubbleShooterCard {
     this.flyingActive = false
 
     if (outcome === 'win') {
-      const stars: number = computeBubbleShooterStars(
-        this.difficulty,
-        true,
-        this.shotsLeft,
-        this.shotsTotal
-      )
-      this.roundStars = stars
+      // 统一规则：每通过一关 1 颗星（session 里通过几关就有几颗）
+      this.roundStars = 1
       this.sessionRoundsPlayed++
       this.sessionRoundsWon++
-      if (stars > this.sessionBestStars ||
-        (stars === this.sessionBestStars && this.shotsLeft > this.bestShotsLeft)) {
-        this.sessionBestStars = stars
+      this.sessionStars = this.sessionRoundsWon
+      if (this.sessionRoundsWon === 1 || this.shotsLeft > this.bestShotsLeft) {
         this.bestShotsLeft = this.shotsLeft
         this.bestShotsTotal = this.shotsTotal
         this.bestMisfires = this.misfires
         this.bestLevelId = this.level !== null ? this.level.id : ''
       }
+      if (this.level !== null) {
+        const firstClear: boolean = this.progress.getClearCount(this.level.id) === 0
+        this.progress.recordClear(this.level.id)
+        if (firstClear) {
+          const globalIndex: number = (this.difficulty - 1) * 3 + this.levelIndexInTier
+          const sticker: BubbleStickerSpec = bubbleStickerForLevelIndex(globalIndex)
+          this.newStickerUnlocked = true
+          this.newStickerEmoji = sticker.emoji
+          this.newStickerName = sticker.name
+        }
+        this.difficultyJustCompleted = this.progress.isDifficultyComplete(this.difficulty)
+      }
       this.audio.playSfx('win')
       this.phase = 'win'
-      this.remainingBubbles = 0
-      this.hintText = '泡泡都消掉啦！'
+      this.hintText = bubbleGoalWinText(this.goal)
       this.refreshShell()
       this.clearAnimTimer()
       return
@@ -623,6 +820,10 @@ export struct BubbleShooterCard {
 
     if (outcome === 'lose') {
       this.roundStars = 0
+      this.difficultyJustCompleted = false
+      this.newStickerUnlocked = false
+      this.newStickerEmoji = ''
+      this.newStickerName = ''
       this.outcomeReason = reason
       this.sessionRoundsPlayed++
       this.audio.playSfx('lose')
@@ -709,6 +910,10 @@ export struct BubbleShooterCard {
     }
   }
 
+  private isStickerUnlocked(sticker: BubbleStickerSpec): boolean {
+    return this.progress.getClearCount(sticker.levelId) > 0
+  }
+
   private submitOnce(): void {
     if (this.submitted) {
       return
@@ -722,12 +927,18 @@ export struct BubbleShooterCard {
       shots_total: completed ? this.bestShotsTotal : this.shotsTotal,
       shots_left: completed ? this.bestShotsLeft : this.shotsLeft,
       misfires: completed ? this.bestMisfires : this.misfires,
-      best_stars: this.sessionBestStars,
-      star: this.sessionBestStars,
+      best_stars: this.sessionStars,
+      star: this.sessionStars,
       rounds_played: this.sessionRoundsPlayed,
       rounds_won: this.sessionRoundsWon,
       session_popped: this.sessionPopped,
-      bubbles_left: this.remainingBubbles
+      bubbles_left: this.remainingBubbles,
+      next_difficulty: this.progress.getAutoStartDifficulty(),
+      learn_mode: this.learnMode,
+      goal: this.goal,
+      goal_met: this.phase === 'win',
+      sticker_unlocked: this.newStickerUnlocked,
+      sticker: this.newStickerUnlocked ? this.newStickerEmoji + ' ' + this.newStickerName : ''
     }
     this.onAnswer(this.toolCall.id, JSON.stringify(result))
   }
@@ -755,8 +966,10 @@ export struct BubbleShooterCard {
   private shellConfig(): CardShellConfig {
     return {
       title: '泡泡龙',
-      subtitle: bubbleShooterDifficultyName(this.difficulty) + ' · 第 ' +
-        (this.levelIndexInTier + 1).toString() + ' 关',
+      subtitle: this.loading ? '正在准备泡泡…' :
+        bubbleWorldForDifficulty(this.difficulty).name + ' · 难度 ' +
+          this.difficulty.toString() + '/' + BUBBLE_SHOOTER_MAX_DIFFICULTY.toString() +
+          ' · 第 ' + (this.levelIndexInTier + 1).toString() + '/3 关',
       icon: $r('sys.symbol.dot_grid_2x2'),
       stem: '',
       hasAudio: false,
@@ -782,13 +995,111 @@ export struct BubbleShooterCard {
         this.handleGiveUp()
       }
     }) {
-      if (this.phase === 'win' || this.phase === 'lose') {
+      if (this.loading) {
+        this.LoadingPanel()
+      } else if (this.showStickerBook) {
+        this.StickerBookPanel()
+      } else if (this.phase === 'win' || this.phase === 'lose') {
         this.ResultPanel()
       } else {
         this.GameArea()
         this.ActionBar()
       }
     }
+  }
+
+  @Builder
+  StickerBookPanel() {
+    Column({ space: 10 }) {
+      Row({ space: 8 }) {
+        Text('贴纸本 ' + this.progress.getStickerCount().toString() + '/' +
+          bubbleStickerCount().toString())
+          .fontSize(16)
+          .fontWeight(FontWeight.Bold)
+          .fontColor('#2E4860')
+          .layoutWeight(1)
+        Button('返回')
+          .type(ButtonType.Normal)
+          .height(32)
+          .fontSize(12)
+          .fontColor('#2E6D90')
+          .backgroundColor('#E6F3FB')
+          .borderRadius(16)
+          .padding({ left: 12, right: 12, top: 0, bottom: 0 })
+          .onClick(() => {
+            this.showStickerBook = false
+          })
+      }
+      .width('100%')
+      .alignItems(VerticalAlign.Center)
+
+      Scroll() {
+        Column({ space: 10 }) {
+          ForEach(BUBBLE_WORLDS, (world: BubbleWorldSpec) => {
+            Column({ space: 4 }) {
+              Text(world.name + ' · ' + world.subtitle)
+                .fontSize(11)
+                .fontColor('#7A8E9C')
+              Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Start }) {
+                ForEach(BUBBLE_STICKERS, (sticker: BubbleStickerSpec) => {
+                  if (sticker.worldId === world.id) {
+                    this.StickerCell(sticker)
+                  }
+                })
+              }
+              .width('100%')
+            }
+            .width('100%')
+            .alignItems(HorizontalAlign.Start)
+          })
+        }
+        .width('100%')
+      }
+      .width('100%')
+      .layoutWeight(1)
+      .scrollBar(BarState.Off)
+    }
+    .width('100%')
+    .layoutWeight(1)
+  }
+
+  @Builder
+  StickerCell(sticker: BubbleStickerSpec) {
+    Column({ space: 1 }) {
+      Text(this.isStickerUnlocked(sticker) ? sticker.emoji : '🔒')
+        .fontSize(24)
+        .opacity(this.isStickerUnlocked(sticker) ? 1 : 0.35)
+      Text(sticker.name)
+        .fontSize(8)
+        .fontColor(this.isStickerUnlocked(sticker) ? '#5A7080' : '#AAB4BC')
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+    }
+    .width(50)
+    .height(58)
+    .margin({ right: 4, bottom: 4 })
+    .padding({ top: 4 })
+    .borderRadius(10)
+    .backgroundColor(this.isStickerUnlocked(sticker) ? '#FFF9E8' : '#F5F6F7')
+    .border({ width: 1, color: this.isStickerUnlocked(sticker) ? '#F0D9A6' : '#E6EAED' })
+    .alignItems(HorizontalAlign.Center)
+  }
+
+  @Builder
+  LoadingPanel() {
+    Column({ space: 12 }) {
+      LoadingProgress()
+        .width(34)
+        .height(34)
+        .color(BUTTON_BLUE)
+      Text('正在准备泡泡…')
+        .fontSize(14)
+        .fontColor('#5A7080')
+    }
+    .width('100%')
+    .layoutWeight(1)
+    .justifyContent(FlexAlign.Center)
+    .alignItems(HorizontalAlign.Center)
   }
 
   @Builder
@@ -812,8 +1123,27 @@ export struct BubbleShooterCard {
     .width('100%')
     .layoutWeight(1)
     .borderRadius(16)
-    .backgroundColor(SKY_TOP)
+    .backgroundColor(bubbleWorldForDifficulty(this.difficulty).skyTop)
     .clip(true)
+  }
+
+  @Builder
+  LearnToggle() {
+    Button() {
+      Text('学:' + bubbleLearnModeLabel(this.learnMode))
+        .fontSize(10)
+        .fontColor(this.learnMode === 'off' ? '#9AA6AE' : '#8A5A00')
+        .maxLines(1)
+    }
+    .type(ButtonType.Normal)
+    .height(32)
+    .padding({ left: 7, right: 7, top: 0, bottom: 0 })
+    .backgroundColor(this.learnMode === 'off' ? '#F1F3F5' : '#FFF3D6')
+    .borderRadius(16)
+    .border({ width: 1, color: this.learnMode === 'off' ? '#DDE3E7' : '#F0D9A6' })
+    .onClick(() => {
+      this.handleCycleLearnMode()
+    })
   }
 
   @Builder
@@ -851,6 +1181,7 @@ export struct BubbleShooterCard {
           .layoutWeight(1)
           .constraintSize({ minHeight: 36 })
 
+        this.LearnToggle()
         this.SoundToggle()
       }
       .width('100%')
@@ -904,8 +1235,21 @@ export struct BubbleShooterCard {
   @Builder
   ResultPanel() {
     Column({ space: 10 }) {
-      Row() {
+      Row({ space: 6 }) {
         Blank()
+        Button('贴纸本 ' + this.progress.getStickerCount().toString() + '/' +
+          bubbleStickerCount().toString())
+          .type(ButtonType.Normal)
+          .height(32)
+          .padding({ left: 8, right: 8, top: 0, bottom: 0 })
+          .fontSize(10)
+          .fontColor('#8A5A00')
+          .backgroundColor('#FFF3D6')
+          .borderRadius(16)
+          .border({ width: 1, color: '#F0D9A6' })
+          .onClick(() => {
+            this.showStickerBook = true
+          })
         this.SoundToggle()
       }
       .width('100%')
@@ -916,15 +1260,23 @@ export struct BubbleShooterCard {
         .fontWeight(FontWeight.Bold)
         .fontColor('#2E4860')
 
-      Text('第 ' + (this.levelIndexInTier + 1).toString() + ' 关 · ' + this.levelName)
+      Text('难度 ' + this.difficulty.toString() + ' · 第 ' + (this.levelIndexInTier + 1).toString() +
+        ' 关 · ' + this.levelName)
         .fontSize(12)
         .fontColor('#7A8E9C')
+
+      Text((this.phase === 'win' ? '✅ ' : '🎯 ') +
+        bubbleGoalHint(this.goal, this.goalTotal, this.shotsTotal))
+        .fontSize(12)
+        .fontWeight(FontWeight.Medium)
+        .fontColor(this.phase === 'win' ? '#2E8B57' : '#8A5A00')
+        .textAlign(TextAlign.Center)
 
       if (this.phase === 'win') {
         Text(starTextOf(this.roundStars))
           .fontSize(30)
           .fontColor('#F0A020')
-        Text('泡泡都消掉啦！')
+        Text(bubbleGoalWinText(this.goal))
           .fontSize(15)
           .fontWeight(FontWeight.Medium)
           .fontColor('#2E4860')
@@ -943,11 +1295,28 @@ export struct BubbleShooterCard {
           .textAlign(TextAlign.Center)
       }
 
-      Text('这次玩了 ' + this.sessionRoundsPlayed.toString() + ' 局，赢了 ' +
-        this.sessionRoundsWon.toString() + ' 局；本次最佳 ' + this.sessionBestStars.toString() + ' 颗星。')
+      Text('这次玩了 ' + this.sessionRoundsPlayed.toString() + ' 局，通过 ' +
+        this.sessionRoundsWon.toString() + ' 关，获得 ' + this.sessionStars.toString() + ' 颗星。')
         .fontSize(12)
         .fontColor('#7A8E9C')
         .textAlign(TextAlign.Center)
+
+      if (this.phase === 'win' && this.newStickerUnlocked) {
+        Text('新贴纸：' + this.newStickerEmoji + ' ' + this.newStickerName)
+          .fontSize(14)
+          .fontWeight(FontWeight.Medium)
+          .fontColor('#B26A00')
+          .textAlign(TextAlign.Center)
+      }
+
+      if (this.phase === 'win' && this.difficultyJustCompleted) {
+        Text('这一难度的 3 关都过啦！下一次从难度 ' +
+          this.nextDifficultyAfterCompletion().toString() + ' 开始。')
+          .fontSize(12)
+          .fontWeight(FontWeight.Medium)
+          .fontColor('#2E8B57')
+          .textAlign(TextAlign.Center)
+      }
 
       Row({ space: 10 }) {
         Button(this.phase === 'win' ? '下一关' : '再试一次')
@@ -1002,11 +1371,16 @@ export struct BubbleShooterCard {
     }
 
     // 天空背景（没有渐变 API 的假设：上下两段纯色 + 几朵云）
-    ctx.fillStyle = SKY_TOP
+    const world: BubbleWorldSpec = bubbleWorldForDifficulty(this.difficulty)
+    ctx.fillStyle = world.skyTop
     ctx.fillRect(0, 0, w, h)
-    ctx.fillStyle = SKY_BOTTOM
+    ctx.fillStyle = world.skyBottom
     ctx.fillRect(0, h * 0.70, w, h * 0.30)
-    this.drawClouds(ctx, w, h)
+    if (world.id === 4) {
+      this.drawStars(ctx, w, h)
+    } else {
+      this.drawClouds(ctx, w, h)
+    }
 
     this.drawDangerLine(ctx)
     this.drawBoard(ctx)
@@ -1032,6 +1406,18 @@ export struct BubbleShooterCard {
     this.fillCircle(ctx, w * 0.24, h * 0.015, r * 1.1)
     this.fillCircle(ctx, w * 0.80, h * 0.045, r * 1.7)
     this.fillCircle(ctx, w * 0.90, h * 0.02, r * 1.1)
+    ctx.restore()
+  }
+
+  private drawStars(ctx: CanvasRenderingContext2D, w: number, h: number): void {
+    ctx.save()
+    for (let i = 0; i < 18; i++) {
+      const x: number = ((i * 73 + 19) % 100) / 100 * w
+      const y: number = ((i * 47 + 11) % 100) / 100 * h * 0.62
+      const size: number = i % 3 === 0 ? 2.4 : 1.4
+      ctx.fillStyle = i % 4 === 0 ? 'rgba(255,214,102,0.85)' : 'rgba(255,255,255,0.75)'
+      this.fillCircle(ctx, x, y, size)
+    }
     ctx.restore()
   }
 
@@ -1073,8 +1459,134 @@ export struct BubbleShooterCard {
           1,
           1
         )
+        this.drawSpecialMark(ctx, row, col)
+        this.drawTargetMark(ctx, row, col)
       }
     }
+  }
+
+  private drawSpecialMark(ctx: CanvasRenderingContext2D, row: number, col: number): void {
+    const key: string = row.toString() + ',' + col.toString()
+    const cx: number = bubbleCellX(row, col, this.geo)
+    const cy: number = bubbleCellY(row, this.geo)
+    const r: number = this.geo.radius
+    if (r <= 0) {
+      return
+    }
+    if (this.specialState.ice.has(key)) {
+      ctx.save()
+      ctx.globalAlpha = 0.28
+      ctx.fillStyle = '#FFFFFF'
+      ctx.beginPath()
+      ctx.arc(cx, cy, r * 0.92, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.globalAlpha = 1
+      ctx.strokeStyle = 'rgba(255,255,255,0.92)'
+      ctx.lineWidth = Math.max(1.5, r * 0.10)
+      ctx.beginPath()
+      ctx.arc(cx, cy, r * 0.84, 0, Math.PI * 2)
+      ctx.stroke()
+      ctx.lineWidth = Math.max(1, r * 0.06)
+      for (let i = 0; i < 3; i++) {
+        const ang: number = -Math.PI / 2 + (Math.PI * 2 * i) / 3
+        ctx.beginPath()
+        ctx.moveTo(cx + Math.cos(ang) * r * 0.22, cy + Math.sin(ang) * r * 0.22)
+        ctx.lineTo(cx + Math.cos(ang) * r * 0.72, cy + Math.sin(ang) * r * 0.72)
+        ctx.stroke()
+      }
+      ctx.restore()
+    }
+    if (this.specialState.bomb.has(key)) {
+      const bx: number = cx + r * 0.43
+      const by: number = cy - r * 0.43
+      ctx.save()
+      ctx.fillStyle = '#2B2B2B'
+      this.fillCircle(ctx, bx, by, r * 0.24)
+      ctx.strokeStyle = '#2B2B2B'
+      ctx.lineWidth = Math.max(1, r * 0.08)
+      ctx.beginPath()
+      ctx.moveTo(bx + r * 0.12, by - r * 0.12)
+      ctx.lineTo(bx + r * 0.28, by - r * 0.34)
+      ctx.stroke()
+      ctx.fillStyle = '#FFD43B'
+      this.fillCircle(ctx, bx + r * 0.29, by - r * 0.35, r * 0.07)
+      ctx.fillStyle = 'rgba(255,255,255,0.55)'
+      this.fillCircle(ctx, bx - r * 0.07, by - r * 0.07, r * 0.06)
+      ctx.restore()
+    }
+    if (this.specialState.rainbow.has(key)) {
+      const rx: number = cx + r * 0.43
+      const ry: number = cy - r * 0.16
+      const colors: string[] = ['#FF5C5C', '#FFD43B', '#4EA8F5', '#52C77A']
+      ctx.save()
+      ctx.lineWidth = Math.max(1.2, r * 0.085)
+      ctx.lineCap = 'round'
+      for (let i = 0; i < colors.length; i++) {
+        ctx.strokeStyle = colors[i]
+        ctx.beginPath()
+        ctx.arc(rx, ry, r * (0.20 + i * 0.075), Math.PI, Math.PI * 2)
+        ctx.stroke()
+      }
+      ctx.restore()
+    }
+  }
+
+  private drawTargetMark(ctx: CanvasRenderingContext2D, row: number, col: number): void {
+    const key: string = row.toString() + ',' + col.toString()
+    if (!this.goalTargets.has(key)) {
+      return
+    }
+    const cx: number = bubbleCellX(row, col, this.geo)
+    const cy: number = bubbleCellY(row, this.geo)
+    const r: number = this.geo.radius
+    if (r <= 0) {
+      return
+    }
+    ctx.save()
+    // 金色目标圈
+    ctx.strokeStyle = '#F2B705'
+    ctx.lineWidth = Math.max(1.5, r * 0.10)
+    ctx.beginPath()
+    ctx.arc(cx, cy, r * 0.93, 0, Math.PI * 2)
+    ctx.stroke()
+    if (this.goal === BUBBLE_GOAL_RESCUE) {
+      // 小蛋
+      ctx.fillStyle = '#FFE38A'
+      ctx.strokeStyle = '#D9A21B'
+      ctx.lineWidth = Math.max(1, r * 0.08)
+      ctx.beginPath()
+      ctx.ellipse(cx + r * 0.44, cy - r * 0.44, r * 0.30, r * 0.38, -0.3, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.stroke()
+      ctx.fillStyle = 'rgba(255,255,255,0.75)'
+      ctx.beginPath()
+      ctx.ellipse(cx + r * 0.37, cy - r * 0.50, r * 0.09, r * 0.13, -0.3, 0, Math.PI * 2)
+      ctx.fill()
+    } else if (this.goal === BUBBLE_GOAL_STARS) {
+      // 小星
+      ctx.fillStyle = '#FFD43B'
+      ctx.strokeStyle = '#C79200'
+      ctx.lineWidth = Math.max(1, r * 0.07)
+      ctx.beginPath()
+      const sx: number = cx + r * 0.46
+      const sy: number = cy - r * 0.44
+      const outer: number = r * 0.34
+      for (let i = 0; i < 10; i++) {
+        const rad: number = i % 2 === 0 ? outer : outer * 0.45
+        const ang: number = -Math.PI / 2 + (Math.PI * i) / 5
+        const px: number = sx + Math.cos(ang) * rad
+        const py: number = sy + Math.sin(ang) * rad
+        if (i === 0) {
+          ctx.moveTo(px, py)
+        } else {
+          ctx.lineTo(px, py)
+        }
+      }
+      ctx.closePath()
+      ctx.fill()
+      ctx.stroke()
+    }
+    ctx.restore()
   }
 
   private drawAim(ctx: CanvasRenderingContext2D): void {
@@ -1302,10 +1814,30 @@ export struct BubbleShooterCard {
     ctx.ellipse(cx - radius * 0.34, cy - radius * 0.42, radius * 0.28, radius * 0.18, -0.55, 0, Math.PI * 2)
     ctx.fill()
 
-    // 颜色符号（除了颜色，还让色觉不同的孩子可以靠形状区分）
+    // 颜色符号/学习模式文字（除了颜色，还让色觉不同的孩子可以靠形状区分）
     ctx.fillStyle = BUBBLE_GLYPH[paletteIndex]
-    this.drawBubbleSymbol(ctx, cx, cy, radius, paletteIndex)
+    const learnText: string = bubbleLearnDisplayText(
+      this.learnMode,
+      paletteIndex,
+      this.difficulty,
+      this.levelIndexInTier
+    )
+    if (learnText !== '') {
+      this.drawBubbleLearnText(ctx, cx, cy, radius, paletteIndex, learnText)
+    } else {
+      this.drawBubbleSymbol(ctx, cx, cy, radius, paletteIndex)
+    }
     ctx.restore()
+  }
+
+  private drawBubbleLearnText(ctx: CanvasRenderingContext2D, cx: number, cy: number,
+    radius: number, colorIndex: number, text: string): void {
+    const size: number = text.length >= 2 ? radius * 0.64 : radius * 0.84
+    ctx.font = `bold ${Math.max(10, Math.round(size))}px sans-serif`
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillStyle = BUBBLE_GLYPH[colorIndex]
+    ctx.fillText(text, cx, cy + radius * 0.02)
   }
 
   private drawBubbleSymbol(ctx: CanvasRenderingContext2D, cx: number, cy: number,
@@ -1362,12 +1894,47 @@ export struct BubbleShooterCard {
       this.fillCircle(ctx, cx + s * 0.36, cy, s * 0.34)
       return
     }
-    // 菱形
+    if (colorIndex === 4) {
+      // 菱形
+      ctx.beginPath()
+      ctx.moveTo(cx, cy - s * 0.86)
+      ctx.lineTo(cx + s * 0.62, cy)
+      ctx.lineTo(cx, cy + s * 0.86)
+      ctx.lineTo(cx - s * 0.62, cy)
+      ctx.closePath()
+      ctx.fill()
+      return
+    }
+    if (colorIndex === 5) {
+      // 三角
+      ctx.beginPath()
+      ctx.moveTo(cx, cy - s * 0.86)
+      ctx.lineTo(cx + s * 0.80, cy + s * 0.62)
+      ctx.lineTo(cx - s * 0.80, cy + s * 0.62)
+      ctx.closePath()
+      ctx.fill()
+      return
+    }
+    if (colorIndex === 6) {
+      // 五瓣花
+      for (let i = 0; i < 5; i++) {
+        const ang: number = -Math.PI / 2 + (Math.PI * 2 * i) / 5
+        this.fillCircle(ctx, cx + Math.cos(ang) * s * 0.48, cy + Math.sin(ang) * s * 0.48, s * 0.34)
+      }
+      return
+    }
+    // 六边形
     ctx.beginPath()
-    ctx.moveTo(cx, cy - s * 0.86)
-    ctx.lineTo(cx + s * 0.62, cy)
-    ctx.lineTo(cx, cy + s * 0.86)
-    ctx.lineTo(cx - s * 0.62, cy)
+    for (let i = 0; i < 6; i++) {
+      const ang: number = -Math.PI / 2 + (Math.PI * 2 * i) / 6
+      const px: number = cx + Math.cos(ang) * s * 0.84
+      const py: number = cy + Math.sin(ang) * s * 0.84
+      if (i === 0) {
+        ctx.moveTo(px, py)
+      } else {
+        ctx.lineTo(px, py)
+      }
+    }
     ctx.closePath()
     ctx.fill()
   }
