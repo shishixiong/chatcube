@@ -77,6 +77,9 @@ export const CHAIN_FACTORY_TOOL_ID: string = 'chain_factory'
 // 3×3 洞 40-50 秒限时, 打中得分 + 连击奖励 + 彩虹地鼠触发欢乐时间; 小刺猬不能点。
 // 参考 ~/mygame/dishu/打地鼠.html 的机制, UI 为 5-8 岁重新设计。
 export const WHACK_A_MOLE_TOOL_ID: string = 'whack_a_mole'
+// 泡泡龙（2026-12-17）：泡泡射击小游戏，kids_games 专属。
+// 拖一拖瞄准 + 虚线落点 + 小提示；三连消除，悬空掉落；难度 1-4 对应 5-9 岁。
+export const BUBBLE_SHOOTER_TOOL_ID: string = 'bubble_shooter'
 
 
 export function normalizeToolFunctionName(raw: string): string {
@@ -280,6 +283,10 @@ export function isWhackAMoleFunctionName(functionName: string): boolean {
     normalized === 'whack_a_mole_game' ||
     normalized === 'whackamole' ||
     normalized === 'mole_game'
+}
+
+export function isBubbleShooterFunctionName(functionName: string): boolean {
+  return normalizeToolFunctionName(functionName) === BUBBLE_SHOOTER_TOOL_ID
 }
 
 export function isHuarongdaoFunctionName(functionName: string): boolean {

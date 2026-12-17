@@ -1,5 +1,34 @@
 # Changelog
 
+## Unreleased · 泡泡龙：背景音乐与反馈音
+
+给泡泡龙补了儿童向循环 BGM 和 9 个反馈音，全部为纯合成原创音频，无第三方素材。
+
+### 新增
+
+- BGM：8 小节 100BPM C 大调 19.2 秒循环（钟琴主旋律 + 暖垫 + 轻低音），无缝循环
+- 反馈音：`fire` 发射、`bounce` 撞墙、`pop` 泡泡爆破、`drop` 悬空掉落、`stick` 接住未消、`swap` 换泡泡、`hint` 小提示、`win` 通关、`lose` 失败
+- `services/BubbleShooterAudioService.ets`：SoundPool 加载 rawfile WAV，BGM 循环、反馈音并发；`STREAM_USAGE_MUSIC` 按系统文档走混音模式；卡片「♪ 开/关」按钮；卡片关闭时释放
+- 撞墙音按轨迹折返点逐次播放；掉落音在爆破后 170ms 响起
+- 素材生成器 `tools/bubble-audio/generate.mjs` + 说明，10 个 WAV 位于 `entry/src/main/resources/rawfile/bubble/`
+- 工具描述与小星游戏老师提示词同步告知「卡片有音乐开关」
+- 切到后台自动停 BGM；回到前台后下一次瞄准/换泡泡/提示/发射或切关自动续播
+
+## Unreleased · 泡泡龙（bubble_shooter）
+
+小星游戏老师多了一个给 5-9 岁孩子的泡泡龙：7 列蜂窝盘面、拖动瞄准、虚线全轨迹 + 落点幽灵；三个同色泡泡连在一起就消掉，悬空泡泡会掉下来。没有计时，靠「泡泡弹用完」或「越过红线」结束。按难度 1-4 对应 5 / 5-6 / 7-8 / 8-9 岁，每档 3 个固定种子关卡。
+
+### 新增
+
+- `bubble_shooter` 工具（kids_games 专属，全屏 sheet，Canvas 自绘，无第三方依赖）
+- 适合低龄的三个减负设计：独立的 44vp「发射」按钮（拖动只瞄准不发射）、「换泡泡」交换当前/下一颗、「小提示」在 73 个方向里挑当枪最优的一枪
+- 下一颗泡泡只从场上还剩 ≥2 个同色的颜色里抽；每关初始盘面无现成三连，全部 12 关经离线验证可用小提示策略通关
+- 结算有爆散/掉落动画、泡泡龙随瞄准转头；颜色 + 形状双编码
+- session 模型：一局结束不提交，累计最好成绩，「玩够了 / 不玩了」或关闭 sheet 时只提交一次
+- 星星：难度基础 1/2/3/5，通关时剩余泡泡弹不足 20% 再少一颗，最低 1；未通关 0
+- 接入 `StarEventModels`（10 处漂移点）、`StarRewardService`、`AssistantModels` 提示词、`MessageBubble` 入口横幅与时间线条目、`ChatPage` sheet、`KidsSubjectCatalog` 今日计数
+- 纯逻辑单测 `BubbleShooterLogic.test.ets` / `BubbleShooterValidation.test.ets`；设计说明 `docs/superpowers/specs/2026-12-17-bubble-shooter-design.md`
+
 ## Unreleased · 3D 工地英语探索（construction_site_english）
 
 小星英语老师和默认助手多了一个能逛的 3D 建筑工地：塔吊、在建高楼、挖掘机和来来往往的工程车，50 个可点实体，点一下先中文后英文朗读。模型直接取 polyfork Construction Site kit，不自制。

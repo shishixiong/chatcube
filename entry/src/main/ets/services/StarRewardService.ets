@@ -29,6 +29,7 @@ import { getStartOfMonthMs } from '../utils/DateFormatUtils'
 import { computeMusicEarStars } from '../utils/MusicEarLogic'
 import { computeChainFactoryStars } from '../utils/ChainFactoryLogic'
 import { computeWhackAMoleStars } from '../utils/WhackAMoleLogic'
+import { computeBubbleShooterStars } from '../utils/BubbleShooterLogic'
 import { hilog } from '@kit.PerformanceAnalysisKit'
 
 const DOMAIN = 0x0000
@@ -297,6 +298,18 @@ export class StarRewardService {
       const difficulty = (payload['difficulty'] as number) ?? 1
       const score = (payload['score'] as number) ?? 0
       return computeWhackAMoleStars(difficulty, score)
+    }
+    if (activityType === 'bubble_shooter') {
+      // 泡泡龙：难度定基础（1/2/3/5），通关时剩余泡泡弹不足 20% 再少 1 颗，最低 1 星。
+      // 未通关（点「玩够了」时一局都没赢）0 星。与卡片共用 computeBubbleShooterStars。
+      const completed = payload['completed']
+      if (completed !== true) {
+        return 0
+      }
+      const difficulty = (payload['difficulty'] as number) ?? 1
+      const shotsLeft = (payload['shots_left'] as number) ?? 0
+      const shotsTotal = (payload['shots_total'] as number) ?? 0
+      return computeBubbleShooterStars(difficulty, true, shotsLeft, shotsTotal)
     }
     if (activityType === 'music_ear') {
       // 音符小耳朵 (练习型): 未完成 0 星; 首答正确率 >= 80% 按难度 2/3 星, 否则 1 星参与。

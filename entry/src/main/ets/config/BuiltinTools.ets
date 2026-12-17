@@ -59,7 +59,8 @@ import {
   CONSTRUCTION_SITE_ENGLISH_TOOL_ID,
   NUMBER_BLOCKS_TOOL_ID,
   CHAIN_FACTORY_TOOL_ID,
-  WHACK_A_MOLE_TOOL_ID
+  WHACK_A_MOLE_TOOL_ID,
+  BUBBLE_SHOOTER_TOOL_ID
 } from '../utils/SearchToolIdentityUtils'
 import { getPinyinCharsJoined } from './PinyinData'
 import { getXieziCharsJoined } from './StrokeOrderData'
@@ -3450,6 +3451,72 @@ function createWhackAMoleToolConfig(): ToolConfig {
   )
 }
 
+// ===== bubble_shooter 工具 =====
+// 泡泡龙（泡泡射击小游戏, kids_games 专属）：
+// 7 列蜂窝盘面, 拖盘面瞄准 + 虚线落点 + 小提示; 三连同色消除、悬空掉落;
+// 无计时, 按难度给 1/2/3/5 基础星。交互由前端 BubbleShooterCard 组件处理。
+
+interface BubbleShooterArgs {
+  difficulty: number
+}
+
+class BubbleShooterExecutor implements ToolExecutor {
+  async execute(_args: string): Promise<string> {
+    // bubble_shooter 的交互由前端 BubbleShooterCard 组件处理。
+    // 后端由 ToolExecutionService.handleBubbleShooter 拦截处理。
+    try {
+      const params = JSON.parse(_args) as BubbleShooterArgs
+      return JSON.stringify({
+        difficulty: params.difficulty ?? 1,
+        answered: false,
+        hint: '泡泡龙已经准备好啦。拖一拖瞄准，按「发射」。'
+      })
+    } catch (error) {
+      return JSON.stringify(new ErrorOutput(`bubble_shooter error: ${JSON.stringify(error)}`))
+    }
+  }
+}
+
+function createBubbleShooterToolDefinition(): ToolDefinition {
+  const rawSchemaJson: string = `{
+    "type": "object",
+    "properties": {
+      "difficulty": {
+        "type": "integer",
+        "description": "难度:1 = 5 岁(2 行 3 色,16 发泡泡弹),2 = 5-6 岁(3 行 3 色,20 发),3 = 7-8 岁(4 行 4 色,28 发),4 = 8-9 岁(5 行 4 色,34 发)。根据 child_profile 的 observation / spatial_reasoning 维度选择,初次从 1 开始。",
+        "enum": [1, 2, 3, 4]
+      }
+    },
+    "required": ["difficulty"]
+  }`
+
+  const parameters = new ToolParameters()
+  parameters.setRawSchema(JSON.parse(rawSchemaJson) as Object)
+
+  const func = new ToolFunction(
+    BUBBLE_SHOOTER_TOOL_ID,
+    'Present a kid-friendly bubble shooter (泡泡龙) as a full-screen interactive game. The child drags on the playfield to aim; a dotted preview line and ghost bubble show exactly where the shot will land. Pressing 发射 fires the bubble, 换泡泡 swaps the current and next bubble, and 小提示 picks a helpful angle. The card also has a music on/off button. There is no timer. The bubble bounces off side walls and sticks in a hexagonal 7-column board. Three or more connected same-color bubbles pop, and bubbles no longer connected to the top fall. Clear all bubbles to win. The board can grow downward; crossing the red danger line or using all bubble shots ends the round. Difficulty maps to age and starting board: 1 = 5 years (2 rows, 3 colors, 16 shots), 2 = 5-6 years (3 rows, 3 colors, 20 shots), 3 = 7-8 years (4 rows, 4 colors, 28 shots), 4 = 8-9 years (5 rows, 4 colors, 34 shots). Choose from the child observation / spatial_reasoning levels in child_profile, starting at 1 for a new child. The child can play several rounds in one session; the result arrives when the child presses 玩够了 / 不玩了 or leaves, and includes completed, rounds_won, rounds_played, session_popped, best_stars, shots_left, shots_total and misfires. Stars are automatic: difficulty base 1 / 2 / 3 / 5, minus one if fewer than 20 percent of shots remain, minimum 1; no win gives 0. Praise a concrete strategy (using the preview line, tapping 小提示, clearing floating bubbles), then update child_profile observation / spatial_reasoning with specific notes.',
+    parameters
+  )
+
+  return new ToolDefinition(func)
+}
+
+function createBubbleShooterToolConfig(): ToolConfig {
+  return new ToolConfig(
+    BUBBLE_SHOOTER_TOOL_ID,
+    '泡泡龙',
+    '拖一拖瞄准，把 3 个同色泡泡连在一起就会消掉；悬空的泡泡会掉下来。',
+    null,
+    true,
+    false,
+    ToolSourceType.BUILTIN,
+    'builtin',
+    BUBBLE_SHOOTER_TOOL_ID,
+    '内置工具',
+    ToolPermissionLevel.READ
+  )
+}
 
 // ===== hanzi_card 工具 =====
 // 汉字小课堂（讲解型）：按六步识字法讲一个汉字——认字→正音→明义→观形（笔顺动画）→组词→练写。
@@ -5429,6 +5496,17 @@ export function registerBuiltinTools(): void {
     registeredNow += 1
   }
 
+  if (!registry.isToolRegistered(BUBBLE_SHOOTER_TOOL_ID)) {
+    const bubbleShooterTool = new RegisteredTool(
+      BUBBLE_SHOOTER_TOOL_ID,
+      createBubbleShooterToolConfig(),
+      createBubbleShooterToolDefinition(),
+      new BubbleShooterExecutor()
+    )
+    registry.registerTool(bubbleShooterTool)
+    registeredNow += 1
+  }
+
   console.info(
     'BuiltinTools',
     `Builtin tools ready: total=${registry.getToolCount()}, newlyRegistered=${registeredNow}`
@@ -5437,5 +5515,5 @@ export function registerBuiltinTools(): void {
 
 // 获取所有内置工具 ID
 export function getBuiltinToolIds(): string[] {
-  return [LEGACY_WEB_SEARCH_TOOL_ID, SEARCH_WEB_TOOL_ID, SCRAPE_WEB_TOOL_ID, ASK_USER_TOOL_ID, GET_TIME_INFO_TOOL_ID, IMAGE_GENERATION_TOOL_ID, CHILD_PROFILE_TOOL_ID, MATH_VERIFY_TOOL_ID, MATH_QUIZ_TOOL_ID, MATH_TEACH_TOOL_ID, ENGLISH_QUIZ_TOOL_ID, NUMBER_PUZZLE_TOOL_ID, HANDWRITING_PRACTICE_TOOL_ID, CATEGORIZATION_TOOL_ID, VERTICAL_MATH_TOOL_ID, MAZE_TOOL_ID, SUDOKU_TOOL_ID, PICTURE_VOCAB_TOOL_ID, LISTENING_QUIZ_TOOL_ID, PINYIN_QUIZ_TOOL_ID, MATCHING_PAIRS_TOOL_ID, MEMORY_MATCH_TOOL_ID, SNAKE_GAME_TOOL_ID, MUSIC_EAR_TOOL_ID, GRANT_STAR_TOOL_ID, HANZI_CARD_TOOL_ID, PINYIN_CARD_TOOL_ID, PICTURE_TALK_TOOL_ID, CHINESE_QUIZ_TOOL_ID, MAP_CARD_TOOL_ID, MAP_QUIZ_TOOL_ID, MAP_PUZZLE_TOOL_ID, ROOM_ENGLISH_TOOL_ID, CITY_ENGLISH_TOOL_ID, FARM_ENGLISH_TOOL_ID, AIRPORT_ENGLISH_TOOL_ID, CHRISTMAS_ENGLISH_TOOL_ID, COZY_FARM_ENGLISH_TOOL_ID, CONSTRUCTION_SITE_ENGLISH_TOOL_ID, NUMBER_BLOCKS_TOOL_ID, PLAY_CARTOON_TOOL_ID, CHAIN_FACTORY_TOOL_ID, WHACK_A_MOLE_TOOL_ID]
+  return [LEGACY_WEB_SEARCH_TOOL_ID, SEARCH_WEB_TOOL_ID, SCRAPE_WEB_TOOL_ID, ASK_USER_TOOL_ID, GET_TIME_INFO_TOOL_ID, IMAGE_GENERATION_TOOL_ID, CHILD_PROFILE_TOOL_ID, MATH_VERIFY_TOOL_ID, MATH_QUIZ_TOOL_ID, MATH_TEACH_TOOL_ID, ENGLISH_QUIZ_TOOL_ID, NUMBER_PUZZLE_TOOL_ID, HANDWRITING_PRACTICE_TOOL_ID, CATEGORIZATION_TOOL_ID, VERTICAL_MATH_TOOL_ID, MAZE_TOOL_ID, SUDOKU_TOOL_ID, PICTURE_VOCAB_TOOL_ID, LISTENING_QUIZ_TOOL_ID, PINYIN_QUIZ_TOOL_ID, MATCHING_PAIRS_TOOL_ID, MEMORY_MATCH_TOOL_ID, SNAKE_GAME_TOOL_ID, MUSIC_EAR_TOOL_ID, GRANT_STAR_TOOL_ID, HANZI_CARD_TOOL_ID, PINYIN_CARD_TOOL_ID, PICTURE_TALK_TOOL_ID, CHINESE_QUIZ_TOOL_ID, MAP_CARD_TOOL_ID, MAP_QUIZ_TOOL_ID, MAP_PUZZLE_TOOL_ID, ROOM_ENGLISH_TOOL_ID, CITY_ENGLISH_TOOL_ID, FARM_ENGLISH_TOOL_ID, AIRPORT_ENGLISH_TOOL_ID, CHRISTMAS_ENGLISH_TOOL_ID, COZY_FARM_ENGLISH_TOOL_ID, CONSTRUCTION_SITE_ENGLISH_TOOL_ID, NUMBER_BLOCKS_TOOL_ID, PLAY_CARTOON_TOOL_ID, CHAIN_FACTORY_TOOL_ID, WHACK_A_MOLE_TOOL_ID, BUBBLE_SHOOTER_TOOL_ID]
 }

@@ -56,6 +56,8 @@ import strokeOrderExpansionTest from './utils/StrokeOrderExpansion.test';
 import chineseLedgerDimensionsTest from './utils/ChineseLedgerDimensions.test';
 import learningDashboardModelsTest from './utils/LearningDashboardModels.test';
 import whackAMoleLogicTest from './utils/WhackAMoleLogic.test';
+import bubbleShooterLogicTest from './utils/BubbleShooterLogic.test';
+import bubbleShooterValidationTest from './utils/BubbleShooterValidation.test';
 
 export default function testsuite() {
   abilityTest();
@@ -116,4 +118,6 @@ export default function testsuite() {
   chineseLedgerDimensionsTest();
   learningDashboardModelsTest();
   whackAMoleLogicTest();
+  bubbleShooterLogicTest();
+  bubbleShooterValidationTest();
 }
