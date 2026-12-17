@@ -94,6 +94,8 @@ export class PreferenceKeys {
 
   // 贪吃蛇最佳得分 (按难度区分: snake_best_score_1..3)
   static readonly SNAKE_BEST_SCORE_PREFIX: string = 'snake_best_score_'
+  // 泡泡龙逐关通关次数（JSON：{ version, clears: { levelId: count } }）
+  static readonly BUBBLE_SHOOTER_PROGRESS_JSON: string = 'bubble_shooter_progress_json'
 
   // 速度王: 任意完成的最快用时; 全对王: correct===total 时的最快用时
   static readonly CATEGORIZATION_BEST_TIME_PREFIX: string = 'categorization_best_time_'

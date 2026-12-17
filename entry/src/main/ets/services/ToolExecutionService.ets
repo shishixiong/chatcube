@@ -3963,7 +3963,7 @@ export class ToolExecutionService {
         toolCall.sourceLabel
       )
     }
-    toolCall.arguments = JSON.stringify({ difficulty: validation.difficulty })
+    toolCall.arguments = JSON.stringify({ difficulty: validation.difficulty, learn_mode: validation.learnMode })
 
     toolCall.approvalState = 'pending'
     this.recordLedgerServed('bubble_shooter', toolCall, context)

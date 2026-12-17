@@ -4,22 +4,27 @@
  * 出题类工具的参数在渲染前预校验，坏参数以 should_retry 回传 LLM 自行修正。
  * 与 ChainFactoryValidation 同构（纯函数，可单测）。
  *
- * difficulty 超出 1-4 时 clamp 而不拦截：孩子已经在等着玩，模型给了 5 就把卡拦下来
- * 不值得。真正非法的 JSON / 类型错误才 should_retry。
+ * 现在有 20 个难度：difficulty 缺省/0 = 按存档进度自动开始；1-20 = 手动指定。
+ * 超出 0-20 时 clamp 而不拦截；真正非法的 JSON / 类型错误才 should_retry。
  */
+
+import { BUBBLE_SHOOTER_MAX_DIFFICULTY } from './BubbleShooterLevels'
+import { isBubbleLearnMode, normalizeBubbleLearnMode } from './BubbleShooterLearn'
 
 export interface BubbleShooterArgsShape {
   difficulty?: number
+  learn_mode?: string
 }
 
 export interface BubbleShooterArgsValidation {
   ok: boolean
   difficulty: number
+  learnMode: string
   error: string
 }
 
 function fail(message: string): BubbleShooterArgsValidation {
-  return { ok: false, difficulty: 0, error: message }
+  return { ok: false, difficulty: 0, learnMode: 'off', error: message }
 }
 
 export function validateBubbleShooterArgs(argsJson: string): BubbleShooterArgsValidation {
@@ -33,46 +38,51 @@ export function validateBubbleShooterArgs(argsJson: string): BubbleShooterArgsVa
     return fail('参数为空')
   }
   const difficulty: number | undefined = raw.difficulty
+  let learnMode: string = 'off'
+  const rawLearnMode: string | undefined = raw.learn_mode
+  if (rawLearnMode !== undefined) {
+    if (typeof rawLearnMode !== 'string') {
+      return fail('learn_mode 必须是字符串')
+    }
+    if (!isBubbleLearnMode(rawLearnMode)) {
+      return fail('learn_mode 必须是 off/colors/shapes/numbers/letters')
+    }
+    learnMode = normalizeBubbleLearnMode(rawLearnMode)
+  }
   if (difficulty === undefined) {
-    // 缺省按最容易的一档，不拦
-    return { ok: true, difficulty: 1, error: '' }
+    // 缺省 = 按存档进度自动开始
+    return { ok: true, difficulty: 0, learnMode: learnMode, error: '' }
   }
   if (typeof difficulty !== 'number' || !Number.isInteger(difficulty)) {
     return fail('difficulty 必须是整数')
   }
-  if (difficulty < 1) {
-    return { ok: true, difficulty: 1, error: '' }
+  if (difficulty < 0) {
+    return { ok: true, difficulty: 0, learnMode: learnMode, error: '' }
   }
-  if (difficulty > 4) {
-    return { ok: true, difficulty: 4, error: '' }
+  if (difficulty > BUBBLE_SHOOTER_MAX_DIFFICULTY) {
+    return { ok: true, difficulty: BUBBLE_SHOOTER_MAX_DIFFICULTY, learnMode: learnMode, error: '' }
   }
-  return { ok: true, difficulty: difficulty, error: '' }
+  return { ok: true, difficulty: difficulty, learnMode: learnMode, error: '' }
 }
 
-/** 难度 → 档位说明，用于卡片副标题 / 入口横幅 */
+/** 难度 → 入口横幅文案；0 表示自动按进度 */
 export function bubbleShooterDifficultyLabel(difficulty: number): string {
-  if (difficulty >= 4) {
-    return '挑战 · 8-9 岁'
+  if (difficulty <= 0) {
+    return '按进度继续'
   }
-  if (difficulty === 3) {
-    return '进阶 · 7-8 岁'
+  if (difficulty > BUBBLE_SHOOTER_MAX_DIFFICULTY) {
+    return '难度 ' + BUBBLE_SHOOTER_MAX_DIFFICULTY.toString()
   }
-  if (difficulty === 2) {
-    return '简单 · 5-6 岁'
-  }
-  return '入门 · 5 岁'
+  return '难度 ' + difficulty.toString()
 }
 
-/** 难度 → 简短名字（用于按钮/结果文案，避免太长的年龄后缀） */
+/** 难度 → 简短名字（按钮/调试用）；0 表示自动进度 */
 export function bubbleShooterDifficultyName(difficulty: number): string {
-  if (difficulty >= 4) {
-    return '泡泡大师'
+  if (difficulty <= 0) {
+    return '自动进度'
   }
-  if (difficulty === 3) {
-    return '泡泡高手'
+  if (difficulty > BUBBLE_SHOOTER_MAX_DIFFICULTY) {
+    return '难度 ' + BUBBLE_SHOOTER_MAX_DIFFICULTY.toString()
   }
-  if (difficulty === 2) {
-    return '泡泡新星'
-  }
-  return '小小泡泡'
+  return '难度 ' + difficulty.toString()
 }

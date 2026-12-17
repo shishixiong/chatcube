@@ -2334,7 +2334,7 @@ class CategorizationExecutor implements ToolExecutor {
       return JSON.stringify({
         theme: params.theme ?? '',
         instruction: params.instruction ?? '',
-        difficulty: params.difficulty ?? 1,
+        difficulty: params.difficulty ?? 0,
         bins: params.bins ?? [],
         items: params.items ?? [],
         completed: false,
@@ -2670,7 +2670,7 @@ class PictureVocabExecutor implements ToolExecutor {
         correct_answer: params.correct_answer ?? '',
         options: params.options ?? [],
         question: params.question ?? '',
-        difficulty: params.difficulty ?? 1,
+        difficulty: params.difficulty ?? 0,
         skill_key: params.skill_key ?? '',
         image: params.image ?? '',
         image_prompt: params.image_prompt ?? ''
@@ -2783,7 +2783,7 @@ class ListeningQuizExecutor implements ToolExecutor {
         question: params.question ?? '',
         correct_answer: params.correct_answer ?? '',
         options: params.options ?? [],
-        difficulty: params.difficulty ?? 1,
+        difficulty: params.difficulty ?? 0,
         skill_key: params.skill_key ?? 'english_vocab',
         sound_text: params.sound_text ?? ''
       })
@@ -2888,7 +2888,7 @@ class PinyinQuizExecutor implements ToolExecutor {
         question: params.question ?? '',
         correct_answer: params.correct_answer ?? '',
         options: params.options ?? [],
-        difficulty: params.difficulty ?? 1,
+        difficulty: params.difficulty ?? 0,
         skill_key: 'pinyin'
       })
     } catch (error) {
@@ -2998,7 +2998,7 @@ class MatchingPairsExecutor implements ToolExecutor {
         left_label: params.left_label ?? '',
         right_label: params.right_label ?? '',
         pairs: params.pairs ?? [],
-        difficulty: params.difficulty ?? 1,
+        difficulty: params.difficulty ?? 0,
         skill_key: 'observation'
       })
     } catch (error) {
@@ -3250,7 +3250,7 @@ class MusicEarExecutor implements ToolExecutor {
       const params = JSON.parse(_args) as MusicEarArgs
       return JSON.stringify({
         drill: params.drill ?? 'high_low',
-        difficulty: params.difficulty ?? 1,
+        difficulty: params.difficulty ?? 0,
         answered: false,
         hint: '音符小耳朵已准备好,请小朋友先在自由敲琴里按一按,再开始听音练习。'
       })
@@ -3325,7 +3325,7 @@ class ChainFactoryExecutor implements ToolExecutor {
     try {
       const params = JSON.parse(_args) as ChainFactoryArgs
       return JSON.stringify({
-        difficulty: params.difficulty ?? 1,
+        difficulty: params.difficulty ?? 0,
         answered: false,
         hint: '连锁反应工厂已准备好,请小朋友先看看工厂装好哪些机关,再补上缺口。'
       })
@@ -3379,10 +3379,11 @@ function createChainFactoryToolConfig(): ToolConfig {
 // ===== bubble_shooter 工具 =====
 // 泡泡龙（泡泡射击小游戏, kids_games 专属）：
 // 7 列蜂窝盘面, 拖盘面瞄准 + 虚线落点 + 小提示; 三连同色消除、悬空掉落;
-// 无计时, 按难度给 1/2/3/5 基础星。交互由前端 BubbleShooterCard 组件处理。
+// 无计时, 20 档难度关卡自动进度; 每通过一关 1 颗星。交互由前端 BubbleShooterCard 组件处理。
 
 interface BubbleShooterArgs {
-  difficulty: number
+  difficulty?: number
+  learn_mode?: string
 }
 
 class BubbleShooterExecutor implements ToolExecutor {
@@ -3392,7 +3393,8 @@ class BubbleShooterExecutor implements ToolExecutor {
     try {
       const params = JSON.parse(_args) as BubbleShooterArgs
       return JSON.stringify({
-        difficulty: params.difficulty ?? 1,
+        difficulty: params.difficulty ?? 0,
+        learn_mode: params.learn_mode ?? 'off',
         answered: false,
         hint: '泡泡龙已经准备好啦。拖一拖瞄准，按「发射」。'
       })
@@ -3408,11 +3410,16 @@ function createBubbleShooterToolDefinition(): ToolDefinition {
     "properties": {
       "difficulty": {
         "type": "integer",
-        "description": "难度:1 = 5 岁(2 行 3 色,16 发泡泡弹),2 = 5-6 岁(3 行 3 色,20 发),3 = 7-8 岁(4 行 4 色,28 发),4 = 8-9 岁(5 行 4 色,34 发)。根据 child_profile 的 observation / spatial_reasoning 维度选择,初次从 1 开始。",
-        "enum": [1, 2, 3, 4]
+        "description": "可选。正常不要传: 游戏会自动按孩子的存档进度开始。只有家长或老师明确要求直接去某一难度时才传 1-20; 传 0 也等于自动。",
+        "minimum": 1,
+        "maximum": 20
+      },
+      "learn_mode": {
+        "type": "string",
+        "description": "可选。学习模式: off=关闭(默认), colors=颜色, shapes=形状, numbers=数字(1-20), letters=字母(A-Z)。开启后泡泡会显示对应内容，破泡时用语音读出来。",
+        "enum": ["off", "colors", "shapes", "numbers", "letters"]
       }
-    },
-    "required": ["difficulty"]
+    }
   }`
 
   const parameters = new ToolParameters()
@@ -3420,7 +3427,7 @@ function createBubbleShooterToolDefinition(): ToolDefinition {
 
   const func = new ToolFunction(
     BUBBLE_SHOOTER_TOOL_ID,
-    'Present a kid-friendly bubble shooter (泡泡龙) as a full-screen interactive game. The child drags on the playfield to aim; a dotted preview line and ghost bubble show exactly where the shot will land. Pressing 发射 fires the bubble, 换泡泡 swaps the current and next bubble, and 小提示 picks a helpful angle. The card also has a music on/off button. There is no timer. The bubble bounces off side walls and sticks in a hexagonal 7-column board. Three or more connected same-color bubbles pop, and bubbles no longer connected to the top fall. Clear all bubbles to win. The board can grow downward; crossing the red danger line or using all bubble shots ends the round. Difficulty maps to age and starting board: 1 = 5 years (2 rows, 3 colors, 16 shots), 2 = 5-6 years (3 rows, 3 colors, 20 shots), 3 = 7-8 years (4 rows, 4 colors, 28 shots), 4 = 8-9 years (5 rows, 4 colors, 34 shots). Choose from the child observation / spatial_reasoning levels in child_profile, starting at 1 for a new child. The child can play several rounds in one session; the result arrives when the child presses 玩够了 / 不玩了 or leaves, and includes completed, rounds_won, rounds_played, session_popped, best_stars, shots_left, shots_total and misfires. Stars are automatic: difficulty base 1 / 2 / 3 / 5, minus one if fewer than 20 percent of shots remain, minimum 1; no win gives 0. Praise a concrete strategy (using the preview line, tapping 小提示, clearing floating bubbles), then update child_profile observation / spatial_reasoning with specific notes.',
+    'Present a kid-friendly bubble shooter (泡泡龙) as a full-screen interactive game. The child drags on the playfield to aim; a dotted preview line and ghost bubble show exactly where the shot will land. Pressing 发射 fires the bubble, 换泡泡 swaps the current and next bubble, and 小提示 picks a helpful angle. The card also has a music on/off button. There is no timer. The bubble bounces off side walls and sticks in a hexagonal 7-column board. Three or more connected same-color bubbles pop, and bubbles no longer connected to the top fall. Clear all bubbles to win. The board can grow downward; crossing the red danger line or using all bubble shots ends the round. The game has 20 difficulty levels across 4 themed worlds (云朵/森林/海洋/星空), each with 3 fixed levels (60 levels total), and 4 rotating goals: clear all bubbles, rescue 2-3 dragon eggs, clear within the shot budget, or collect 3 star bubbles. Each level has one collectible sticker; the first clear unlocks it and a sticker book is available after a level. World 2 introduces bomb bubbles, world 3 rainbow bubbles, and world 4 ice bubbles: a bomb pops its neighbors when popped, a rainbow clears all bubbles of its color when popped, and an ice bubble must be matched twice (first match breaks the ice). Each level records its clear count and progress persists. A difficulty is completed when all 3 of its levels have been cleared at least once; the next session then starts at the next difficulty. The card normally starts automatically from the saved progress: leave the optional difficulty field out (or pass 0) unless the parent or teacher explicitly asks to jump to a specific difficulty 1-20. Each cleared level awards exactly 1 star; abandoning or failing a level awards 0 stars, so a session with multiple cleared levels awards one star per cleared level. The child can play several rounds in one session; the result arrives when the child presses 玩够了 / 不玩了 or leaves, and includes completed, rounds_won, rounds_played, session_popped, best_stars, shots_left, shots_total, misfires and next_difficulty. Praise a concrete strategy (using the preview line, tapping 小提示, clearing floating bubbles), then update child_profile observation / spatial_reasoning with specific notes.',
     parameters
   )
 
@@ -3431,7 +3438,7 @@ function createBubbleShooterToolConfig(): ToolConfig {
   return new ToolConfig(
     BUBBLE_SHOOTER_TOOL_ID,
     '泡泡龙',
-    '拖一拖瞄准，把 3 个同色泡泡连在一起就会消掉；悬空的泡泡会掉下来。',
+    '20 个难度、4 个世界自动进度；清盘/救龙蛋/限发数/收星星四种目标，每关一张贴纸；炸弹、彩虹、冰块逐步出现。',
     null,
     true,
     false,

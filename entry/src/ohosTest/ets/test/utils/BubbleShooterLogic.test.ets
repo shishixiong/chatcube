@@ -23,7 +23,11 @@ import {
   resolveBubbleMatches,
   BubbleRng
 } from '../../../../main/ets/utils/BubbleShooterLogic'
-import { BubbleLevelSpec, BUBBLE_SHOOTER_LEVELS } from '../../../../main/ets/utils/BubbleShooterLevels'
+import {
+  BubbleLevelSpec,
+  BUBBLE_SHOOTER_LEVELS,
+  levelsOfBubbleDifficulty
+} from '../../../../main/ets/utils/BubbleShooterLevels'
 
 function maxSameColorGroup(board: number[][]): number {
   const seen: Set<string> = new Set<string>()
@@ -166,15 +170,19 @@ export default function BubbleShooterLogicTest() {
       expect(hint.snapRow >= 0).assertTrue()
     })
 
-    it('star_formula_matches_difficulty_and_shot_efficiency', 0, () => {
-      expect(computeBubbleShooterStars(1, true, 16, 16)).assertEqual(1)
-      expect(computeBubbleShooterStars(2, true, 20, 20)).assertEqual(2)
-      expect(computeBubbleShooterStars(3, true, 28, 28)).assertEqual(3)
-      expect(computeBubbleShooterStars(4, true, 34, 34)).assertEqual(5)
-      // 剩余不足 20% 再少 1 颗
-      expect(computeBubbleShooterStars(4, true, 0, 34)).assertEqual(4)
-      expect(computeBubbleShooterStars(3, true, 5, 28)).assertEqual(2)
-      expect(computeBubbleShooterStars(4, false, 34, 34)).assertEqual(0)
+    it('star_formula_is_one_per_passed_level', 0, () => {
+      expect(computeBubbleShooterStars(true, 1)).assertEqual(1)
+      expect(computeBubbleShooterStars(true, 3)).assertEqual(3)
+      expect(computeBubbleShooterStars(true, 0)).assertEqual(0)
+      expect(computeBubbleShooterStars(false, 2)).assertEqual(0)
+      expect(computeBubbleShooterStars(false, 0)).assertEqual(0)
+    })
+
+    it('has_20_difficulties_with_3_levels_each', 0, () => {
+      expect(BUBBLE_SHOOTER_LEVELS.length).assertEqual(60)
+      for (let difficulty = 1; difficulty <= 20; difficulty++) {
+        expect(levelsOfBubbleDifficulty(difficulty).length).assertEqual(3)
+      }
     })
   })
 }

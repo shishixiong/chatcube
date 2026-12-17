@@ -57,6 +57,11 @@ import chineseLedgerDimensionsTest from './utils/ChineseLedgerDimensions.test';
 import learningDashboardModelsTest from './utils/LearningDashboardModels.test';
 import bubbleShooterLogicTest from './utils/BubbleShooterLogic.test';
 import bubbleShooterValidationTest from './utils/BubbleShooterValidation.test';
+import bubbleShooterProgressTest from './utils/BubbleShooterProgress.test';
+import bubbleShooterLearnTest from './utils/BubbleShooterLearn.test';
+import bubbleShooterGoalsTest from './utils/BubbleShooterGoals.test';
+import bubbleShooterStickersTest from './utils/BubbleShooterStickers.test';
+import bubbleShooterSpecialTest from './utils/BubbleShooterSpecial.test';
 
 export default function testsuite() {
   abilityTest();
@@ -118,4 +123,9 @@ export default function testsuite() {
   learningDashboardModelsTest();
   bubbleShooterLogicTest();
   bubbleShooterValidationTest();
+  bubbleShooterProgressTest();
+  bubbleShooterLearnTest();
+  bubbleShooterGoalsTest();
+  bubbleShooterStickersTest();
+  bubbleShooterSpecialTest();
 }

@@ -12,16 +12,19 @@ import {
 
 export default function BubbleShooterValidationTest() {
   describe('BubbleShooterValidationTest', () => {
-    it('missing_difficulty_defaults_to_1', 0, () => {
+    it('missing_difficulty_defaults_to_auto', 0, () => {
       const result: BubbleShooterArgsValidation = validateBubbleShooterArgs('{}')
       expect(result.ok).assertTrue()
-      expect(result.difficulty).assertEqual(1)
+      expect(result.difficulty).assertEqual(0)
+      expect(result.learnMode).assertEqual('off')
     })
 
-    it('difficulty_clamps_to_1_4', 0, () => {
-      expect(validateBubbleShooterArgs('{"difficulty": 0}').difficulty).assertEqual(1)
-      expect(validateBubbleShooterArgs('{"difficulty": 9}').difficulty).assertEqual(4)
-      expect(validateBubbleShooterArgs('{"difficulty": 3}').difficulty).assertEqual(3)
+    it('difficulty_clamps_to_0_20', 0, () => {
+      expect(validateBubbleShooterArgs('{"difficulty": -2}').difficulty).assertEqual(0)
+      expect(validateBubbleShooterArgs('{"difficulty": 99}').difficulty).assertEqual(20)
+      expect(validateBubbleShooterArgs('{"difficulty": 0}').difficulty).assertEqual(0)
+      expect(validateBubbleShooterArgs('{"difficulty": 20}').difficulty).assertEqual(20)
+      expect(validateBubbleShooterArgs('{"difficulty": 7}').difficulty).assertEqual(7)
     })
 
     it('invalid_type_is_rejected', 0, () => {
@@ -36,15 +39,23 @@ export default function BubbleShooterValidationTest() {
       expect(result.error).assertEqual('参数不是合法 JSON')
     })
 
-    it('labels_cover_all_difficulties', 0, () => {
-      expect(bubbleShooterDifficultyLabel(1)).assertEqual('入门 · 5 岁')
-      expect(bubbleShooterDifficultyLabel(2)).assertEqual('简单 · 5-6 岁')
-      expect(bubbleShooterDifficultyLabel(3)).assertEqual('进阶 · 7-8 岁')
-      expect(bubbleShooterDifficultyLabel(4)).assertEqual('挑战 · 8-9 岁')
-      expect(bubbleShooterDifficultyName(1)).assertEqual('小小泡泡')
-      expect(bubbleShooterDifficultyName(2)).assertEqual('泡泡新星')
-      expect(bubbleShooterDifficultyName(3)).assertEqual('泡泡高手')
-      expect(bubbleShooterDifficultyName(4)).assertEqual('泡泡大师')
+    it('learn_mode_defaults_and_validates', 0, () => {
+      expect(validateBubbleShooterArgs('{"learn_mode": "colors"}').learnMode).assertEqual('colors')
+      expect(validateBubbleShooterArgs('{"learn_mode": "numbers"}').learnMode).assertEqual('numbers')
+      const bad: BubbleShooterArgsValidation = validateBubbleShooterArgs('{"learn_mode": "bad"}')
+      expect(bad.ok).assertFalse()
+      expect(bad.learnMode).assertEqual('off')
+      const wrongType: BubbleShooterArgsValidation = validateBubbleShooterArgs('{"learn_mode": 3}')
+      expect(wrongType.ok).assertFalse()
+    })
+
+    it('labels_cover_auto_and_20_tiers', 0, () => {
+      expect(bubbleShooterDifficultyLabel(0)).assertEqual('按进度继续')
+      expect(bubbleShooterDifficultyLabel(1)).assertEqual('难度 1')
+      expect(bubbleShooterDifficultyLabel(20)).assertEqual('难度 20')
+      expect(bubbleShooterDifficultyName(0)).assertEqual('自动进度')
+      expect(bubbleShooterDifficultyName(1)).assertEqual('难度 1')
+      expect(bubbleShooterDifficultyName(20)).assertEqual('难度 20')
     })
   })
 }
