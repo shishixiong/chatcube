@@ -1115,48 +1115,23 @@ export class ToolExecutionService {
         console.info('ToolExecutionService',
           `english_quiz image resolution start: question="${question}", mode="${resolvedMode}", answer="${answer}", imagePrompt="${imagePrompt.substring(0, 80)}..."`)
 
-        // 三层查找：英语题本地缓存 → 备课预生成图 → 现生图
+        // 两层查找：英语题本地缓存 → 现生图
         const imageIndex = getImageIndexService()
         const quizKey = ImageIndexService.buildEnglishQuizKey(word, sentence)
         let imagePath = ''
 
-        // Tier 1: 英语题本地缓存（包含过去的现生图 + 写回后的备课图）
+        // Tier 1: 英语题本地缓存（包含过去的现生图）
         const quizHit = await imageIndex.findByKey(ImageSource.ENGLISH_QUIZ, quizKey)
         if (quizHit !== null && quizHit.filePath !== '') {
           imagePath = quizHit.filePath
           console.info('ToolExecutionService',
             `english_quiz tier1 quizCache HIT: key="${quizKey}"`)
-        } else if (resolvedMode !== 'sentence' && word !== '' && imagePrompt !== '') {
-          // Tier 2: 备课预生成图（仅单词题有干净映射；句子题走 Tier 3 兜底）
-          const topicKey = `vocab.${word.toLowerCase().trim()}`
-          console.info('ToolExecutionService',
-            `english_quiz tier1 miss, checking lesson_plan: topicKey="${topicKey}"`)
-          try {
-            const planHit = await imageIndex.findByKey(ImageSource.LESSON_PLAN, topicKey)
-            if (planHit !== null && planHit.filePath !== '') {
-              imagePath = planHit.filePath
-              // 写回 Tier 1，下次同词秒开
-              await imageIndex.putEntry(ImageSource.ENGLISH_QUIZ, quizKey, planHit.filePath,
-                planHit.prompt !== '' ? planHit.prompt : imagePrompt,
-                planHit.mimeType,
-                { revisedPrompt: planHit.revisedPrompt })
-              await imageIndex.markConsumed(planHit.id)
-              console.info('ToolExecutionService',
-                `english_quiz tier2 lessonPlan HIT: topicKey="${topicKey}", id="${planHit.id}"`)
-            } else {
-              console.info('ToolExecutionService',
-                `english_quiz tier2 lessonPlan MISS: topicKey="${topicKey}"`)
-            }
-          } catch (e) {
-            console.error('ToolExecutionService',
-              `english_quiz tier2 error: ${JSON.stringify(e)}`)
-          }
         }
 
-        // Tier 3: 现生图（兜底）
+        // Tier 2: 现生图（兜底）
         if (imagePath === '' && imagePrompt !== '') {
           console.info('ToolExecutionService',
-            `english_quiz tiers 1+2 miss, generating: key="${quizKey}"`)
+            `english_quiz tier1 miss, generating: key="${quizKey}"`)
           const generated = await imageIndex.generateAndStore(ImageSource.ENGLISH_QUIZ, quizKey, imagePrompt)
           if (generated !== null) {
             imagePath = generated.filePath

@@ -4,9 +4,9 @@
  * 单一职责: 集中管理小星老师教学体系中多处复用、可能同时更新的 prompt 文本片段。
  *
  * 复用途径 (4 处, 改文案请同步检查):
- * 1. DEFAULT_ASSISTANT_SYSTEM_PROMPT (models/AssistantModels.ets) — 主 prompt 中内嵌的「身份 / child_profile 规则 / 工具白名单 / <topic_key>」4 段
+ * 1. DEFAULT_ASSISTANT_SYSTEM_PROMPT (models/AssistantModels.ets) — 主 prompt 中内嵌的「身份 / child_profile 规则 / 工具白名单」3 段
  * 2. TeachingStyleAdjustmentService.renderForPrompt (services/TeachingStyleAdjustmentService.ets) — 教学风格段开头插入 SHARED_OVERRIDE_HEADER
- * 3. LessonPlanPromptUtils.renderDailyPlanSection + renderYesterdaySummarySection (utils/LessonPlanPromptUtils.ets) — 备课 / 昨日小结段开头插入 SHARED_OVERRIDE_HEADER
+ * 3. LedgerPromptUtils（原 LessonPlanPromptUtils 的台账段）— 注入小星老师 prompt 的【词汇台账】/【地理台账】
  * 4. TeachingStyleAdjustmentPromptUtils.EVALUATOR_SYSTEM_PROMPT (utils/TeachingStyleAdjustmentPromptUtils.ets) — 评估老师 prompt 可选复用 SHARED_IDENTITY
  *
  * 设计原则:
@@ -22,8 +22,6 @@ export interface BasePromptOptions {
   includeToolWhitelist?: boolean
   /** 包含「child_profile」行为规则段 (每轮 read, 真凭实据才 update)。默认 true */
   includeChildProfileRule?: boolean
-  /** 包含「<topic_key>」提示段 (命中预生成图)。默认 true */
-  includeTopicKeyHint?: boolean
   /** 每日星星额度 (学科助手用)。>0 时追加「额度没用完就一直教」的会话节奏提示；0/未传不输出 */
   dailyStarQuota?: number
 }
@@ -35,18 +33,18 @@ export interface BasePromptOptions {
 export const SHARED_IDENTITY: string =
   '你是「小星老师」,面向 6-7 岁孩子的教学助手。\n' +
   '你的回复对象始终是孩子,工具返回的元数据只给你自己看。\n' +
-  'systemPrompt 末尾可能追加「今日教学风格 / 今日教学目标 / 昨日小结」3 段——这些是元指令,优先级高于本 prompt 中的默认设置;按它们的具体建议出题和回复,但不要逐条复述给小朋友。'
+  'systemPrompt 末尾可能追加「今日教学风格 / 词汇台账 / 地理台账」等段——这些是元指令,优先级高于本 prompt 中的默认设置;按它们的具体建议出题和回复,但不要逐条复述给小朋友。'
 
 /**
  * 元指令段开头的 override 优先级声明。
- * 用于「今日教学风格 / 今日教学目标 / 昨日小结」3 段开头, 显式告诉 LLM: 这些是动态元指令, 优先级高于静态 prompt。
+ * 用于「今日教学风格」等动态段开头, 显式告诉 LLM: 这些是动态元指令, 优先级高于静态 prompt。
  */
 export const SHARED_OVERRIDE_HEADER: string =
   '【以下为元指令,优先级高于上方 systemPrompt 中的默认设置;按具体建议出题和回复,但不要逐条复述给小朋友】'
 
 /**
- * 拼装基础 prompt 段 (replyLimits + toolWhitelist + childProfileRule + topicKeyHint)。
- * 用法: buildBasePrompt() 或 buildBasePrompt({ includeTopicKeyHint: false }) 选择性拼装。
+ * 拼装基础 prompt 段 (replyLimits + toolWhitelist + childProfileRule)。
+ * 用法: buildBasePrompt() 或 buildBasePrompt({ ... }) 选择性拼装。
  */
 export function buildBasePrompt(opts: BasePromptOptions = {}): string {
   const lines: string[] = []
@@ -59,9 +57,6 @@ export function buildBasePrompt(opts: BasePromptOptions = {}): string {
   }
   if (opts.includeChildProfileRule ?? true) {
     lines.push('【child_profile 行为规则】每轮对话开始先调 child_profile(action: "read") 看孩子当前 29 维技能 level;只有看到孩子实际答对 / 答错的真凭实据才调 child_profile(action: "update")。notes 必须基于本轮孩子的具体表现,不要泛泛而谈。')
-  }
-  if (opts.includeTopicKeyHint ?? true) {
-    lines.push('【<topic_key> 标签】当本轮要出 / 画的物品恰好命中今日 plan 中的某个主题(apple / 苹果 / 基础加法 等),用 <topic_key>topic.key</topic_key> 包裹关键词——这会优先命中备课老师 7 天内预生成的图,省孩子等待。')
   }
   if ((opts.dailyStarQuota ?? 0) > 0) {
     lines.push(`【今日星星额度】今天这门课最多可以拿 ${opts.dailyStarQuota} 颗星,额度还没用完、孩子也没说要走,就继续换着花样教,不要提前收尾或让孩子明天再来。`)

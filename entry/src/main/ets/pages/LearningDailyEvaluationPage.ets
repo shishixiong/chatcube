@@ -15,7 +15,7 @@ import {
   TeachingStyleAdjustmentStatus,
   EVALUATION_TRIGGER_HOUR
 } from '../models/TeachingReflectionModels'
-import { formatLocalYMD } from '../models/LessonPlanModels'
+import { formatLocalYMD } from '../utils/DateFormatUtils'
 import { ServiceRegistry } from '../services/ServiceRegistry'
 import {
   todayYMD,

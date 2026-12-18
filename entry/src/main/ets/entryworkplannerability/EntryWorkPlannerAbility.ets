@@ -6,7 +6,7 @@
  * 触发流程:
  * 1. WorkSchedulerExtensionAbility.onWorkStart 被系统唤醒
  * 2. 调 EvaluationService.triggerEvaluationForToday(false, 'workScheduler')
- * 3. EvaluationService 内部 pipeline: 周级趋势 → 调 LLM → 写 tsa → 同步触发备课
+ * 3. EvaluationService 内部 pipeline: 周级趋势 → 调 LLM → 写 tsa
  *
  * 失败容忍: WorkScheduler 不可用时 (模拟器), EvaluationService.startIntervalCheck
  * 走 setInterval 降级 (每分钟一次, 21:00~21:30 之间检测 + 去重)
@@ -28,7 +28,7 @@ export default class EntryWorkPlannerAbility extends WorkSchedulerExtensionAbili
   async onWorkStart(workInfo: workScheduler.WorkInfo): Promise<void> {
     hilog.info(DOMAIN, TAG, `onWorkStart triggered. workId=${workInfo.workId}`)
     try {
-      // 触发评估 → 内部会同步触发备课
+      // 触发评估
       await getEvaluationService().triggerEvaluationForToday(false, 'workScheduler')
     } catch (e) {
       hilog.error(DOMAIN, TAG, `triggerEvaluationForToday failed: ${JSON.stringify(e)}`)

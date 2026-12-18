@@ -68,6 +68,25 @@ export function isSameDay(timestamp1: number, timestamp2: number): boolean {
 }
 
 /**
+ * 把本地 Date 转 'YYYY-MM-DD' 字符串（本地时区）
+ * （自 LessonPlanModels 迁出：备课计划下线后本函数仍被评估/周趋势等模块使用）
+ */
+export function formatLocalYMD(date: Date): string {
+  const y = date.getFullYear()
+  const m = String(date.getMonth() + 1).padStart(2, '0')
+  const d = String(date.getDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
+}
+
+/** 'YYYYMMDD'（无分隔符）纯数字日期串（本地时区） */
+export function formatLocalYMDCompact(date: Date): string {
+  const y = date.getFullYear()
+  const m = String(date.getMonth() + 1).padStart(2, '0')
+  const d = String(date.getDate()).padStart(2, '0')
+  return `${y}${m}${d}`
+}
+
+/**
  * 取指定年月初的 00:00:00 时间戳 (本地时区)
  * @param year 年份 (e.g., 2026)
  * @param month 月份, 1-12 (13 自动回卷到次年 1 月)

@@ -5158,9 +5158,6 @@ struct Index {
       onOpenLearningProfile: (): void => {
         this.openSettingsDestination(SettingsRouteName.LEARNING_PROFILE)
       },
-      onOpenLearningTomorrowPlan: (): void => {
-        this.openSettingsDestination(SettingsRouteName.LEARNING_TOMORROW_PLAN)
-      },
       onOpenLearningEnglishImages: (): void => {
         this.openSettingsDestination(SettingsRouteName.LEARNING_ENGLISH_IMAGES)
       },

@@ -15,7 +15,6 @@ import { Assistant, DEFAULT_ASSISTANT_ID, createDefaultAssistant, createKidsSubj
 import { GeneratedMedia } from '../models/ImageGenerationModels'
 import { StarEventInsert, StarEventRow } from '../models/StarEventModels'
 import { GiftItem, GiftRedemptionRow, BUILTIN_GIFTS, builtinGiftId, GIFT_STATUS_PICKED } from '../models/GiftModels'
-import { DailyLessonPlanRow, PreparedMediaRow, PlannerStats } from '../models/LessonPlanModels'
 import { TeachingStyleAdjustmentRow, WeeklyTrendRow } from '../models/TeachingReflectionModels'
 import { ImageIndexRow } from '../models/ImageIndexModels'
 import { LearningItem, LedgerEventInsert, RepeatStat } from '../models/LearningLedgerModels'
@@ -102,6 +101,28 @@ interface ImageIndexMigrationResult {
 
 /** image_index 迁移的空结果常量（避免多处重复内联对象字面量触发 10605038）。 */
 const EMPTY_MIGRATION_RESULT: ImageIndexMigrationResult = { source: 0, quiz: 0, deleted: false }
+
+/** 老 prepared_media 表的一行（仅 runImageIndexMigration 读取兼容用，原 PreparedMediaRow 已随备课计划下线删除）。 */
+interface LegacyPreparedRow {
+  id: string
+  planId: string
+  topicKey: string
+  prompt: string
+  revisedPrompt: string
+  providerId: string
+  providerName: string
+  modelId: string
+  modelName: string
+  filePath: string
+  mimeType: string
+  aspectRatio: string
+  status: string
+  errorMessage: string
+  consumedCount: number
+  lastConsumedAt: number
+  createdAt: number
+  expiresAt: number
+}
 
 // 表名常量
 export class TableNames {
@@ -4733,374 +4754,13 @@ export class DatabaseService {
     return items
   }
 
-  // ==================== 每日教学计划 CRUD ====================
-
-  /** 插入或更新今日教学计划（按 plan_date 唯一索引去重） */
-  async upsertDailyLessonPlan(row: DailyLessonPlanRow): Promise<boolean> {
-    if (this.rdbStore === null) {
-      return false
-    }
-    try {
-      const valueBucket: relationalStore.ValuesBucket = {
-        id: row.id,
-        plan_date: row.planDate,
-        plan_json: row.planJson,
-        plan_version: row.planVersion,
-        status: row.status,
-        error_message: row.errorMessage,
-        planner_provider_id: row.plannerProviderId,
-        planner_model_id: row.plannerModelId,
-        planner_model_name: row.plannerModelName,
-        session_ids_json: row.sessionIdsJson,
-        message_count: row.messageCount,
-        created_at: row.createdAt,
-        updated_at: row.updatedAt,
-        completed_at: row.completedAt
-      }
-      const predicates = new relationalStore.RdbPredicates(TableNames.DAILY_LESSON_PLANS)
-      predicates.equalTo('id', row.id)
-      const updated = await this.rdbStore.update(valueBucket, predicates)
-      if (updated === 0) {
-        await this.rdbStore.insert(TableNames.DAILY_LESSON_PLANS, valueBucket)
-      }
-      return true
-    } catch (error) {
-      console.error('DatabaseService', `Failed to upsert daily lesson plan: ${JSON.stringify(error)}`)
-      return false
-    }
-  }
-
-  /** 按 plan_date 查找教学计划 */
-  async getDailyLessonPlanByDate(planDate: string): Promise<DailyLessonPlanRow | null> {
-    if (this.rdbStore === null) {
-      return null
-    }
-    try {
-      const predicates = new relationalStore.RdbPredicates(TableNames.DAILY_LESSON_PLANS)
-      predicates.equalTo('plan_date', planDate)
-      const resultSet = await this.rdbStore.query(predicates)
-      try {
-        if (resultSet.goToFirstRow()) {
-          return this.buildDailyLessonPlanRowFromResultSet(resultSet)
-        }
-      } finally {
-        resultSet.close()
-      }
-    } catch (error) {
-      console.error('DatabaseService', `Failed to get daily lesson plan by date: ${JSON.stringify(error)}`)
-    }
-    return null
-  }
-
-  /** 按 plan_date 查找最近 N 天的教学计划（按日期倒序） */
-  async getRecentDailyLessonPlans(limit: number): Promise<DailyLessonPlanRow[]> {
-    const result: DailyLessonPlanRow[] = []
-    if (this.rdbStore === null) {
-      return result
-    }
-    const safeLimit = limit > 0 ? limit : 7
-    try {
-      const predicates = new relationalStore.RdbPredicates(TableNames.DAILY_LESSON_PLANS)
-      predicates.orderByDesc('plan_date')
-      predicates.limitAs(safeLimit)
-      const resultSet = await this.rdbStore.query(predicates)
-      try {
-        while (resultSet.goToNextRow()) {
-          result.push(this.buildDailyLessonPlanRowFromResultSet(resultSet))
-        }
-      } finally {
-        resultSet.close()
-      }
-    } catch (error) {
-      console.error('DatabaseService', `Failed to get recent daily lesson plans: ${JSON.stringify(error)}`)
-    }
-    return result
-  }
-
-  private buildDailyLessonPlanRowFromResultSet(rs: relationalStore.ResultSet): DailyLessonPlanRow {
-    const row = new DailyLessonPlanRow()
-    row.id = this.safeGetString(rs, 'id')
-    row.planDate = this.safeGetString(rs, 'plan_date')
-    row.planJson = this.safeGetString(rs, 'plan_json')
-    row.planVersion = this.safeGetLong(rs, 'plan_version', 1)
-    row.status = this.safeGetString(rs, 'status', 'pending')
-    row.errorMessage = this.safeGetString(rs, 'error_message')
-    row.plannerProviderId = this.safeGetString(rs, 'planner_provider_id')
-    row.plannerModelId = this.safeGetString(rs, 'planner_model_id')
-    row.plannerModelName = this.safeGetString(rs, 'planner_model_name')
-    row.sessionIdsJson = this.safeGetString(rs, 'session_ids_json', '[]')
-    row.messageCount = this.safeGetLong(rs, 'message_count', 0)
-    row.createdAt = this.safeGetLong(rs, 'created_at', 0)
-    row.updatedAt = this.safeGetLong(rs, 'updated_at', 0)
-    row.completedAt = this.safeGetLong(rs, 'completed_at', 0)
-    return row
-  }
-
-  // ==================== 预生成图片 CRUD ====================
-
-  /** 插入或更新预生成图片行 */
-  async upsertPreparedMedia(row: PreparedMediaRow): Promise<boolean> {
-    if (this.rdbStore === null) {
-      return false
-    }
-    try {
-      const valueBucket: relationalStore.ValuesBucket = {
-        id: row.id,
-        plan_id: row.planId,
-        topic_key: row.topicKey,
-        topic_module: row.topicModule,
-        prompt: row.prompt,
-        revised_prompt: row.revisedPrompt,
-        provider_id: row.providerId,
-        provider_name: row.providerName,
-        model_id: row.modelId,
-        model_name: row.modelName,
-        file_path: row.filePath,
-        mime_type: row.mimeType,
-        aspect_ratio: row.aspectRatio,
-        status: row.status,
-        error_message: row.errorMessage,
-        consumed_count: row.consumedCount,
-        last_consumed_at: row.lastConsumedAt,
-        created_at: row.createdAt,
-        expires_at: row.expiresAt
-      }
-      const predicates = new relationalStore.RdbPredicates(TableNames.PREPARED_MEDIA)
-      predicates.equalTo('id', row.id)
-      const updated = await this.rdbStore.update(valueBucket, predicates)
-      if (updated === 0) {
-        await this.rdbStore.insert(TableNames.PREPARED_MEDIA, valueBucket)
-      }
-      return true
-    } catch (error) {
-      console.error('DatabaseService', `Failed to upsert prepared media: ${JSON.stringify(error)}`)
-      return false
-    }
-  }
-
-  /** 按 topicKey 查找最近一张未过期的 ready 预生成图 */
-  async findReadyPreparedMediaByTopicKey(topicKey: string, nowMs: number): Promise<PreparedMediaRow | null> {
-    if (this.rdbStore === null || topicKey === '') {
-      return null
-    }
-    try {
-      const predicates = new relationalStore.RdbPredicates(TableNames.PREPARED_MEDIA)
-      predicates.equalTo('topic_key', topicKey)
-      predicates.equalTo('status', 'ready')
-      predicates.greaterThan('expires_at', nowMs)
-      predicates.orderByDesc('created_at')
-      predicates.limitAs(1)
-      const resultSet = await this.rdbStore.query(predicates)
-      try {
-        if (resultSet.goToFirstRow()) {
-          return this.buildPreparedMediaRowFromResultSet(resultSet)
-        }
-      } finally {
-        resultSet.close()
-      }
-    } catch (error) {
-      console.error('DatabaseService', `Failed to find prepared media by topic key: ${JSON.stringify(error)}`)
-    }
-    return null
-  }
-
-  /** 命中一次预生成图：递增 consumed_count + 更新 last_consumed_at */
-  async markPreparedMediaConsumed(id: string, nowMs: number): Promise<void> {
-    if (this.rdbStore === null || id === '') {
-      return
-    }
-    try {
-      const predicates = new relationalStore.RdbPredicates(TableNames.PREPARED_MEDIA)
-      predicates.equalTo('id', id)
-      const current = await this.findPreparedMediaById(id)
-      const nextCount = (current?.consumedCount ?? 0) + 1
-      const valueBucket: relationalStore.ValuesBucket = {
-        consumed_count: nextCount,
-        last_consumed_at: nowMs
-      }
-      await this.rdbStore.update(valueBucket, predicates)
-    } catch (error) {
-      console.error('DatabaseService', `Failed to mark prepared media consumed: ${JSON.stringify(error)}`)
-    }
-  }
-
-  private async findPreparedMediaById(id: string): Promise<PreparedMediaRow | null> {
-    if (this.rdbStore === null) {
-      return null
-    }
-    try {
-      const predicates = new relationalStore.RdbPredicates(TableNames.PREPARED_MEDIA)
-      predicates.equalTo('id', id)
-      const resultSet = await this.rdbStore.query(predicates)
-      try {
-        if (resultSet.goToFirstRow()) {
-          return this.buildPreparedMediaRowFromResultSet(resultSet)
-        }
-      } finally {
-        resultSet.close()
-      }
-    } catch (_e) {
-      return null
-    }
-    return null
-  }
-
-  /** 删除某 plan 关联的全部 prepared_media（级联清理） */
-  async deletePreparedMediaByPlanId(planId: string): Promise<number> {
-    if (this.rdbStore === null || planId === '') {
-      return 0
-    }
-    try {
-      const predicates = new relationalStore.RdbPredicates(TableNames.PREPARED_MEDIA)
-      predicates.equalTo('plan_id', planId)
-      return await this.rdbStore.delete(predicates)
-    } catch (error) {
-      console.error('DatabaseService', `Failed to delete prepared media by plan id: ${JSON.stringify(error)}`)
-      return 0
-    }
-  }
-
-  /** 列出已过期的预生成图（按 expires_at < nowMs），调用方可先删文件再调 deleteExpiredPreparedMedia 删行 */
-  async listExpiredPreparedMedia(nowMs: number): Promise<PreparedMediaRow[]> {
-    const result: PreparedMediaRow[] = []
-    if (this.rdbStore === null) {
-      return result
-    }
-    try {
-      const predicates = new relationalStore.RdbPredicates(TableNames.PREPARED_MEDIA)
-      predicates.lessThan('expires_at', nowMs)
-      const resultSet = await this.rdbStore.query(predicates)
-      try {
-        while (resultSet.goToNextRow()) {
-          result.push(this.buildPreparedMediaRowFromResultSet(resultSet))
-        }
-      } finally {
-        resultSet.close()
-      }
-    } catch (error) {
-      console.error('DatabaseService', `Failed to list expired prepared media: ${JSON.stringify(error)}`)
-    }
-    return result
-  }
-
-  /** 删除已过期的预生成图（按 expires_at < nowMs） */
-  async deleteExpiredPreparedMedia(nowMs: number): Promise<number> {
-    if (this.rdbStore === null) {
-      return 0
-    }
-    try {
-      const predicates = new relationalStore.RdbPredicates(TableNames.PREPARED_MEDIA)
-      predicates.lessThan('expires_at', nowMs)
-      return await this.rdbStore.delete(predicates)
-    } catch (error) {
-      console.error('DatabaseService', `Failed to delete expired prepared media: ${JSON.stringify(error)}`)
-      return 0
-    }
-  }
-
   /**
-   * 备课老师运行时统计：plan 总数、明日 plan 状态、预生成图数量/命中次数/命中率、最近成功时间。
-   * - preparedCount: status='ready' AND expires_at>nowMs
-   * - consumedCount: 上述范围内的 sum(consumed_count)
-   * - hitRate: consumedCount / max(preparedCount, 1)
-   *
-   * 单次调用 4 个独立查询（沿用 RdbPredicates，无聚合 SQL），全部 best-effort。
+   * 按 topic_module 列出所有就绪且未过期的老 prepared_media 行（按 created_at DESC）。
+   * 仅 LearningEnglishImagesPage 历史兼容读取用；备课计划已下线，不再写入新行。
    */
-  async getPlannerStats(nowMs: number, tomorrowYMD: string): Promise<PlannerStats> {
-    const stats = new PlannerStats()
-    if (this.rdbStore === null) {
-      return stats
-    }
-    try {
-      // 1) totalPlans: COUNT(*) from daily_lesson_plans
-      const allPlansPred = new relationalStore.RdbPredicates(TableNames.DAILY_LESSON_PLANS)
-      const allPlansRs = await this.rdbStore.query(allPlansPred, ['id'])
-      try {
-        let count = 0
-        while (allPlansRs.goToNextRow()) {
-          count += 1
-        }
-        stats.totalPlans = count
-      } finally {
-        allPlansRs.close()
-      }
-
-      // 2) todayPlanStatus: 明日 plan row
-      const todayRow = await this.getDailyLessonPlanByDate(tomorrowYMD)
-      stats.todayPlanStatus = todayRow === null ? 'none' : todayRow.status
-
-      // 3) preparedCount: status='ready' AND expires_at>nowMs
-      const readyPred = new relationalStore.RdbPredicates(TableNames.PREPARED_MEDIA)
-      readyPred.equalTo('status', 'ready')
-      readyPred.greaterThan('expires_at', nowMs)
-      const readyRs = await this.rdbStore.query(readyPred, ['consumed_count'])
-      let totalConsumed = 0
-      try {
-        let readyCount = 0
-        while (readyRs.goToNextRow()) {
-          readyCount += 1
-          totalConsumed += this.safeGetLong(readyRs, 'consumed_count', 0)
-        }
-        stats.preparedCount = readyCount
-        stats.consumedCount = totalConsumed
-      } finally {
-        readyRs.close()
-      }
-
-      // 4) lastPlanAt: MAX(completed_at) WHERE status='done'
-      const donePred = new relationalStore.RdbPredicates(TableNames.DAILY_LESSON_PLANS)
-      donePred.equalTo('status', 'done')
-      const doneRs = await this.rdbStore.query(donePred, ['completed_at'])
-      try {
-        let maxCompleted = 0
-        while (doneRs.goToNextRow()) {
-          const ts = this.safeGetLong(doneRs, 'completed_at', 0)
-          if (ts > maxCompleted) {
-            maxCompleted = ts
-          }
-        }
-        stats.lastPlanAt = maxCompleted
-      } finally {
-        doneRs.close()
-      }
-
-      // 5) hitRate
-      stats.hitRate = stats.preparedCount > 0
-        ? stats.consumedCount / stats.preparedCount
-        : 0
-    } catch (error) {
-      console.error('DatabaseService', `getPlannerStats failed: ${JSON.stringify(error)}`)
-    }
-    return stats
-  }
-
-  /** 列出某 plan 的全部预生成图（含 failed） */
-  async listPreparedMediaByPlanId(planId: string): Promise<PreparedMediaRow[]> {
-    const result: PreparedMediaRow[] = []
-    if (this.rdbStore === null || planId === '') {
-      return result
-    }
-    try {
-      const predicates = new relationalStore.RdbPredicates(TableNames.PREPARED_MEDIA)
-      predicates.equalTo('plan_id', planId)
-      const resultSet = await this.rdbStore.query(predicates)
-      try {
-        while (resultSet.goToNextRow()) {
-          result.push(this.buildPreparedMediaRowFromResultSet(resultSet))
-        }
-      } finally {
-        resultSet.close()
-      }
-    } catch (error) {
-      console.error('DatabaseService', `Failed to list prepared media by plan id: ${JSON.stringify(error)}`)
-    }
-    return result
-  }
-
-  /** 按 topic_module 列出所有就绪且未过期的预生成图（按 created_at DESC） */
   async listReadyPreparedMediaByModule(topicModule: string, limit: number,
-    nowMs: number): Promise<PreparedMediaRow[]> {
-    const result: PreparedMediaRow[] = []
+    nowMs: number): Promise<LegacyPreparedRow[]> {
+    const result: LegacyPreparedRow[] = []
     if (this.rdbStore === null || topicModule === '' || limit <= 0) {
       return result
     }
@@ -5115,7 +4775,7 @@ export class DatabaseService {
       const resultSet = await this.rdbStore.query(predicates)
       try {
         while (resultSet.goToNextRow()) {
-          result.push(this.buildPreparedMediaRowFromResultSet(resultSet))
+          result.push(this.legacyPreparedRowFromResultSet(resultSet))
         }
       } finally {
         resultSet.close()
@@ -5126,27 +4786,27 @@ export class DatabaseService {
     return result
   }
 
-  private buildPreparedMediaRowFromResultSet(rs: relationalStore.ResultSet): PreparedMediaRow {
-    const row = new PreparedMediaRow()
-    row.id = this.safeGetString(rs, 'id')
-    row.planId = this.safeGetString(rs, 'plan_id')
-    row.topicKey = this.safeGetString(rs, 'topic_key')
-    row.topicModule = this.safeGetString(rs, 'topic_module')
-    row.prompt = this.safeGetString(rs, 'prompt')
-    row.revisedPrompt = this.safeGetString(rs, 'revised_prompt')
-    row.providerId = this.safeGetString(rs, 'provider_id')
-    row.providerName = this.safeGetString(rs, 'provider_name')
-    row.modelId = this.safeGetString(rs, 'model_id')
-    row.modelName = this.safeGetString(rs, 'model_name')
-    row.filePath = this.safeGetString(rs, 'file_path')
-    row.mimeType = this.safeGetString(rs, 'mime_type', 'image/png')
-    row.aspectRatio = this.safeGetString(rs, 'aspect_ratio', 'square')
-    row.status = this.safeGetString(rs, 'status', 'ready')
-    row.errorMessage = this.safeGetString(rs, 'error_message')
-    row.consumedCount = this.safeGetLong(rs, 'consumed_count', 0)
-    row.lastConsumedAt = this.safeGetLong(rs, 'last_consumed_at', 0)
-    row.createdAt = this.safeGetLong(rs, 'created_at', 0)
-    row.expiresAt = this.safeGetLong(rs, 'expires_at', 0)
+  private legacyPreparedRowFromResultSet(rs: relationalStore.ResultSet): LegacyPreparedRow {
+    const row: LegacyPreparedRow = {
+      id: this.safeGetString(rs, 'id'),
+      planId: this.safeGetString(rs, 'plan_id'),
+      topicKey: this.safeGetString(rs, 'topic_key'),
+      prompt: this.safeGetString(rs, 'prompt'),
+      revisedPrompt: this.safeGetString(rs, 'revised_prompt'),
+      providerId: this.safeGetString(rs, 'provider_id'),
+      providerName: this.safeGetString(rs, 'provider_name'),
+      modelId: this.safeGetString(rs, 'model_id'),
+      modelName: this.safeGetString(rs, 'model_name'),
+      filePath: this.safeGetString(rs, 'file_path'),
+      mimeType: this.safeGetString(rs, 'mime_type', 'image/png'),
+      aspectRatio: this.safeGetString(rs, 'aspect_ratio', 'square'),
+      status: this.safeGetString(rs, 'status', 'ready'),
+      errorMessage: this.safeGetString(rs, 'error_message'),
+      consumedCount: this.safeGetLong(rs, 'consumed_count', 0),
+      lastConsumedAt: this.safeGetLong(rs, 'last_consumed_at', 0),
+      createdAt: this.safeGetLong(rs, 'created_at', 0),
+      expiresAt: this.safeGetLong(rs, 'expires_at', 0)
+    }
     return row
   }
 
@@ -5617,13 +5277,34 @@ export class DatabaseService {
 
     // 1) prepared_media → image_index (source='lesson_plan', key=topic_key)
     try {
-      const preparedRows: PreparedMediaRow[] = []
+      // 老的 prepared_media 行: 直接按列读取 (原 PreparedMediaRow 类型已随备课计划下线删除)
+      const preparedRows: LegacyPreparedRow[] = []
       const predA = new relationalStore.RdbPredicates(TableNames.PREPARED_MEDIA)
       predA.orderByDesc('created_at')
       const rsA = await this.rdbStore.query(predA)
       try {
         while (rsA.goToNextRow()) {
-          preparedRows.push(this.buildPreparedMediaRowFromResultSet(rsA))
+          const r: LegacyPreparedRow = {
+            id: this.safeGetString(rsA, 'id'),
+            planId: this.safeGetString(rsA, 'plan_id'),
+            topicKey: this.safeGetString(rsA, 'topic_key'),
+            prompt: this.safeGetString(rsA, 'prompt'),
+            revisedPrompt: this.safeGetString(rsA, 'revised_prompt'),
+            providerId: this.safeGetString(rsA, 'provider_id'),
+            providerName: this.safeGetString(rsA, 'provider_name'),
+            modelId: this.safeGetString(rsA, 'model_id'),
+            modelName: this.safeGetString(rsA, 'model_name'),
+            filePath: this.safeGetString(rsA, 'file_path'),
+            mimeType: this.safeGetString(rsA, 'mime_type', 'image/png'),
+            aspectRatio: this.safeGetString(rsA, 'aspect_ratio', 'square'),
+            status: this.safeGetString(rsA, 'status', 'ready'),
+            errorMessage: this.safeGetString(rsA, 'error_message'),
+            consumedCount: this.safeGetLong(rsA, 'consumed_count', 0),
+            lastConsumedAt: this.safeGetLong(rsA, 'last_consumed_at', 0),
+            createdAt: this.safeGetLong(rsA, 'created_at', 0),
+            expiresAt: this.safeGetLong(rsA, 'expires_at', 0)
+          }
+          preparedRows.push(r)
         }
       } finally {
         rsA.close()

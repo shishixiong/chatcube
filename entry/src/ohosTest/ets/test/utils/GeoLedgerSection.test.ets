@@ -1,5 +1,5 @@
 import { describe, it, expect } from '@ohos/hypium'
-import { renderGeoLedgerSection } from '../../../../main/ets/utils/LessonPlanPromptUtils'
+import { renderGeoLedgerSection } from '../../../../main/ets/utils/LedgerPromptUtils'
 import { LedgerSummary, DueReviewHint, createEmptyLedgerSummary } from '../../../../main/ets/models/LearningLedgerModels'
 
 function sampleGeoSummary(): LedgerSummary {

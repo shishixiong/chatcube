@@ -16,7 +16,6 @@ export enum SettingsRouteName {
   WEBDAV_SYNC = 'WebDAVSyncPage',
   USAGE_STATS = 'UsageStatsPage',
   LEARNING_PROFILE = 'LearningProfilePage',
-  LEARNING_TOMORROW_PLAN = 'LearningTomorrowPlanPage',
   LEARNING_ENGLISH_IMAGES = 'LearningEnglishImagesPage',
   LEARNING_WORD_LIBRARY = 'LearningWordLibraryPage',
   CARTOON_LIBRARY = 'CartoonLibraryPage',

@@ -13,7 +13,7 @@
 /**
  * 图片索引的来源。
  *
- * - LESSON_PLAN: 备课老师预生成的图（7 天 TTL，写入 prepared_media 风格的 row）
+ * - LESSON_PLAN: 历史遗留的备课预生成图（备课计划已下线，不再写入新行）
  * - ENGLISH_QUIZ: 英语题出题时生成的图（永不过期，写入 EnglishQuizImageIndex 风格的 row）
  * - PICTURE_TALK: 看图说话场景图（永不过期，按字面 prompt 键复用）
  */
@@ -32,7 +32,7 @@ export enum ImageSource {
  * - id: 行主键。由 ImageIndexService.generateId 生成：
  *   - lesson_plan → `pm_<safeKey>`（safeKey = key 中非字母数字字符替换为 `_` 后截断 60 字符）
  *   - english_quiz → `eq_<createdAtMs>_<safeKey>`
- * - source: 'lesson_plan' | 'english_quiz'，与 ImageSource 枚举一一对应。
+ * - source: 'lesson_plan' | 'english_quiz' | 'picture_talk'，与 ImageSource 枚举一一对应。
  * - key: 业务 key。lesson_plan 是 topicKey（如 `vocab.apple`），english_quiz 是 `w:<word>` / `s:<sentence>`。
  * - filePath: 沙盒里的图片绝对路径。
  * - prompt: 生图时使用的原始 prompt。
@@ -47,7 +47,7 @@ export enum ImageSource {
  * - lastConsumedAt: 上次消费时间戳。
  * - createdAt: 行创建时间。
  * - expiresAt: 过期时间戳；0 = 永不过期。
- * - planId: 仅 source='lesson_plan' 时有值；FK CASCADE 引用 daily_lesson_plans.id。
+ * - planId: 仅历史版 source='lesson_plan' 时有值。
  */
 export class ImageIndexRow {
   id: string = ''

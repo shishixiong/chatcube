@@ -4,7 +4,7 @@
  * 单例, 与 ImageIndexService 同构: 薄服务层 + CRUD 全在 DatabaseService。
  * 铁律: 任何失败都静默降级 (record/check 失败 → 放行/忽略), 绝不阻断出题与教学。
  *
- * 写入: recordServed (出题曝光) / recordAnswer (作答→掌握度) / upsertPlanItems (计划种子)
+ * 写入: recordServed (出题曝光) / recordAnswered (作答→掌握度)
  * 读取: buildSummary (三名单+高频, 60s 缓存) / checkRepeat (门禁探针) / getTopRepeated / getMasteredCount
  * 会话内环形缓冲: 每 session 最近 20 条 {itemKey, mode}, 供 SESSION_GAP_ITEMS=5 间隔判定 (内存, 随进程销毁)
  */
@@ -14,7 +14,6 @@ import {
   LearningItem,
   LedgerAnswerItem,
   LedgerEventInsert,
-  LedgerItemSeed,
   LedgerRecord,
   LedgerSummary,
   DueReviewHint,
@@ -217,38 +216,6 @@ export class LearningLedgerService {
         break
       default:
         break
-    }
-  }
-
-  /** 计划侧种子 (spec §6.1): 只建缺失行 (source=plan), 不改已有行的掌握度/曝光 */
-  async upsertPlanItems(items: LedgerItemSeed[], now: number): Promise<void> {
-    try {
-      for (let i = 0; i < items.length; i++) {
-        const seed = items[i]
-        const key = normalizeItemKey(seed.subject, seed.itemType, seed.display)
-        if (key === '') {
-          continue
-        }
-        const existing = await this.databaseService.findLearningItemByKey(key)
-        if (existing !== null) {
-          continue
-        }
-        const item = new LearningItem()
-        item.itemKey = key
-        item.subject = seed.subject
-        item.itemType = seed.itemType
-        item.display = seed.display
-        item.skillKey = seed.skillKey
-        item.firstTaughtAt = now
-        item.lastSeenAt = now
-        item.source = 'plan'
-        item.createdAt = now
-        item.updatedAt = now
-        await this.databaseService.insertLearningItem(item)
-        this.invalidateSummaryCache(seed.subject)
-      }
-    } catch (error) {
-      hilog.warn(DOMAIN, TAG, `upsertPlanItems failed (ignored): ${String(error)}`)
     }
   }
 

@@ -111,11 +111,6 @@
       "buildFunction": "LearningWordLibraryPageBuilder"
     },
     {
-      "name": "LearningTomorrowPlanPage",
-      "pageSourceFile": "src/main/ets/pages/LearningTomorrowPlanPage.ets",
-      "buildFunction": "LearningTomorrowPlanPageBuilder"
-    },
-    {
       "name": "LearningEnglishImagesPage",
       "pageSourceFile": "src/main/ets/pages/LearningEnglishImagesPage.ets",
       "buildFunction": "LearningEnglishImagesPageBuilder"

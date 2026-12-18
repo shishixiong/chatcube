@@ -4,7 +4,6 @@
  * 责任：
  * - 评估老师（EvaluationService）写 saveAdjustment
  * - 主 agent（ChatViewModel）读 getCurrentAdjustment + renderForPrompt 拼到 systemPrompt
- * - 备课老师（LessonPlanningService）读 toSummary 作为 userInput.currentStyleAdjustment
  *
  * 数据流：
  *   EvaluationService 产出 TeachingStyleAdjustment → upsertTeachingStyleAdjustment
@@ -13,7 +12,7 @@
  */
 
 import { Context } from '@kit.AbilityKit'
-import { formatLocalYMD } from '../models/LessonPlanModels'
+import { formatLocalYMD } from '../utils/DateFormatUtils'
 import {
   TeachingStyleAdjustment,
   TeachingStyleAdjustmentRow,

@@ -25,18 +25,13 @@ import { DEFAULT_ASSISTANT_ID, KIDS_GAMES_ASSISTANT_ID } from '../models/Assista
 import { getCartoonLibraryService } from '../services/CartoonLibraryService'
 import { getCartoonWatchService } from '../services/CartoonWatchService'
 import { renderCartoonCatalogSection } from '../utils/CartoonPromptUtils'
-import { getLessonPlanningService } from '../services/LessonPlanningService'
 import { getLearningLedgerService } from '../services/LearningLedgerService'
 import { LEDGER_SUBJECT_GEO } from '../models/LearningLedgerModels'
 import { getTeachingStyleAdjustmentService } from '../services/TeachingStyleAdjustmentService'
 import {
-  renderDailyPlanSection,
-  renderDailyPlanSectionForSubject,
-  renderYesterdaySummarySection,
   renderVocabLedgerSection,
   renderGeoLedgerSection
-} from '../utils/LessonPlanPromptUtils'
-import { planSubjectForAssistant, PlanSubject } from '../utils/LessonPlanSubjectUtils'
+} from '../utils/LedgerPromptUtils'
 import { ChatMessage, ChatSession, MessageRole, ProviderType, ApiStyle, MessageAttachment, AttachmentType, ReasoningLevel, ToolDefinition, ToolCall, ToolResult, SearchReference, OpenAITransport, ToolSourceType, ToolPermissionLevel } from '../models/ChatModels'
 import { AIGeneratedImageFileResult, AIGeneratedImageFileSink } from '../models/AIGeneratedImageFileModels'
 import { WebSearchResult, SearchResult } from '../services/WebSearchService'
@@ -325,13 +320,9 @@ export class ChatViewModel {
       }
 	    const basePrompt = this.assistantService.combineSystemPrompts(globalPrompt, assistantConfig.systemPrompt)
 	    const withExtra = this.assistantService.combineSystemPrompts(basePrompt, extraPrompt)
-	    // 动态教学计划注入：小星老师拿全量教学段; 学科老师只拿本学科计划段 (2026-10-01 学科拆分)
+	    // 动态教学段注入：小星老师拿教学风格 + 词汇/地理台账; 学科老师不注入计划段
 	    if (assistantConfig.assistantId !== DEFAULT_ASSISTANT_ID) {
 	      let composed = withExtra
-	      const subject = planSubjectForAssistant(assistantConfig.assistantId)
-	      if (subject !== null) {
-	        composed = await this.injectSubjectPlanSection(composed, subject)
-	      }
 	      // 小星游戏老师：注入本地动画片库 + 实时剩余额度（2026-11-10）
 	      if (assistantConfig.assistantId === KIDS_GAMES_ASSISTANT_ID) {
 	        composed = await this.injectCartoonCatalogSection(composed)
@@ -344,29 +335,6 @@ export class ChatViewModel {
 	    }
 	    return await this.injectTeachingSections(withExtra, greetingHint)
 	  }
-
-  /**
-   * 把"本学科今日计划"段拼到学科老师 system prompt (spec 2026-10-01 §7)。
-   * 计划拉取/渲染失败时静默降级返回原 prompt, 不阻塞对话 (与 injectTeachingSections 同款容错)。
-   */
-  private async injectSubjectPlanSection(basePrompt: string, subject: PlanSubject): Promise<string> {
-    try {
-      const today = await getLessonPlanningService().getTodayPlan()
-      if (today === null) {
-        return basePrompt
-      }
-      const planDate = today.plan.planDate
-      const weekday = this.weekdayLabel(planDate)
-      const section = renderDailyPlanSectionForSubject(today.plan, planDate, weekday, subject)
-      if (section === '') {
-        return basePrompt
-      }
-      return this.assistantService.combineSystemPrompts(basePrompt, section)
-    } catch (error) {
-      console.error('ChatViewModel', `injectSubjectPlanSection failed: ${(error as Error)?.message ?? String(error)}`)
-      return basePrompt
-    }
-  }
 
   /**
    * 小星游戏老师：把「本地动画片库 + 实时剩余额度」段拼到 system prompt 末尾。
@@ -388,13 +356,15 @@ export class ChatViewModel {
   }
 
 	    /**
-   * 把"昨日小结" + "教学风格调整" + "今日教学目标"三段拼到小星老师 system prompt 末尾。
+   * 把"教学风格调整" + 词汇台账 + 地理台账拼到小星老师 system prompt 末尾。
    *
-   * 注入顺序（meta-level 先行 → content-level 跟随）:
-   *   1. 昨日小结 (renderYesterdaySummarySection)
-   *   2. 教学风格调整 (TeachingStyleAdjustmentService.renderForPrompt)
-   *   3. 今日教学目标 (renderDailyPlanSection)
-   *   3.5 词汇台账 (renderVocabLedgerSection)
+   * 说明: 备课计划已下线，不再注入「昨日小结」「今日教学目标」两段；
+   * 老师的出题依据由 child_profile + 词汇/地理台账 + 风格调整提供。
+   *
+   * 注入顺序:
+   *   1. 教学风格调整 (TeachingStyleAdjustmentService.renderForPrompt)
+   *   2. 词汇台账 (renderVocabLedgerSection)
+   *   3. 地理台账 (renderGeoLedgerSection)
    *   4. greetingHint (主动招呼元指令, 末尾最高优先级)
    *
    * - 任一段缺失时静默降级,不报错
@@ -402,23 +372,11 @@ export class ChatViewModel {
    */
   private async injectTeachingSections(basePrompt: string, greetingHint: string = ''): Promise<string> {
     try {
-      const planner = getLessonPlanningService()
-      const today = await planner.getTodayPlan()
-      const yesterday = await planner.getYesterdaySummary()
       const styleService = getTeachingStyleAdjustmentService()
       const styleAdj = await styleService.getCurrentAdjustment()
       let composed = basePrompt
 
-      // 1. 昨日小结
-      if (yesterday !== null) {
-        const planDate = yesterday.plan.planDate
-        const section = renderYesterdaySummarySection(yesterday.plan, planDate)
-        if (section !== '') {
-          composed = this.assistantService.combineSystemPrompts(composed, section)
-        }
-      }
-
-      // 2. 教学风格调整 (meta-level)
+      // 1. 教学风格调整 (meta-level)
       if (styleAdj !== null) {
         const section = styleService.renderForPrompt(styleAdj)
         if (section !== '') {
@@ -426,17 +384,7 @@ export class ChatViewModel {
         }
       }
 
-      // 3. 今日教学目标 (content-level)
-      if (today !== null) {
-        const planDate = today.plan.planDate
-        const weekday = this.weekdayLabel(planDate)
-        const section = renderDailyPlanSection(today.plan, planDate, weekday)
-        if (section !== '') {
-          composed = this.assistantService.combineSystemPrompts(composed, section)
-        }
-      }
-
-      // 3.5 词汇台账 (三名单, spec §8.1): 独立 try/catch——台账失败不拖垮整段教学注入
+      // 2. 词汇台账 (三名单, spec §8.1): 独立 try/catch——台账失败不拖垮整段教学注入
       try {
         const nowMs = Date.now()
         const ledgerEn = await getLearningLedgerService().buildSummary('en', nowMs)
@@ -466,32 +414,6 @@ export class ChatViewModel {
       return basePrompt
     }
   }
-	  /**
-	   * 把 'YYYY-MM-DD' 转成 "星期X" 标签
-	   */
-	  private weekdayLabel(ymd: string): string {
-	    if (ymd === '') {
-	      return ''
-	    }
-	    const parts = ymd.split('-')
-	    if (parts.length !== 3) {
-	      return ''
-	    }
-	    const year = parseInt(parts[0], 10)
-	    const month = parseInt(parts[1], 10) - 1
-	    const day = parseInt(parts[2], 10)
-	    if (isNaN(year) || isNaN(month) || isNaN(day)) {
-	      return ''
-	    }
-	    const d = new Date(year, month, day)
-	    const labels = ['日', '一', '二', '三', '四', '五', '六']
-	    const idx = d.getDay()
-	    if (idx < 0 || idx > 6) {
-	      return ''
-	    }
-	    return labels[idx]
-	  }
-
 	  private async getRequestTemperature(): Promise<number | undefined> {
 	    const assistantConfig = await this.getAssistantRuntimeConfig()
 	    if (assistantConfig.temperatureEnabled) {
@@ -2806,28 +2728,12 @@ ${limitedSearchContext}
         if (shouldAutoGenerateTitle) {
           this.generateSmartTitle(snapshotSession)
         }
-        // 备课老师：会话成功结束后通知一次（仅小星老师助手）
-        // 5min 静默 debounce 合并多次,失败/取消路径不会触发
-        this.notifyPlannerSessionEnd(snapshotSessionId, snapshotSession.assistantId)
       }
     } catch (persistError) {
       console.error('ChatViewModel', `Failed to persist AI message in finalizeAIMessage: ${JSON.stringify(persistError)}`)
     } finally {
       this.unregisterActiveRequest(requestId)
       onComplete()
-    }
-  }
-
-  /**
-   * 通知备课老师：会话成功结束。
-   * - 仅当 assistantId === DEFAULT_ASSISTANT_ID 时才触发
-   * - 失败/取消的会话不会进入 finalizeAIMessage 的成功路径,天然不触发
-   */
-  private notifyPlannerSessionEnd(sessionId: string, assistantId: string): void {
-    try {
-      getLessonPlanningService().notifySessionEnd(sessionId, assistantId)
-    } catch (error) {
-      console.error('ChatViewModel', `notifyPlannerSessionEnd failed: ${JSON.stringify(error)}`)
     }
   }
 

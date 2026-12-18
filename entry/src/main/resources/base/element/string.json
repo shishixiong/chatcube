@@ -3221,14 +3221,6 @@
       "value": "查看孩子的能力水平"
     },
     {
-      "name": "learning_tomorrow_plan_title",
-      "value": "今日计划"
-    },
-    {
-      "name": "learning_tomorrow_plan_desc",
-      "value": "今日学习计划 + 过去 7 天记录"
-    },
-    {
       "name": "learning_english_images_title",
       "value": "英语学习图片"
     },
@@ -3265,76 +3257,8 @@
       "value": "和小星老师多聊几次，画像就会逐步建立"
     },
     {
-      "name": "learning_plan_empty_title",
-      "value": "今日计划尚未生成"
-    },
-    {
-      "name": "learning_plan_empty_desc",
-      "value": "会话结束 5 分钟后自动触发备课，也可以点下方按钮立即生成"
-    },
-    {
-      "name": "learning_plan_refresh",
-      "value": "立即生成今日计划"
-    },
-    {
       "name": "learning_plan_generating",
       "value": "正在生成…"
-    },
-    {
-      "name": "learning_plan_generate_failed",
-      "value": "生成失败，点此重试"
-    },
-    {
-      "name": "learning_plan_recent_plans",
-      "value": "过去 7 天"
-    },
-    {
-      "name": "learning_plan_no_recent",
-      "value": "暂无历史计划"
-    },
-    {
-      "name": "learning_plan_status_done",
-      "value": "已生成"
-    },
-    {
-      "name": "learning_plan_status_pending",
-      "value": "待生成"
-    },
-    {
-      "name": "learning_plan_status_failed",
-      "value": "失败"
-    },
-    {
-      "name": "learning_plan_generated_at",
-      "value": "生成于 %s"
-    },
-    {
-      "name": "learning_plan_error_title",
-      "value": "生成失败 - 详细信息"
-    },
-    {
-      "name": "learning_plan_error_retry",
-      "value": "重新生成"
-    },
-    {
-      "name": "learning_plan_error_close",
-      "value": "关闭"
-    },
-    {
-      "name": "learning_plan_error_no_detail",
-      "value": "未提供错误详情"
-    },
-    {
-      "name": "learning_plan_error_view_reason",
-      "value": "查看原因"
-    },
-    {
-      "name": "learning_plan_start_teaching",
-      "value": "开始今日教学"
-    },
-    {
-      "name": "learning_section_freeform",
-      "value": "扩展"
     },
     {
       "name": "learning_images_empty_title",
@@ -3427,10 +3351,6 @@
     {
       "name": "learning_section_general",
       "value": "常识"
-    },
-    {
-      "name": "learning_section_child_snapshot",
-      "value": "孩子情况"
     },
     {
       "name": "learning_meta_sessions",

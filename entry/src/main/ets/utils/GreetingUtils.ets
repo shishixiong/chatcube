@@ -74,18 +74,18 @@ export function shouldAutoGreetToday(args: AutoGreetPredicateArgs): boolean {
 /**
  * 主动招呼注入到 system prompt 末尾的元指令 (LLM 可见,小朋友不可见)。
  *
- * 拼接位置: ChatViewModel.injectTeachingSections 末尾, 在「昨日小结 + 教学风格调整 + 今日备课」之后。
+ * 拼接位置: ChatViewModel.injectTeachingSections 末尾, 在「教学风格调整 + 词汇/地理台账」之后。
  * LLM 注意力上, 末尾段是最近被读到的内容, 优先级最高。
  *
  * 措辞要点:
  *  - "今日与孩子的第一次对话" → 显式标注, 避免模型在多轮上下文里重复招呼
  *  - "1 句温暖的话" → 长度约束, 配合小星老师 system prompt 的 ≤50 字规则
- *  - "结合「今日教学目标」或孩子的「强项」" → 复用已注入的备课段 + child_profile
+ *  - "结合孩子的「强项」" → 复用当前注入的 child_profile 信息
  *  - "等孩子回复" → 明确不要主动 tool_call (child_profile read 留给下一轮)
  */
 export const GREETING_SYSTEM_HINT: string =
   '这是今日与孩子的第一次对话,请先用 1 句温暖的话主动打招呼,' +
-  '可结合「今日教学目标」或孩子的「强项」自然切入,然后等孩子回复。'
+  '可结合孩子的「强项」自然切入,然后等孩子回复。'
 
 /**
  * 判断是否应在「当前 chat 页面打开」时触发学科老师开场。

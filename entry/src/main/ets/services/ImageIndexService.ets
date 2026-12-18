@@ -3,10 +3,10 @@
  *
  * 替代原来两套并行的图片索引：
  *   1. EnglishQuizImageIndex (Preferences JSON) - 英语题缓存
- *   2. prepared_media (SQLite 表) - 备课老师预生成图
+ *   2. prepared_media (SQLite 表) - 历史遗留预生成图（备课计划已下线，仅兼容旧数据）
  *
  * 新方案：所有"查图片 / 存图片 / 标记消费 / 清理过期"都走 image_index 表 + 这个服务。
- * LessonPlanningService（备课）和 handleEnglishQuiz（出题）都是它的消费者。
+ * handleEnglishQuiz（出题）等是它的消费者。
  *
  * 详见 plan: /Users/mac/.claude/plans/adaptive-stirring-feigenbaum.md
  */
@@ -31,7 +31,7 @@ import { getEffectiveOutputMode } from '../utils/ModelCapabilityDeriver'
 
 // =================== 常量 ===================
 
-/** lesson_plan 源行 TTL：7 天 */
+/** lesson_plan 源行 TTL：历史遗留行保留 200 天（备课计划已下线，不再写入新行） */
 const LESSON_PLAN_TTL_MS = 200 * 24 * 60 * 60 * 1000
 
 // =================== 类型别名 ===================

@@ -21,10 +21,8 @@ import {
   LEDGER_SKILL_GEO_PLACE,
   LEDGER_SUBJECT_GEO,
   LedgerAnswerItem,
-  LedgerItemSeed,
   LedgerToolItem
 } from '../models/LearningLedgerModels'
-import { LessonPlan } from '../models/LessonPlanModels'
 
 /**
  * 地理台账的省份解析器。地图数据由调用方注入 (ToolExecutionService 用缓存数据构造,
@@ -797,77 +795,6 @@ export function extractLedgerAnswerItems(toolId: string, argsJson: string,
     answers.push(answer)
   }
   return answers
-}
-
-/**
- * 备课计划 → 台账种子 (spec §6.1): plan.vocab[].word → en:vocab;
- * plan.writing[].characterOrWord 按 CJK 判定 zh:char|zh:phrase|en:vocab;
- * plan.chinese[].character 按 dimension 映射 zh:pinyin / zh:char|phrase / zh:sentence。按 key 去重。只建行不改掌握度。
- */
-export function extractLedgerSeeds(plan: LessonPlan): LedgerItemSeed[] {
-  const seeds: LedgerItemSeed[] = []
-  const seen: string[] = []
-  const vocabItems = plan.vocab
-  for (let i = 0; i < vocabItems.length; i++) {
-    const word = vocabItems[i].word.trim()
-    if (word !== '') {
-      pushSeed(seeds, seen, 'en', 'vocab', word, 'english_vocab')
-    }
-  }
-  const writingItems = plan.writing
-  for (let i = 0; i < writingItems.length; i++) {
-    const text = writingItems[i].characterOrWord.trim()
-    if (text === '') {
-      continue
-    }
-    if (isCJKText(text)) {
-      if (text.length === 1) {
-        pushSeed(seeds, seen, 'zh', 'char', text, 'chinese_vocab')
-      } else {
-        pushSeed(seeds, seen, 'zh', 'phrase', text, 'chinese_vocab')
-      }
-    } else {
-      pushSeed(seeds, seen, 'en', 'vocab', text, 'english_vocab')
-    }
-  }
-  const chineseItems = plan.chinese
-  for (let i = 0; i < chineseItems.length; i++) {
-    const item = chineseItems[i]
-    const text = item.character.trim()
-    if (text === '') {
-      continue
-    }
-    if (item.dimension === 'pinyin') {
-      pushSeed(seeds, seen, 'zh', 'pinyin', text, 'pinyin')
-    } else if (item.dimension === 'chinese_reading') {
-      pushSeed(seeds, seen, 'zh', 'sentence', text, 'chinese_reading')
-    } else if (isCJKText(text)) {
-      // chinese_vocab 与未知 dimension 的 CJK 内容按字/词归类 (防御性默认)
-      if (text.length === 1) {
-        pushSeed(seeds, seen, 'zh', 'char', text, 'chinese_vocab')
-      } else {
-        pushSeed(seeds, seen, 'zh', 'phrase', text, 'chinese_vocab')
-      }
-    }
-    // 非 pinyin/reading 且非 CJK (脏数据) → 跳过
-  }
-  return seeds
-}
-
-function pushSeed(seeds: LedgerItemSeed[], seen: string[], subject: string, itemType: string,
-  display: string, skillKey: string): void {
-  const key = normalizeItemKey(subject, itemType, display)
-  if (key === '' || seen.indexOf(key) >= 0) {
-    return
-  }
-  seen.push(key)
-  const seed: LedgerItemSeed = {
-    subject: subject,
-    itemType: itemType,
-    display: display,
-    skillKey: skillKey
-  }
-  seeds.push(seed)
 }
 
 /** 取 JSON 里的字符串数组 (非数组/非字符串项一律跳过) */

@@ -3,7 +3,6 @@
  *
  * 责任：
  * - 评估老师（EvaluationService）调用 computeAndStoreWeeklyTrend 计算并存储近 7 天周级趋势
- * - 备课老师（LessonPlanningService）调用 getLatestTrend 读取作为 LLM 输入
  * - 评估老师自己读 latestTrend
  *
  * 数据流：
@@ -28,7 +27,7 @@ import {
   BuildWeeklyTrendInput,
   buildWeeklyTrend
 } from '../utils/WeeklyTrendUtils'
-import { formatLocalYMD, formatLocalYMDCompact } from '../models/LessonPlanModels'
+import { formatLocalYMD, formatLocalYMDCompact } from '../utils/DateFormatUtils'
 import { getDatabaseService } from './DatabaseService'
 import { getChildProfileService } from './ChildProfileService'
 import { getPreferencesService } from './PreferencesService'

@@ -7,10 +7,10 @@
  *   今日 sessions 摘要 + child profile
  * - 调 LLM (EVALUATOR_SYSTEM_PROMPT) 生成 4 维度教学风格调整
  * - 持久化到 teaching_style_adjustments 表 (14 天滚动)
- * - 写后**同步**触发 LessonPlanningService.triggerPlanningForToday (评估→备课 串行)
- * - 失败容忍: 失败写 failed 行 + 增 evaluator_fail_count_YYYYMMDD, 不阻塞备课 (备课用 fallback tsa)
+ * - 失败容忍: 失败写 failed 行 + 增 evaluator_fail_count_YYYYMMDD
  *
- * 9 步 pipeline (对比备课 12 步, 少 4 步: 无 prefetchImages):
+ * 说明: 原第 12 步「评估完成后同步触发备课(LessonPlanningService.triggerPlanningForToday)」已随备课计划下线移除。
+ * 9 步 pipeline:
  *   1. 全局开关
  *   2. 幂等检查 (12h 内已 done → 跳过; failed 距离上次更新已过 30min → 重试; 同日失败 ≥ 3 → 跳过)
  *   3. 写 running 行
@@ -19,7 +19,6 @@
  *   6. 解析 + 校验 LLM 输出 (4 维度白名单 + JSON 合法性)
  *   7. 持久化 (status='done' 或 'failed')
  *   8. 成功 → 重置失败计数 + pulse TEACHING_STYLE_ADJUSTMENT_REFRESH_TICK
- *        + **同步**触发 LessonPlanningService.triggerPlanningForToday
  *   9. 异常兜底: 顶层 catch 写 failed 行
  */
 
@@ -32,7 +31,6 @@ import { getPreferencesService, PreferencesService, PreferenceKeys } from './Pre
 import { getChildProfileService, ChildProfileService, ChildKnowledgeProfile, SkillDimension } from './ChildProfileService'
 import { getWeeklyTrendService, WeeklyTrendService } from './WeeklyTrendService'
 import { getTeachingStyleAdjustmentService, TeachingStyleAdjustmentService } from './TeachingStyleAdjustmentService'
-import { getLessonPlanningService, LessonPlanningService } from './LessonPlanningService'
 import { ModelInfo, ModelProvider, ModelRole, ReasoningLevel, ChatMessage, ChatSession } from '../models/ChatModels'
 import { ReasoningRequestStrategy } from './registry/CompatibilityResolver'
 import { getEffectiveApiKey } from '../config/PresetProviders'
@@ -47,7 +45,7 @@ import {
   EVALUATION_TRIGGER_HOUR,
   EVALUATION_TRIGGER_WINDOW_MINUTES
 } from '../models/TeachingReflectionModels'
-import { formatLocalYMD, formatLocalYMDCompact } from '../models/LessonPlanModels'
+import { formatLocalYMD, formatLocalYMDCompact } from '../utils/DateFormatUtils'
 import {
   EVALUATOR_SYSTEM_PROMPT,
   cleanEvaluatorJsonOutput,
@@ -120,7 +118,6 @@ export class EvaluationService {
   private childProfileService: ChildProfileService
   private weeklyTrendService: WeeklyTrendService
   private teachingStyleAdjustmentService: TeachingStyleAdjustmentService
-  private lessonPlanningService: LessonPlanningService
 
   private context: Context | null = null
   private inFlight: boolean = false
@@ -136,7 +133,6 @@ export class EvaluationService {
     this.childProfileService = getChildProfileService()
     this.weeklyTrendService = getWeeklyTrendService()
     this.teachingStyleAdjustmentService = getTeachingStyleAdjustmentService()
-    this.lessonPlanningService = getLessonPlanningService()
   }
 
   static getInstance(): EvaluationService {
@@ -434,15 +430,6 @@ export class EvaluationService {
         `difficultyTendency=${adj.difficultyTendency}, feedbackTone=${adj.feedbackTone}, ` +
         `weakStrongBalance=${adj.weakStrongBalance}, learningPace=${adj.learningPace}, ` +
         `confidence=${adj.confidence}`)
-
-      // 12. **同步**触发备课 (评估完成 → 立即进入备课链路, 不要再走 5min debounce)
-      //     注意: 备课使用刚生成的 tsa 作为 userInput.currentStyleAdjustment
-      try {
-        await this.lessonPlanningService.triggerPlanningForToday(false, 'workScheduler')
-      } catch (e) {
-        console.error('EvaluationService',
-          `post-evaluation planning trigger failed (non-fatal): ${JSON.stringify(e)}`)
-      }
     } catch (error) {
       console.error('EvaluationService', `runEvaluationPipeline error: ${JSON.stringify(error)}`)
       // 顶层 catch: 写一行 failed

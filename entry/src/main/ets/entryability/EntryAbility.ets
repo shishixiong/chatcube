@@ -74,8 +74,7 @@ export default class EntryAbility extends UIAbility {
       } else if (action === 'openImageGeneration') {
         this.pendingOpenImageGeneration = true;
       } else if (action === 'plannerTrigger') {
-        // WorkScheduler 唤醒：进入 onCreate 后再处理（需等服务初始化）
-        this.pendingPlannerTrigger = true;
+        // 备课计划已下线；保留分支以兼容历史 want
       }
     }
 
@@ -108,11 +107,7 @@ export default class EntryAbility extends UIAbility {
       } else if (action === 'openImageGeneration') {
         setAppUiStateValue(AppStorageKeys.OPEN_IMAGE_GENERATION, Date.now());
       } else if (action === 'plannerTrigger') {
-        // WorkScheduler 唤醒（应用已在运行）：直接触发备课
-        ServiceRegistry.lessonPlanning().triggerPlanningForToday(false)
-          .catch((err: Object) => {
-            hilog.warn(DOMAIN, 'testTag', `planner trigger on new want failed: ${JSON.stringify(err)}`)
-          })
+        // 备课计划已下线，不再触发备课；保留分支以兼容历史 want
       }
     }
   }
@@ -271,10 +266,7 @@ export default class EntryAbility extends UIAbility {
       ServiceRegistry.backgroundGuard().initialize(this.context)
       ServiceRegistry.backgroundGuard().onAppBackgroundChanged(false)
 
-      // 初始化备课老师服务（启动补跑今日 plan + 清理过期 prepared_media）
-      ServiceRegistry.lessonPlanning().initialize(this.context)
-
-      // 初始化周级趋势 + 教学风格调整 + 评估老师 (3 服务配套备课)
+      // 初始化周级趋势 + 教学风格调整 + 评估老师 (3 服务配套教学反思)
       ServiceRegistry.weeklyTrend().initialize(this.context)
       ServiceRegistry.teachingStyle().initialize(this.context)
       ServiceRegistry.evaluation().initialize(this.context)
@@ -432,12 +424,8 @@ export default class EntryAbility extends UIAbility {
         this.pendingOpenImageGeneration = false
       }
       if (this.pendingPlannerTrigger) {
-        // 冷启动被 WorkScheduler 唤醒：直接触发一次备课
+        // 备课计划已下线：清理遗留标记，不再触发备课
         this.pendingPlannerTrigger = false
-        ServiceRegistry.lessonPlanning().triggerPlanningForToday(false)
-          .catch((err: Object) => {
-            hilog.warn(DOMAIN, 'testTag', `planner trigger on create failed: ${JSON.stringify(err)}`)
-          })
       }
       });
     };

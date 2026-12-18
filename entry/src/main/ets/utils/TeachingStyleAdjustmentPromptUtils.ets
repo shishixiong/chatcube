@@ -6,7 +6,7 @@
  * - cleanEvaluatorJsonOutput: 复用备课老师的 JSON 清洗策略 (剥 <think> / 围栏 / 截 {...})
  * - isValidEvaluatorJson: JSON 合法性校验
  *
- * 与 LessonPlanPromptUtils 区别:
+ * 与原 LessonPlanPromptUtils（已删）的区别:
  * - 输入: 评估老师读周级趋势 (4 指标) + childProfile (23 维) + 今日 sessions 摘要
  * - 输出: 4 维度教学风格调整 (difficultyTendency / feedbackTone / weakStrongBalance / learningPace)
  *   + 4 个 rationale 字符串 + confidence

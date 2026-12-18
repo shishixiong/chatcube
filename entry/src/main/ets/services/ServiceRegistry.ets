@@ -25,7 +25,6 @@ import { getTTSService, TTSService } from './TTSService'
 import { getStarRewardService, StarRewardService } from './StarRewardService'
 import { getProviderViewModel, ProviderViewModel } from '../viewmodels/ProviderViewModel'
 import { createChatViewModel, ChatViewModel } from '../viewmodels/ChatViewModel'
-import { getLessonPlanningService, LessonPlanningService } from './LessonPlanningService'
 import { getWeeklyTrendService, WeeklyTrendService } from './WeeklyTrendService'
 import { getTeachingStyleAdjustmentService, TeachingStyleAdjustmentService } from './TeachingStyleAdjustmentService'
 import { getEvaluationService, EvaluationService } from './EvaluationService'
@@ -141,10 +140,6 @@ export class ServiceRegistry {
 
   static chat(): ChatViewModel {
     return createChatViewModel()
-  }
-
-  static lessonPlanning(): LessonPlanningService {
-    return getLessonPlanningService()
   }
 
   static weeklyTrend(): WeeklyTrendService {

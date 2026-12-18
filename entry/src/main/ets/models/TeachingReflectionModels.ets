@@ -99,7 +99,7 @@ export class TeachingStyleAdjustment {
 
 /**
  * 教学风格调整的精简版（不包含元信息）。
- * 用于 LessonPlanningService 接收 style adjustment 上下文。
+ * 教学风格调整摘要（评估老师产出，注入小星老师 system prompt）。
  */
 export class TeachingStyleAdjustmentSummary {
   effectiveDate: string = ''
@@ -140,7 +140,7 @@ export class TeachingStyleAdjustmentRow {
   created_at: number = 0
 }
 
-/** TeachingStyleAdjustment 状态枚举（mirror LessonPlanStatus 风格，string 而非 enum） */
+/** TeachingStyleAdjustment 状态枚举（string 而非 enum） */
 export class TeachingStyleAdjustmentStatus {
   static readonly DONE: string = 'done'
   static readonly FAILED: string = 'failed'

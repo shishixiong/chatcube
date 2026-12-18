@@ -54,7 +54,6 @@ export struct IndexSettingsPanel {
   @Event onOpenWebDAVSync: () => void = () => {}
   @Event onOpenUsageStats: () => void = () => {}
   @Event onOpenLearningProfile: () => void = () => {}
-  @Event onOpenLearningTomorrowPlan: () => void = () => {}
   @Event onOpenLearningEnglishImages: () => void = () => {}
   @Event onOpenCartoonLibrary: () => void = () => {}
   @Event onOpenLearningDailyEvaluation: () => void = () => {}
@@ -99,13 +98,6 @@ export struct IndexSettingsPanel {
         title: $r('app.string.learning_profile_title'),
         subtitle: $r('app.string.learning_profile_desc'),
         action: (): void => { this.onOpenLearningProfile() }
-      } as SettingsListItemModel,
-      {
-        key: SettingsRouteName.LEARNING_TOMORROW_PLAN,
-        icon: $r('sys.symbol.calendar'),
-        title: $r('app.string.learning_tomorrow_plan_title'),
-        subtitle: $r('app.string.learning_tomorrow_plan_desc'),
-        action: (): void => { this.onOpenLearningTomorrowPlan() }
       } as SettingsListItemModel,
       {
         key: SettingsRouteName.LEARNING_ENGLISH_IMAGES,

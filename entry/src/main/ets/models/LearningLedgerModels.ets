@@ -137,14 +137,6 @@ export interface LedgerRecord {
   now: number
 }
 
-/** 备课计划种子 (只建行, 不改掌握度) */
-export interface LedgerItemSeed {
-  subject: string
-  itemType: string
-  display: string
-  skillKey: string
-}
-
 /** 出题侧从工具参数提取的目标项 (不含 itemKey, 由服务经 normalizeItemKey 计算) */
 export interface LedgerToolItem {
   subject: string
