@@ -1,0 +1,25 @@
+<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+  <!-- Ranger Tom · 动物园向导 -->
+  <path d="M40 200C42 162 64 140 100 140C136 140 158 162 160 200Z" fill="#6FA35B"/>
+  <path d="M88 146L100 162L112 146Z" fill="#FFF7EA"/>
+  <rect x="86" y="122" width="28" height="22" rx="10" fill="#F0C9A0"/>
+  <circle cx="56" cy="104" r="10" fill="#F0C9A0"/>
+  <circle cx="144" cy="104" r="10" fill="#F0C9A0"/>
+  <circle cx="100" cy="100" r="42" fill="#F7D9B4"/>
+  <path d="M62 92C64 76 80 66 100 66C120 66 136 76 138 92C126 84 114 80 100 80C86 80 74 84 62 92Z" fill="#6B4423"/>
+  <!-- 护林员帽 -->
+  <ellipse cx="100" cy="54" rx="60" ry="14" fill="#9CB56A"/>
+  <path d="M64 54C66 22 134 22 136 54Z" fill="#AFC77C"/>
+  <rect x="66" y="44" width="68" height="10" rx="5" fill="#6F8A45"/>
+  <circle cx="100" cy="32" r="6" fill="#6F8A45"/>
+  <!-- 五官 -->
+  <circle cx="84" cy="102" r="5" fill="#3B342C"/>
+  <circle cx="116" cy="102" r="5" fill="#3B342C"/>
+  <path d="M74 92C80 88 88 88 92 91M108 91C112 88 120 88 126 92" fill="none" stroke="#5C3B1E" stroke-width="3.5" stroke-linecap="round"/>
+  <circle cx="70" cy="116" r="8" fill="#FFB8A8" opacity="0.7"/>
+  <circle cx="130" cy="116" r="8" fill="#FFB8A8" opacity="0.7"/>
+  <path d="M84 116C94 128 106 128 116 116" fill="none" stroke="#B5651D" stroke-width="4" stroke-linecap="round"/>
+  <!-- 徽章 -->
+  <circle cx="132" cy="172" r="10" fill="#FFD966"/>
+  <path d="M132 165l2.5 5 5.5.8-4 3.9.9 5.5-4.9-2.6-4.9 2.6.9-5.5-4-3.9 5.5-.8z" fill="#B8860B"/>
+</svg>

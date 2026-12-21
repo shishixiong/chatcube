@@ -112,6 +112,7 @@ MVVM 分层（`entry/src/main/ets/`）：
 |------|--------|------|
 | `MathQuizCard` | `math_quiz` | 数学题选择/验证（5 题型；+− 链式算术题带「草稿纸」sheet：手写 Canvas + 分步竖式纸（进/借位标记格 + 链式接力 + 本地「检查」自检，不回传不判星）；两次机会流：首错行内提示、次错揭示答案，payload 含 attempts/current_streak） |
 | `EnglishQuizCard` | `english_quiz` | 英文题（含 phonics） |
+| `roleplay/RoleplayCard` | `english_roleplay` | 英语小剧场（2D 绘本 NPC 情景对话，6–8 岁预置剧本库：点选句子/词块排句 + TTS + 三级提示 + 1–3 星，全屏 sheet） |
 | `VerticalMathCard` | `vertical_math` | 竖式计算演示 |
 | `CategorizationCard` | `categorization` | 分类小管家 |
 | `NumberPuzzleCard` | `number_puzzle` | 数字华容道（2–5×5 随机打乱；旧名 `huarongdao` 已规范化） |

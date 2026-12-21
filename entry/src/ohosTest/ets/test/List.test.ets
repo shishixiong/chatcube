@@ -58,6 +58,7 @@ import bubbleShooterLearnTest from './utils/BubbleShooterLearn.test';
 import bubbleShooterGoalsTest from './utils/BubbleShooterGoals.test';
 import bubbleShooterStickersTest from './utils/BubbleShooterStickers.test';
 import bubbleShooterSpecialTest from './utils/BubbleShooterSpecial.test';
+import roleplayValidationTest from './utils/RoleplayValidation.test';
 
 export default function testsuite() {
   abilityTest();
@@ -120,4 +121,5 @@ export default function testsuite() {
   bubbleShooterGoalsTest();
   bubbleShooterStickersTest();
   bubbleShooterSpecialTest();
+  roleplayValidationTest();
 }

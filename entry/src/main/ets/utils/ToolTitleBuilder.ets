@@ -5,6 +5,7 @@ import {
   isSearchWebFunctionName,
   normalizeToolFunctionName
 } from './SearchToolIdentityUtils'
+import { findRoleplayScenario } from '../config/RoleplayScripts'
 
 interface ToolArgumentDict {
   query?: string
@@ -28,6 +29,7 @@ interface ToolArgumentDict {
   question_type?: string
   mode?: string
   difficulty?: number
+  scenario?: string
 }
 
 const MAX_SNIPPET = 24
@@ -224,6 +226,10 @@ export function buildToolTitle(toolCall: ToolCall): string {
   if (fn === 'pinyin_quiz') {
     const character = coerceString(args.character)
     return character !== '' ? `拼音认读: ${character}` : '拼音题'
+  }
+  if (fn === 'english_roleplay' || fn === 'roleplay_english' || fn === 'roleplay_scene') {
+    const scenario = findRoleplayScenario(coerceString(args.scenario))
+    return scenario !== null ? `英语小剧场: ${scenario.title}` : '英语小剧场'
   }
   if (fn === 'matching_pairs' || fn === 'match_pairs') {
     const theme = coerceString(args.theme)

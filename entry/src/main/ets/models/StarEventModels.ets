@@ -7,7 +7,7 @@
  * - 读取: ChatPage 标题栏菜单项 / TodayStarDetailSheet
  */
 
-export type StarActivityType = 'math_quiz' | 'english_quiz' | 'number_puzzle' | 'handwriting_practice' | 'categorization' | 'maze' | 'sudoku' | 'picture_vocab' | 'listening_quiz' | 'pinyin_quiz' | 'matching_pairs' | 'memory_match' | 'snake_game' | 'music_ear' | 'chat_correct' | 'hanzi_card' | 'pinyin_card' | 'picture_talk' | 'chinese_quiz' | 'map_card' | 'map_quiz' | 'map_puzzle' | 'vertical_math' | 'chain_factory' | 'whack_a_mole' | 'bubble_shooter'
+export type StarActivityType = 'math_quiz' | 'english_quiz' | 'number_puzzle' | 'handwriting_practice' | 'categorization' | 'maze' | 'sudoku' | 'picture_vocab' | 'listening_quiz' | 'pinyin_quiz' | 'matching_pairs' | 'memory_match' | 'snake_game' | 'music_ear' | 'chat_correct' | 'hanzi_card' | 'pinyin_card' | 'picture_talk' | 'chinese_quiz' | 'map_card' | 'map_quiz' | 'map_puzzle' | 'vertical_math' | 'chain_factory' | 'whack_a_mole' | 'bubble_shooter' | 'english_roleplay'
 
 export interface StarEventInsert {
   createdAt: number
@@ -62,6 +62,7 @@ export interface TodayStarSummaryByType {
   chain_factory: StarTypeBucket
   whack_a_mole: StarTypeBucket
   bubble_shooter: StarTypeBucket
+  english_roleplay: StarTypeBucket
 }
 
 export interface TodayStarSummary {
@@ -110,7 +111,8 @@ export function createEmptyTodayStarSummary(): TodayStarSummary {
     vertical_math: createEmptyBucket(),
     chain_factory: createEmptyBucket(),
     whack_a_mole: createEmptyBucket(),
-    bubble_shooter: createEmptyBucket()
+    bubble_shooter: createEmptyBucket(),
+    english_roleplay: createEmptyBucket()
   }
   return { total: 0, byType: byType }
 }
@@ -150,6 +152,7 @@ export interface StarActivityMetaMap {
   chain_factory: StarActivityMeta
   whack_a_mole: StarActivityMeta
   bubble_shooter: StarActivityMeta
+  english_roleplay: StarActivityMeta
 }
 
 const META_MATH: StarActivityMeta = {
@@ -334,6 +337,13 @@ const META_VERTICAL_MATH: StarActivityMeta = {
   grantedHint: '竖式练习答对',
   unit: '题'
 }
+const META_ENGLISH_ROLEPLAY: StarActivityMeta = {
+  emoji: '🎭',
+  shortLabel: '小剧场',
+  longLabel: '英语小剧场',
+  grantedHint: '英语小剧场完成',
+  unit: '课'
+}
 
 const metaRecord: StarActivityMetaMap = {
   math_quiz: META_MATH,
@@ -361,11 +371,12 @@ const metaRecord: StarActivityMetaMap = {
   vertical_math: META_VERTICAL_MATH,
   chain_factory: META_CHAIN_FACTORY,
   whack_a_mole: META_WHACK_A_MOLE,
-  bubble_shooter: META_BUBBLE_SHOOTER
+  bubble_shooter: META_BUBBLE_SHOOTER,
+  english_roleplay: META_ENGLISH_ROLEPLAY
 }
 export const STAR_ACTIVITY_META: StarActivityMetaMap = metaRecord
 
-const activityTypes: StarActivityType[] = ['math_quiz', 'english_quiz', 'number_puzzle', 'handwriting_practice', 'categorization', 'maze', 'sudoku', 'picture_vocab', 'listening_quiz', 'pinyin_quiz', 'matching_pairs', 'memory_match', 'snake_game', 'music_ear', 'chat_correct', 'hanzi_card', 'pinyin_card', 'picture_talk', 'chinese_quiz', 'map_card', 'map_quiz', 'map_puzzle', 'vertical_math', 'chain_factory', 'whack_a_mole', 'bubble_shooter']
+const activityTypes: StarActivityType[] = ['math_quiz', 'english_quiz', 'number_puzzle', 'handwriting_practice', 'categorization', 'maze', 'sudoku', 'picture_vocab', 'listening_quiz', 'pinyin_quiz', 'matching_pairs', 'memory_match', 'snake_game', 'music_ear', 'chat_correct', 'hanzi_card', 'pinyin_card', 'picture_talk', 'chinese_quiz', 'map_card', 'map_quiz', 'map_puzzle', 'vertical_math', 'chain_factory', 'whack_a_mole', 'bubble_shooter', 'english_roleplay']
 export const STAR_ACTIVITY_TYPES: StarActivityType[] = activityTypes
 
 export function getBucketFromSummary(summary: TodayStarSummary, type: StarActivityType): StarTypeBucket {
@@ -445,6 +456,9 @@ export function getBucketFromSummary(summary: TodayStarSummary, type: StarActivi
   if (type === 'bubble_shooter') {
     return byType.bubble_shooter
   }
+  if (type === 'english_roleplay') {
+    return byType.english_roleplay
+  }
   return byType.number_puzzle
 }
 
@@ -523,6 +537,9 @@ export function getActivityMeta(type: StarActivityType): StarActivityMeta {
   }
   if (type === 'bubble_shooter') {
     return META_BUBBLE_SHOOTER
+  }
+  if (type === 'english_roleplay') {
+    return META_ENGLISH_ROLEPLAY
   }
   return META_PUZZLE
 }
@@ -606,6 +623,9 @@ export function getActivitySymbol(type: StarActivityType): Resource {
   }
   if (type === 'bubble_shooter') {
     return $r('sys.symbol.dot_grid_2x2')
+  }
+  if (type === 'english_roleplay') {
+    return $r('sys.symbol.message')
   }
   return $r('sys.symbol.lightbulb')
 }

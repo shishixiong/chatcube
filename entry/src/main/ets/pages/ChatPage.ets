@@ -161,6 +161,7 @@ import { ChristmasEnglishAnswerPayload, ChristmasEnglishCard } from '../componen
 import { CozyFarmEnglishAnswerPayload, CozyFarmEnglishCard } from '../components/cozyfarm/CozyFarmEnglishCard'
 import { NumberBlocksAnswerPayload, NumberBlocksCard } from '../components/numberblocks/NumberBlocksCard'
 import { MusicEarCard } from '../components/MusicEarCard'
+import { RoleplayCard } from '../components/roleplay/RoleplayCard'
 import { ChainFactoryCard } from '../components/ChainFactoryCard'
 import { WhackAMoleCard } from '../components/WhackAMoleCard'
 import { BubbleShooterCard } from '../components/BubbleShooterCard'
@@ -376,6 +377,8 @@ export struct ChatPage {
   @Local numberBlocksAnswered: boolean = false
   @Local showMusicEarSheet: boolean = false
   @Local musicEarToolCall: ToolCall = new ToolCall()
+  @Local showRoleplaySheet: boolean = false
+  @Local roleplayToolCall: ToolCall = new ToolCall()
   @Local showChainFactorySheet: boolean = false
   @Local chainFactoryToolCall: ToolCall = new ToolCall()
   @Local showWhackAMoleSheet: boolean = false
@@ -2681,6 +2684,10 @@ export struct ChatPage {
             this.musicEarToolCall = toolCall
             this.showMusicEarSheet = true
           },
+          onOpenRoleplaySheet: (toolCall: ToolCall): void => {
+            this.roleplayToolCall = toolCall
+            this.showRoleplaySheet = true
+          },
           onOpenChainFactorySheet: (toolCall: ToolCall): void => {
             this.chainFactoryToolCall = toolCall
             this.showChainFactorySheet = true
@@ -3532,6 +3539,22 @@ export struct ChatPage {
             }
           })
 
+        // 英语小剧场: 卡片自己在 aboutToDisappear 里唯一提交(cancelled), 这里只复位 UI
+        Column()
+          .width(0)
+          .height(0)
+          .bindSheet($$this.showRoleplaySheet, this.RoleplaySheetBuilder(), {
+            height: SheetSize.LARGE,
+            dragBar: true,
+            showClose: true,
+            blurStyle: BlurStyle.Thick,
+            backgroundColor: this.themeBackground,
+            preferType: SheetType.BOTTOM,
+            onDisappear: () => {
+              this.showRoleplaySheet = false
+            }
+          })
+
         // 多选工具栏（多选模式时显示）
         if (this.isMultiSelectMode) {
           Column() {
@@ -4268,6 +4291,22 @@ export struct ChatPage {
       },
       onRequestClose: (): void => {
         this.showMusicEarSheet = false
+      }
+    })
+  }
+
+  @Builder
+  RoleplaySheetBuilder() {
+    RoleplayCard({
+      toolCall: this.roleplayToolCall,
+      isAnswered: false,
+      answeredPayload: '',
+      largeSize: true,
+      onAnswer: (toolCallId: string, answerJson: string): void => {
+        this.handleAskUserAnswer(toolCallId, answerJson)
+      },
+      onRequestClose: (): void => {
+        this.showRoleplaySheet = false
       }
     })
   }

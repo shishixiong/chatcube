@@ -1,0 +1,50 @@
+<svg viewBox="0 0 640 360" xmlns="http://www.w3.org/2000/svg">
+  <!-- 动物园 · 2D 绘本场景 -->
+  <rect width="640" height="360" fill="#CDEBFF"/>
+  <circle cx="540" cy="72" r="38" fill="#FFD966"/>
+  <ellipse cx="150" cy="70" rx="46" ry="20" fill="#FFFFFF"/>
+  <ellipse cx="190" cy="58" rx="32" ry="16" fill="#FFFFFF"/>
+  <ellipse cx="430" cy="110" rx="38" ry="16" fill="#FFFFFF" opacity="0.85"/>
+
+  <!-- 草坡 -->
+  <path d="M0 250C120 200 220 236 330 226 440 216 540 190 640 222V360H0Z" fill="#9ED67F"/>
+  <path d="M0 290C150 250 300 282 430 268 520 258 590 250 640 262V360H0Z" fill="#88C86A"/>
+
+  <!-- 小路 -->
+  <path d="M250 360C280 310 320 296 330 250H430C420 300 460 322 500 360Z" fill="#F0D9A8"/>
+
+  <!-- 树干和树冠 -->
+  <rect x="70" y="196" width="22" height="92" rx="8" fill="#9C6B3F"/>
+  <circle cx="81" cy="176" r="52" fill="#6FB35A"/>
+  <circle cx="48" cy="196" r="32" fill="#7BC165"/>
+  <circle cx="116" cy="200" r="30" fill="#5FA44C"/>
+  <rect x="544" y="196" width="22" height="92" rx="8" fill="#9C6B3F"/>
+  <circle cx="555" cy="176" r="52" fill="#6FB35A"/>
+  <circle cx="522" cy="196" r="32" fill="#7BC165"/>
+  <circle cx="590" cy="200" r="30" fill="#5FA44C"/>
+
+  <!-- 围栏 -->
+  <rect x="168" y="250" width="10" height="58" rx="4" fill="#B77A31"/>
+  <rect x="228" y="248" width="10" height="58" rx="4" fill="#B77A31"/>
+  <rect x="288" y="246" width="10" height="58" rx="4" fill="#B77A31"/>
+  <rect x="404" y="246" width="10" height="58" rx="4" fill="#B77A31"/>
+  <rect x="464" y="250" width="10" height="58" rx="4" fill="#B77A31"/>
+  <rect x="170" y="270" width="130" height="8" rx="4" fill="#C98A4B"/>
+  <rect x="404" y="270" width="72" height="8" rx="4" fill="#C98A4B"/>
+
+  <!-- 灌木 -->
+  <circle cx="200" cy="322" r="28" fill="#7BC165"/>
+  <circle cx="230" cy="330" r="22" fill="#6FB35A"/>
+  <circle cx="444" cy="326" r="26" fill="#7BC165"/>
+  <circle cx="474" cy="332" r="20" fill="#6FB35A"/>
+
+  <!-- 小池塘 -->
+  <ellipse cx="332" cy="318" rx="52" ry="16" fill="#8FD3F4"/>
+  <ellipse cx="332" cy="314" rx="36" ry="8" fill="#B9E6FA"/>
+
+  <!-- 指示牌（图案，不用文字） -->
+  <rect x="356" y="196" width="10" height="70" rx="4" fill="#B77A31"/>
+  <rect x="322" y="176" width="78" height="38" rx="10" fill="#FFF7EA" stroke="#B77A31" stroke-width="6"/>
+  <path d="M340 195h42" stroke="#B77A31" stroke-width="6" stroke-linecap="round"/>
+  <path d="M374 188l10 7-10 7z" fill="#B77A31"/>
+</svg>

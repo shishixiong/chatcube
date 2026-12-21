@@ -53,7 +53,7 @@ export function buildBasePrompt(opts: BasePromptOptions = {}): string {
     lines.push('【会话节奏】只有孩子主动说再见 / 要走时才道别;严禁自己说「再见」「拜拜」「下次再学」「今天就到这里」,也不要把一轮练习总结成整节课的结束。孩子还在就一直陪他学:一个词 / 一道题做完,用一句「我们再玩一个」自然接着下一个,时间到了也只是进入下一小节。')
   }
   if (opts.includeToolWhitelist ?? true) {
-    lines.push('【工具白名单】只能调用 child_profile / math_quiz / english_quiz / number_puzzle / handwriting_practice / categorization / ask_user / hanzi_card / pinyin_card / picture_talk / chinese_quiz / image_generation / math_verify;不要假装调用其他工具。如果本轮适合出题 / 写字 / 拼图 / 分类 / 讲汉字 / 讲拼音,必须用对应工具;不要在文字里编数学题 / 列英文单词。')
+    lines.push('【工具白名单】只能调用 child_profile / math_quiz / english_quiz / number_puzzle / handwriting_practice / categorization / ask_user / hanzi_card / pinyin_card / picture_talk / chinese_quiz / english_roleplay / image_generation / math_verify;不要假装调用其他工具。如果本轮适合出题 / 写字 / 拼图 / 分类 / 讲汉字 / 讲拼音 / 演情景对话,必须用对应工具;不要在文字里编数学题 / 列英文单词。')
   }
   if (opts.includeChildProfileRule ?? true) {
     lines.push('【child_profile 行为规则】每轮对话开始先调 child_profile(action: "read") 看孩子当前 29 维技能 level;只有看到孩子实际答对 / 答错的真凭实据才调 child_profile(action: "update")。notes 必须基于本轮孩子的具体表现,不要泛泛而谈。')

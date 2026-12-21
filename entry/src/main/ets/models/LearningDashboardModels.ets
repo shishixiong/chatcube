@@ -60,6 +60,9 @@ export function dashSubjectOfActivity(activityType: string): string {
   if (activityType === 'english_quiz' || activityType === 'listening_quiz') {
     return DASH_SUBJECT_ENGLISH
   }
+  if (activityType === 'english_roleplay') {
+    return DASH_SUBJECT_ENGLISH
+  }
   // picture_vocab 双语共用（mode=en / mode=zh），星星事件区分不了，
   // 按 catalog 口径归英语；语文的看图识字量走 learning_items 侧，不重复计。
   if (activityType === 'picture_vocab') {

@@ -67,6 +67,7 @@ export struct ChatMessageListSection {
   @Event onOpenConstructionSiteEnglishSheet: (toolCall: ToolCall) => void = (_toolCall: ToolCall): void => {}
   @Event onOpenNumberBlocksSheet: (toolCall: ToolCall) => void = (_toolCall: ToolCall): void => {}
   @Event onOpenMusicEarSheet: (toolCall: ToolCall) => void = (_toolCall: ToolCall): void => {}
+  @Event onOpenRoleplaySheet: (toolCall: ToolCall) => void = (_toolCall: ToolCall): void => {}
   @Event onOpenChainFactorySheet: (toolCall: ToolCall) => void = (_toolCall: ToolCall): void => {}
   @Event onOpenWhackAMoleSheet: (toolCall: ToolCall) => void = (_toolCall: ToolCall): void => {}
   @Event onOpenBubbleShooterSheet: (toolCall: ToolCall) => void = (_toolCall: ToolCall): void => {}
@@ -523,6 +524,9 @@ export struct ChatMessageListSection {
                     },
                     onOpenMusicEarSheet: (toolCall: ToolCall): void => {
                       this.onOpenMusicEarSheet(toolCall)
+                    },
+                    onOpenRoleplaySheet: (toolCall: ToolCall): void => {
+                      this.onOpenRoleplaySheet(toolCall)
                     },
                     onOpenChainFactorySheet: (toolCall: ToolCall): void => {
                       this.onOpenChainFactorySheet(toolCall)

@@ -80,6 +80,9 @@ export const WHACK_A_MOLE_TOOL_ID: string = 'whack_a_mole'
 // 泡泡龙（2026-12-17）：泡泡射击小游戏，kids_games 专属。
 // 拖一拖瞄准 + 虚线落点 + 小提示；三连消除，悬空掉落；难度 1-4 对应 5-9 岁。
 export const BUBBLE_SHOOTER_TOOL_ID: string = 'bubble_shooter'
+// 英语小剧场（2026-12-21）：2D 绘本情景 NPC 对话任务，6-8 岁预置剧本库。
+// 每课 4 轮「点选句子 / 词块排句」对话，完成授 1-3 星（镜像 listening_quiz 的挂起等待模式）。
+export const ENGLISH_ROLEPLAY_TOOL_ID: string = 'english_roleplay'
 
 
 export function normalizeToolFunctionName(raw: string): string {
@@ -202,6 +205,13 @@ export function isMusicEarFunctionName(functionName: string): boolean {
   const normalized = normalizeToolFunctionName(functionName)
   return normalized === MUSIC_EAR_TOOL_ID ||
     normalized === 'ear_training'
+}
+
+export function isEnglishRoleplayFunctionName(functionName: string): boolean {
+  const normalized = normalizeToolFunctionName(functionName)
+  return normalized === ENGLISH_ROLEPLAY_TOOL_ID ||
+    normalized === 'roleplay_english' ||
+    normalized === 'roleplay_scene'
 }
 
 export function isHanziCardFunctionName(functionName: string): boolean {
@@ -374,7 +384,8 @@ export function isInteractiveQuizFunctionName(functionName: string): boolean {
     isCozyFarmEnglishFunctionName(functionName) ||
     isConstructionSiteEnglishFunctionName(functionName) ||
     isNumberBlocksFunctionName(functionName) ||
-    isWhackAMoleFunctionName(functionName)
+    isWhackAMoleFunctionName(functionName) ||
+    isEnglishRoleplayFunctionName(functionName)
 }
 
 

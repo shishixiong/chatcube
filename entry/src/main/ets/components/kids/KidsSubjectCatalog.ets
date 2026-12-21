@@ -63,14 +63,15 @@ export const KIDS_SUBJECTS: KidsSubjectItem[] = [
     assistantId: 'kids_english',
     label: '学英语',
     teacher: '小星英语老师',
-    subtitle: '听音 · 单词 · 认读',
+    subtitle: '听音 · 单词 · 对话',
     iconPath: 'kids/english.svg',
     color: KIDS_ENGLISH,
     ink: KIDS_ENGLISH_INK,
     countUnit: '题',
     dailyLimit: 10,
-    startPrompt: '我想学英语：听音选词、看图识词、认字母、学单词都可以，请换着花样给我出题吧',
-    activityTypes: ['english_quiz', 'picture_vocab', 'listening_quiz', 'room_english', 'city_english', 'farm_english']
+    startPrompt: '我想学英语：听音选词、看图识词、学单词、演情景对话都可以，请换着花样给我出题吧',
+    activityTypes: ['english_quiz', 'picture_vocab', 'listening_quiz', 'room_english', 'city_english', 'farm_english',
+      'english_roleplay']
   },
   {
     id: 'chinese',
