@@ -54,6 +54,8 @@ export class PreferenceKeys {
 
   // 儿童学习画像
   static readonly CHILD_PROFILE_JSON: string = 'child_profile_json'
+  // 「我的这一年」预留数据：身高体重 / 去过城市 / 地铁公交次数（家长补录，JSON）
+  static readonly YEARBOOK_EXTRAS_JSON: string = 'yearbook_extras_json'
 
   // 儿童动画片片库（CartoonEntry[] JSON，家长端「动画片管理」）
   static readonly CARTOON_LIBRARY_JSON: string = 'cartoon_library_json'

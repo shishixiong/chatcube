@@ -58,6 +58,8 @@ import bubbleShooterLearnTest from './utils/BubbleShooterLearn.test';
 import bubbleShooterGoalsTest from './utils/BubbleShooterGoals.test';
 import bubbleShooterStickersTest from './utils/BubbleShooterStickers.test';
 import bubbleShooterSpecialTest from './utils/BubbleShooterSpecial.test';
+import yearbookStatsTest from './utils/YearbookStats.test';
+import yearbookAudioPolicyTest from './utils/YearbookAudioPolicy.test';
 
 export default function testsuite() {
   abilityTest();
@@ -120,4 +122,6 @@ export default function testsuite() {
   bubbleShooterGoalsTest();
   bubbleShooterStickersTest();
   bubbleShooterSpecialTest();
+  yearbookStatsTest();
+  yearbookAudioPolicyTest();
 }

@@ -17,6 +17,7 @@ import {
   KidsDayGroup
 } from '../../utils/KidsSubjectUtils'
 import { KIDS_SUBJECTS, KidsSubjectItem } from './KidsSubjectCatalog'
+import { isYearbookWindow } from '../../utils/YearbookStats'
 import { ParentalGateSheet } from './ParentalGateSheet'
 import { KidsDayGroupCard } from './KidsDayGroupCard'
 import { KidsStarDetailSheet } from './KidsStarDetailSheet'
@@ -58,6 +59,8 @@ export struct KidsHomeView {
   @Event onGatePassed: () => void = () => {}
   /** 点击星星药丸 → 打开星星商城（spec 2026-10-19 §5.2, Index push GiftShopPage） */
   @Event onOpenGiftShop: () => void = () => {}
+  /** 点击「我的这一年」入口 → Index 加载数据并打开全屏成长动画 */
+  @Event onOpenYearbook: () => void = () => {}
   /** 可用余额（累计获得 − 已兑换礼物），非累计总量——口径见 GiftShopService.getStarBalance */
   @Local starBalance: number = 0
   @Local todayStars: number = 0
@@ -80,6 +83,8 @@ export struct KidsHomeView {
   @Local pressedSubjectId: string = ''
   /** 按压反馈: 星星药丸（scale 0.96 + 70ms, spec 2026-10-19 §5.2） */
   @Local starPillPressed: boolean = false
+  /** 「我的这一年」入口是否显示（仅 12/15 ~ 次年 1/15） */
+  @Local showYearbookEntry: boolean = false
 
   @Monitor('starRefreshTick')
   onStarRefreshTickChanged(): void {
@@ -96,6 +101,7 @@ export struct KidsHomeView {
 
   aboutToAppear(): void {
     this.loadAll()
+    this.showYearbookEntry = isYearbookWindow(Date.now())
   }
 
   private loadAll(): void {
@@ -295,6 +301,9 @@ export struct KidsHomeView {
       Scroll() {
         Column({ space: 16 }) {
           this.HeroCard()
+          if (this.showYearbookEntry) {
+            this.YearbookEntryCard()
+          }
           this.SubjectSection()
           if (this.kidsSessions().length > 0) {
             this.GardenSection()
@@ -338,6 +347,40 @@ export struct KidsHomeView {
     .width('100%')
     .height('100%')
     .backgroundColor(KIDS_BG)
+  }
+
+  /** 「我的这一年」入口卡片：12/15 ~ 次年 1/15 显示在 hero 与学科卡之间 */
+  @Builder
+  YearbookEntryCard() {
+    Row({ space: 12 }) {
+      Image($rawfile('kids/star.svg'))
+        .width(24)
+        .height(24)
+      Column({ space: 2 }) {
+        Text('我的这一年')
+          .fontSize(16)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(KIDS_ON_HERO)
+        Text('看看这一年的成长足迹')
+          .fontSize(12)
+          .fontColor(KIDS_ON_HERO_2)
+      }
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(1)
+      Image($rawfile('kids/chevron.svg'))
+        .width(16)
+        .height(16)
+    }
+    .width('100%')
+    .padding({ left: 16, right: 16, top: 12, bottom: 12 })
+    .borderRadius(18)
+    .linearGradient({ angle: 135, colors: [[KIDS_ACCENT_2, 0], [KIDS_ACCENT, 1]] })
+    .shadow({ radius: 8, color: '#26FF9F43', offsetY: 3 })
+    .alignItems(VerticalAlign.Center)
+    .onClick((): void => {
+      this.onOpenYearbook()
+    })
+    .accessibilityText('我的这一年，看看这一年的成长足迹')
   }
 
   @Builder

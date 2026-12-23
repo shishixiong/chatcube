@@ -29,6 +29,9 @@ import { ProviderIconSmall } from '../components/ProviderIcon'
 import { ColorTheme, ThemeColorConfig } from '../models/ThemeColors'
 import { ServiceRegistry } from '../services/ServiceRegistry'
 import { CartoonPlayerCover } from '../components/cartoon/CartoonPlayerCover'
+import { YearbookPlayerCover } from '../components/YearbookPlayerCover'
+import { YearbookPayload } from '../models/YearbookModels'
+import { getYearbookService } from '../services/YearbookService'
 import { CartoonPlayerRouteParams } from '../models/CartoonModels'
 import { registerCartoonPlayerLauncher } from '../utils/CartoonPlayerLauncher'
 import {
@@ -914,6 +917,8 @@ struct Index {
   @Local cartoonCoverParams: CartoonPlayerRouteParams = {
     toolCallId: '', videoId: '', title: '', durationMs: 0, uri: ''
   }
+  @Local showYearbookCover: boolean = false
+  @Local yearbookPayloadJson: string = ''
 
   aboutToAppear(): void {
     this.registerAppUiStateObservers()
@@ -2102,6 +2107,21 @@ struct Index {
     return true
   }
 
+  /** 打开「我的这一年」成长动画：先异步聚合数据，再全屏播放（失败回退空 payload） */
+  private async openYearbook(): Promise<void> {
+    if (this.showYearbookCover) {
+      return
+    }
+    try {
+      const payload: YearbookPayload = await getYearbookService().buildPayload()
+      this.yearbookPayloadJson = JSON.stringify(payload)
+    } catch (error) {
+      console.error('Index', `openYearbook failed: ${JSON.stringify(error)}`)
+      this.yearbookPayloadJson = ''
+    }
+    this.showYearbookCover = true
+  }
+
   private getActiveSessionIdForChatList(): string {
     if (!this.isChatSplitLayout()) {
       return ''
@@ -2110,6 +2130,16 @@ struct Index {
       return this.activeChatSessionId
     }
     return this.chatTabTopSessionId
+  }
+
+  @Builder
+  private YearbookCoverBuilder() {
+    YearbookPlayerCover({
+      payloadJson: this.yearbookPayloadJson,
+      onClose: (): void => {
+        this.showYearbookCover = false
+      }
+    })
   }
 
   @Builder
@@ -2150,6 +2180,21 @@ struct Index {
           },
           onDisappear: () => {
             this.showCartoonCover = false
+          }
+        })
+
+      // 「我的这一年」成长动画全屏覆盖层（同卡通覆盖层挂法：每个 cover 挂独立节点）
+      Column()
+        .width(0)
+        .height(0)
+        .bindContentCover($$this.showYearbookCover, this.YearbookCoverBuilder(), {
+          modalTransition: ModalTransition.NONE,
+          backgroundColor: '#FFF8EF',
+          onWillDismiss: (action: DismissContentCoverAction) => {
+            action.dismiss()
+          },
+          onDisappear: () => {
+            this.showYearbookCover = false
           }
         })
 
@@ -2748,7 +2793,10 @@ struct Index {
         onOpenGiftShop: (): void => {
           this.chatTabNavStack.pushPath({ name: 'GiftShopPage' })
         },
-        onGatePassed: (): void => this.handleKidsGatePassed()
+        onGatePassed: (): void => this.handleKidsGatePassed(),
+        onOpenYearbook: (): void => {
+          void this.openYearbook()
+        }
       })
     }
     .width('100%')
