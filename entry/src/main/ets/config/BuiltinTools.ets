@@ -60,8 +60,10 @@ import {
   NUMBER_BLOCKS_TOOL_ID,
   CHAIN_FACTORY_TOOL_ID,
   WHACK_A_MOLE_TOOL_ID,
-  BUBBLE_SHOOTER_TOOL_ID
+  BUBBLE_SHOOTER_TOOL_ID,
+  ROBOT_CODER_TOOL_ID
 } from '../utils/SearchToolIdentityUtils'
+import { validateRobotCoderArgs, RobotCoderArgsValidation } from '../utils/RobotCoderValidation'
 import { getPinyinCharsJoined } from './PinyinData'
 import { getXieziCharsJoined } from './StrokeOrderData'
 import { i18n } from '@kit.LocalizationKit'
@@ -3525,6 +3527,89 @@ function createBubbleShooterToolConfig(): ToolConfig {
   )
 }
 
+// 机器人编程启蒙（图形化编程迷宫小游戏, 默认助手 + kids_games）：
+// 孩子用「前进 / 左转 / 右转 / 重复 N 次」积木拼出程序，让机器人收集宝石走到星星；
+// 4 档难度 × 8 关内置关卡，参考解与最优解由单测穷举校验。
+// 交互由前端 RobotCoderCard 组件处理，后端由 ToolExecutionService.handleRobotCoder 拦截。
+
+interface RobotCoderArgs {
+  difficulty?: number
+  theme?: string
+}
+
+class RobotCoderExecutor implements ToolExecutor {
+  async execute(_args: string): Promise<string> {
+    // robot_coder 的交互由前端 RobotCoderCard 组件处理。
+    // 后端由 ToolExecutionService.handleRobotCoder 拦截处理。
+    try {
+      const validation: RobotCoderArgsValidation = validateRobotCoderArgs(_args)
+      if (!validation.ok) {
+        return JSON.stringify({
+          difficulty: 1,
+          theme: 'space',
+          answered: false,
+          error: validation.error,
+          hint: '机器人编程参数无效，请重新调用。'
+        })
+      }
+      return JSON.stringify({
+        difficulty: validation.difficulty,
+        theme: validation.theme,
+        answered: false,
+        hint: '机器人编程已准备好，请小朋友拼出指令让机器人走到星星吧。'
+      })
+    } catch (error) {
+      return JSON.stringify(new ErrorOutput(`robot_coder error: ${JSON.stringify(error)}`))
+    }
+  }
+}
+
+function createRobotCoderToolDefinition(): ToolDefinition {
+  const rawSchemaJson: string = `{
+    "type": "object",
+    "properties": {
+      "difficulty": {
+        "type": "integer",
+        "enum": [1, 2, 3, 4],
+        "description": "难度:1 = 5 岁(3×3~3×4, 只有前进/转弯, 指令 6 条以内),2 = 5-6 岁(4×4~4×5, 绕墙 + 宝石, 8 条以内),3 = 6-7 岁(4×5~5×5, 开放「重复 N 次」循环),4 = 7-8 岁(5×5~6×6, 预算收紧, 必须用循环)。按 child_profile 的 logic_thinking level 选择, 初次从 1 开始。"
+      },
+      "theme": {
+        "type": "string",
+        "enum": ["space", "farm", "kitchen"],
+        "description": "视觉主题:space 太空站(默认) / farm 阳光农场 / kitchen 小厨房, 只影响外观不影响题型。"
+      }
+    },
+    "required": ["difficulty"]
+  }`
+
+  const parameters = new ToolParameters()
+  parameters.setRawSchema(JSON.parse(rawSchemaJson) as Object)
+
+  const func = new ToolFunction(
+    ROBOT_CODER_TOOL_ID,
+    'Present a kid-friendly robot programming maze (机器人编程) as a full-screen interactive card. The child assembles a program from arrow command tokens: forward, left turn, right turn, and (from difficulty 3) a repeat N times block whose body holds simple commands (no nested loops). Pressing 运行 runs the program step by step; the robot must collect all gems and reach the star. Leaving a wall or the grid shows a gentle hint and resets the robot to the start while keeping the program so the child can debug. The child should debug by themselves: do NOT tell the child the correct program; on failure ask them to observe what went wrong. Difficulty maps to age and concepts: 1 = 5 years (3x3-3x4, forward and turns only, up to 6 command tokens, straight lines and simple turns), 2 = 5-6 years (4x4-4x5, walls and gems, up to 8 tokens), 3 = 6-7 years (4x5-5x5, unlocks the repeat N times loop, straight repeats then loops with turns), 4 = 7-8 years (5x5-6x6, tight budget where a loop is required). Pick difficulty from the child logic_thinking level (considering spatial_reasoning), starting at 1 for a new child. Optional theme is space (default), farm or kitchen and only changes visuals. Each cleared level awards 1-3 stars (3 when solved on the first run with optimal token count, 2 when solved within 2 runs or not optimal, 1 for other clears, 0 when not cleared). The child can play several levels in one session; the result arrives when the child presses 玩够了 or leaves, and includes completed, difficulty, levels_played, levels_cleared, stars_total, best_stars, last_level_id, last_level_stars, last_runs, last_tokens_used, last_optimal_tokens, next_level_id and suggest_next_difficulty. After receiving the result, update child_profile logic_thinking and spatial_reasoning with specific notes, and mention whether to practice loop thinking; if suggest_next_difficulty is higher, suggest moving up.',
+    parameters
+  )
+
+  return new ToolDefinition(func)
+}
+
+function createRobotCoderToolConfig(): ToolConfig {
+  return new ToolConfig(
+    ROBOT_CODER_TOOL_ID,
+    '机器人编程',
+    '拼出前进、转弯和重复指令，让机器人收集宝石走到星星，练顺序和循环思维。',
+    null,
+    true,
+    false,
+    ToolSourceType.BUILTIN,
+    'builtin',
+    ROBOT_CODER_TOOL_ID,
+    '内置工具',
+    ToolPermissionLevel.READ
+  )
+}
+
 // ===== hanzi_card 工具 =====
 // 汉字小课堂（讲解型）：按六步识字法讲一个汉字——认字→正音→明义→观形（笔顺动画）→组词→练写。
 // character 必须在 StrokeOrderData 笔顺字典内（保证米字格笔顺动画可播放）。
@@ -5514,6 +5599,17 @@ export function registerBuiltinTools(): void {
     registeredNow += 1
   }
 
+  if (!registry.isToolRegistered(ROBOT_CODER_TOOL_ID)) {
+    const robotCoderTool = new RegisteredTool(
+      ROBOT_CODER_TOOL_ID,
+      createRobotCoderToolConfig(),
+      createRobotCoderToolDefinition(),
+      new RobotCoderExecutor()
+    )
+    registry.registerTool(robotCoderTool)
+    registeredNow += 1
+  }
+
   console.info(
     'BuiltinTools',
     `Builtin tools ready: total=${registry.getToolCount()}, newlyRegistered=${registeredNow}`
@@ -5522,5 +5618,5 @@ export function registerBuiltinTools(): void {
 
 // 获取所有内置工具 ID
 export function getBuiltinToolIds(): string[] {
-  return [LEGACY_WEB_SEARCH_TOOL_ID, SEARCH_WEB_TOOL_ID, SCRAPE_WEB_TOOL_ID, ASK_USER_TOOL_ID, GET_TIME_INFO_TOOL_ID, IMAGE_GENERATION_TOOL_ID, CHILD_PROFILE_TOOL_ID, MATH_VERIFY_TOOL_ID, MATH_QUIZ_TOOL_ID, MATH_TEACH_TOOL_ID, ENGLISH_QUIZ_TOOL_ID, NUMBER_PUZZLE_TOOL_ID, HANDWRITING_PRACTICE_TOOL_ID, CATEGORIZATION_TOOL_ID, VERTICAL_MATH_TOOL_ID, MAZE_TOOL_ID, SUDOKU_TOOL_ID, PICTURE_VOCAB_TOOL_ID, LISTENING_QUIZ_TOOL_ID, PINYIN_QUIZ_TOOL_ID, MATCHING_PAIRS_TOOL_ID, MEMORY_MATCH_TOOL_ID, SNAKE_GAME_TOOL_ID, MUSIC_EAR_TOOL_ID, GRANT_STAR_TOOL_ID, HANZI_CARD_TOOL_ID, PINYIN_CARD_TOOL_ID, PICTURE_TALK_TOOL_ID, CHINESE_QUIZ_TOOL_ID, MAP_CARD_TOOL_ID, MAP_QUIZ_TOOL_ID, MAP_PUZZLE_TOOL_ID, ROOM_ENGLISH_TOOL_ID, CITY_ENGLISH_TOOL_ID, FARM_ENGLISH_TOOL_ID, AIRPORT_ENGLISH_TOOL_ID, CHRISTMAS_ENGLISH_TOOL_ID, COZY_FARM_ENGLISH_TOOL_ID, CONSTRUCTION_SITE_ENGLISH_TOOL_ID, NUMBER_BLOCKS_TOOL_ID, PLAY_CARTOON_TOOL_ID, CHAIN_FACTORY_TOOL_ID, WHACK_A_MOLE_TOOL_ID, BUBBLE_SHOOTER_TOOL_ID]
+  return [LEGACY_WEB_SEARCH_TOOL_ID, SEARCH_WEB_TOOL_ID, SCRAPE_WEB_TOOL_ID, ASK_USER_TOOL_ID, GET_TIME_INFO_TOOL_ID, IMAGE_GENERATION_TOOL_ID, CHILD_PROFILE_TOOL_ID, MATH_VERIFY_TOOL_ID, MATH_QUIZ_TOOL_ID, MATH_TEACH_TOOL_ID, ENGLISH_QUIZ_TOOL_ID, NUMBER_PUZZLE_TOOL_ID, HANDWRITING_PRACTICE_TOOL_ID, CATEGORIZATION_TOOL_ID, VERTICAL_MATH_TOOL_ID, MAZE_TOOL_ID, SUDOKU_TOOL_ID, PICTURE_VOCAB_TOOL_ID, LISTENING_QUIZ_TOOL_ID, PINYIN_QUIZ_TOOL_ID, MATCHING_PAIRS_TOOL_ID, MEMORY_MATCH_TOOL_ID, SNAKE_GAME_TOOL_ID, MUSIC_EAR_TOOL_ID, GRANT_STAR_TOOL_ID, HANZI_CARD_TOOL_ID, PINYIN_CARD_TOOL_ID, PICTURE_TALK_TOOL_ID, CHINESE_QUIZ_TOOL_ID, MAP_CARD_TOOL_ID, MAP_QUIZ_TOOL_ID, MAP_PUZZLE_TOOL_ID, ROOM_ENGLISH_TOOL_ID, CITY_ENGLISH_TOOL_ID, FARM_ENGLISH_TOOL_ID, AIRPORT_ENGLISH_TOOL_ID, CHRISTMAS_ENGLISH_TOOL_ID, COZY_FARM_ENGLISH_TOOL_ID, CONSTRUCTION_SITE_ENGLISH_TOOL_ID, NUMBER_BLOCKS_TOOL_ID, PLAY_CARTOON_TOOL_ID, CHAIN_FACTORY_TOOL_ID, WHACK_A_MOLE_TOOL_ID, BUBBLE_SHOOTER_TOOL_ID, ROBOT_CODER_TOOL_ID]
 }

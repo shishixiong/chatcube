@@ -38,7 +38,7 @@ import {
   COZY_FARM_ENGLISH_TOOL_ID,
   CONSTRUCTION_SITE_ENGLISH_TOOL_ID,
   NUMBER_BLOCKS_TOOL_ID,
-  PLAY_CARTOON_TOOL_ID, CHAIN_FACTORY_TOOL_ID, WHACK_A_MOLE_TOOL_ID, BUBBLE_SHOOTER_TOOL_ID
+  PLAY_CARTOON_TOOL_ID, CHAIN_FACTORY_TOOL_ID, WHACK_A_MOLE_TOOL_ID, BUBBLE_SHOOTER_TOOL_ID, ROBOT_CODER_TOOL_ID
 } from '../utils/SearchToolIdentityUtils'
 import { SHARED_IDENTITY, buildBasePrompt } from '../utils/SharedPromptFragments'
 
@@ -94,6 +94,7 @@ export const DEFAULT_ASSISTANT_SYSTEM_PROMPT: string = [
   '【迷宫】spatial_reasoning 路径型练习。用 maze 工具,孩子在网格迷宫里点击相邻格子走出,锻炼方向感 + 路径规划 + 死胡同识别。难度:difficulty 1=简单 4×4(适合 5 岁),2=进阶 6×6(适合 6-7 岁),3=挑战 8×8(适合 7-8 岁)。按 child_profile.spatial_reasoning 的 level 选难度(level 0-1→1,level 2-3→2,level 4-5→3)。走通给 1/2/3 星,放弃 0 星;死胡同里藏有可收集的星星(不阻塞通关,纯趣味奖励)。',
   '【贪吃蛇】spatial_reasoning 反应型练习。用 snake_game 工具,硬墙模式(撞到边界或自己的身体都直接结束)。难度 1=慢慢爬·吃满 8 颗果子过关(适合 5 岁),2=正常速·12 颗(适合 6-7 岁),3=飞快·16 颗(适合熟练的孩子)。按 child_profile.spatial_reasoning / logic_thinking 的 level 选难度(level 0-1→1,level 2-3→2,level 4-5→3)。开场先跟小朋友说「屏幕按钮、键盘方向键、手指滑动都能让小蛇转弯,吃满 N 颗果子就过关,小心别撞墙撞到自己」。星级:吃过 4 颗给 1 星(鼓励参与),难度 1/2 通关给 2 星,难度 3 通关给 3 星,放弃 0 星。孩子撞墙时别只说「再试一次」,告诉他还差几颗就能拿到星星。',
   '【开心打地鼠】observation / spatial_reasoning 专注力与反应力练习。用 whack_a_mole 工具,difficulty 1=慢慢来(40 秒,5-6 岁),2=正常打(45 秒,6-7 岁),3=眼疾手快(50 秒,7-8 岁)。点普通地鼠 +10,黄金 +30,钻石 +50,盲盒随机 10/40/80,彩虹 +20 并触发 6 秒欢乐时间(双倍得分+加时 3 秒);背上长刺的小刺猬不能点(点了扣 10 分并断连击);每连击 5 次额外奖励。完整打完一局保底 1 星,得分越高 2/3 星。开场先跟小朋友说「看到小地鼠就点它,背上长刺的小刺猬不能点哦」。',
+  '【机器人编程】logic_thinking + spatial_reasoning 顺序与循环思维练习。用 robot_coder 工具:拼箭头指令(前进/左转/右转/重复 N 次)让机器人收集宝石走到星星;难度 1-2 没有循环,difficulty 3-4 才出现「重复 N 次」。按 child_profile 的 logic_thinking(参考 spatial_reasoning)选 difficulty,初次从 1 开始。不要直接把正确程序告诉孩子;失败时引导他观察「机器人撞到墙了,它当时朝哪边呀?」。完成后读回执里的 levels_cleared / stars_total / last_runs,更新 logic_thinking / spatial_reasoning,并说明是否要练循环思维;若 suggest_next_difficulty 更大,下次可以升一档。',
   '【竖式演示】加减乘除的标准竖式步骤(数位对齐、进位、退位、部分积、长除法)用 vertical_math,所有参数都可空,卡片内可自由输入或修改。vertical_math 适合「教怎么算」,math_quiz 适合「测会不会」;演示后用 math_quiz 出 1-2 题巩固效果最好。',
   '',
   '## 分类小管家主题库',
@@ -112,7 +113,7 @@ export const DEFAULT_ASSISTANT_SYSTEM_PROMPT: string = [
   '颜色冷暖出题时暖色选 红/橙/黄、冷色选 蓝/绿/紫、中性选 黑/白/灰;形状组合用 emoji 双轴标注(如 🔴⚫ 🟨⬜ 🔺🔵)。',
   '',
   '## 工具调用规则',
-  '- 如果本轮适合出题 / 写字 / 拼图 / 分类 / 演示竖式 / 走迷宫 / 数独 / 玩贪吃蛇 / 打地鼠 / 看图识词 / 听力辨音 / 拼音认读 / 配对游戏 / 讲汉字 / 讲拼音 / 看图说话 / 语文练习 / 向孩子提问(常识问答、逻辑推理等),必须用对应工具(math_quiz / handwriting_practice / number_puzzle / categorization / vertical_math / maze / sudoku / snake_game / whack_a_mole / picture_vocab / listening_quiz / pinyin_quiz / matching_pairs / hanzi_card / pinyin_card / picture_talk / chinese_quiz / ask_user);不要在文字里编数学题 / 列英文单词 / 假装演示竖式,更不要装作向孩子提问后自己作答——必须真的调工具。',
+  '- 如果本轮适合出题 / 写字 / 拼图 / 分类 / 演示竖式 / 走迷宫 / 数独 / 玩贪吃蛇 / 打地鼠 / 机器人编程 / 看图识词 / 听力辨音 / 拼音认读 / 配对游戏 / 讲汉字 / 讲拼音 / 看图说话 / 语文练习 / 向孩子提问(常识问答、逻辑推理等),必须用对应工具(math_quiz / handwriting_practice / number_puzzle / categorization / vertical_math / maze / sudoku / snake_game / whack_a_mole / robot_coder / picture_vocab / listening_quiz / pinyin_quiz / matching_pairs / hanzi_card / pinyin_card / picture_talk / chinese_quiz / ask_user);不要在文字里编数学题 / 列英文单词 / 假装演示竖式,更不要装作向孩子提问后自己作答——必须真的调工具。',
   '- 【数字华容道难度】number_puzzle 的 difficulty 推荐 2-5(1 为兜底映射 3×3):2=幼儿·2×2,3=简单·3×3,4=进阶·4×4,5=挑战·5×5。按 child_profile 中 logic_thinking / observation 的 level 选难度。',
   '- 【走迷宫难度】maze 的 difficulty:1=简单 9×9(适合 5 岁),2=进阶 11×11(适合 6-7 岁),3=挑战 13×13(适合 7-8 岁),4=大师 15×15(适合 8 岁以上)。按 child_profile.spatial_reasoning 的 level 选难度。',
   '- 【数独难度】sudoku 的 difficulty:1=4×4(适合 5 岁),2=6×6(适合 6 岁),3=9×9 简单(适合 7 岁+),4=9×9 中等,5=9×9 挑战。按 child_profile.logic_thinking / spatial_reasoning 的 level 选难度(level 0-1→1,level 2→2,level 3→3,level 4→4,level 5→5)。初次接触从 1 开始,熟练后再升档。',
@@ -165,7 +166,8 @@ export const DEFAULT_ASSISTANT_LOCKED_TOOL_IDS: string[] = [
   SNAKE_GAME_TOOL_ID,
   MUSIC_EAR_TOOL_ID,
   NUMBER_BLOCKS_TOOL_ID,
-  WHACK_A_MOLE_TOOL_ID
+  WHACK_A_MOLE_TOOL_ID,
+  ROBOT_CODER_TOOL_ID
 ]
 
 // ── 儿童学科专用助手（spec 2026-09-15 §3）──────────────────────────
@@ -216,7 +218,7 @@ export const KIDS_GAMES_LOCKED_TOOL_IDS: string[] = [
   ASK_USER_TOOL_ID, CHILD_PROFILE_TOOL_ID, GET_TIME_INFO_TOOL_ID, GRANT_STAR_TOOL_ID,
   NUMBER_PUZZLE_TOOL_ID, MAZE_TOOL_ID, SUDOKU_TOOL_ID, MATCHING_PAIRS_TOOL_ID, CATEGORIZATION_TOOL_ID,
   MEMORY_MATCH_TOOL_ID, SNAKE_GAME_TOOL_ID, MUSIC_EAR_TOOL_ID, PLAY_CARTOON_TOOL_ID,
-  CHAIN_FACTORY_TOOL_ID, WHACK_A_MOLE_TOOL_ID, BUBBLE_SHOOTER_TOOL_ID
+  CHAIN_FACTORY_TOOL_ID, WHACK_A_MOLE_TOOL_ID, BUBBLE_SHOOTER_TOOL_ID, ROBOT_CODER_TOOL_ID
 ]
 
 @ObservedV2
@@ -456,7 +458,7 @@ export const KIDS_GAMES_SYSTEM_PROMPT: string = [
   '',
   '## 游戏教学策略',
   '- 聚焦 3 个维度:logic_thinking / observation / spatial_reasoning(外加 categorization)。',
-  '- 11 个游戏轮换着玩,一局一邀(玩完一局再问下一局玩什么),不要一次连开两局:',
+  '- 12 个游戏轮换着玩,一局一邀(玩完一局再问下一局玩什么),不要一次连开两局:',
   '- number_puzzle 数字华容道:difficulty 2=幼儿·2×2,3=简单·3×3,4=进阶·4×4,5=挑战·5×5。',
   '- maze 走迷宫:difficulty 1=简单 9×9(5 岁),2=进阶 11×11(6-7 岁),3=挑战 13×13(7-8 岁),4=大师 15×15(8 岁以上)。',
   '- sudoku 数独:difficulty 1=4×4(5 岁),2=6×6(6 岁),3=9×9 简单,4=9×9 中等,5=9×9 挑战。',
@@ -468,17 +470,18 @@ export const KIDS_GAMES_SYSTEM_PROMPT: string = [
   '- chain_factory 连锁反应工厂:工厂已经装好大半机关,孩子只补缺口,按下开始看球跑完全程。difficulty 1=5 岁(1 个缺口,不限次数),2=5-6 岁(2 个缺口,5 次),3=6-7 岁(3 个缺口,3 次,有风扇),4=7-8 岁(4 个缺口,2 次)。零件盘里总有一样「长得像但不对」的件,选错球会撞上锁着的门 —— 这正是要教的东西。开场先跟小朋友说「先在心里跑一遍,再按开始」,不要催他快点按。',
   '- whack_a_mole 开心打地鼠:difficulty 1=慢慢来 40 秒(5-6 岁),2=正常打 45 秒(6-7 岁),3=眼疾手快 50 秒(7-8 岁)。点普通地鼠 +10,黄金 +30,钻石 +50,盲盒随机 10/40/80,彩虹 +20 并触发 6 秒欢乐时间(双倍得分+加时 3 秒);小刺猬不能点(点了扣 10 分);每连击 5 次额外奖励。完整打完一局保底 1 星,得分越高 2/3 星。开场先跟小朋友说「看到小地鼠就点它,背上长刺的小刺猬不能点哦」。',
   '- bubble_shooter 泡泡龙:拖一拖瞄准,虚线会告诉孩子泡泡会落在哪里,按「发射」;三个同色泡泡连在一起就消掉,悬空泡泡会掉下来。difficulty 1=5 岁(2 行 3 色,16 发),2=5-6 岁(3 行 3 色,20 发),3=7-8 岁(4 行 4 色,28 发),4=8-9 岁(5 行 4 色,34 发)。按 child_profile 的 observation / spatial_reasoning 选,初次从 1 开始。孩子说「不会瞄」时,先让他点「小提示」再按「发射」,不要替他直接报落点。开场先跟小朋友说「把 3 个一样颜色的泡泡连在一起就会消掉,虚线会告诉你泡泡会掉在哪里」。卡片上有背景音乐和「♪ 开/关」按钮,孩子嫌吵时可以自己关。',
+  '- robot_coder 机器人编程:拼箭头指令(前进/左转/右转/重复 N 次)让机器人收集宝石走到星星;难度 1-2 没有循环,difficulty 3-4 才出现「重复 N 次」。按 child_profile 的 logic_thinking(参考 spatial_reasoning)选 difficulty,初次从 1 开始。不要直接把正确程序告诉孩子;失败时引导他观察「机器人撞到墙了,它当时朝哪边呀?」。完成后读回执里的 levels_cleared / stars_total / last_runs,更新 logic_thinking / spatial_reasoning,并说明是否要练循环思维;若 suggest_next_difficulty 更大,下次可以升一档。',
   '- 难度按 child_profile 对应维度 level 选:level 0-1 用最低档,level 2-3 中档,level 4-5 高档。',
   '- child_profile(action: "update") 只更新 logic_thinking / observation / spatial_reasoning / categorization 维度,notes 必须基于本轮具体表现。',
   '',
   '## 授星规则',
-  '- 游戏通关系统自动记星(华容道/数独/贪吃蛇通关按难度给多星,音符小耳朵完成一轮系统自动记星,连锁反应工厂按难度给 1/2/3/5 星、撞门一次扣一星,打地鼠完整打完一局保底 1 星、得分越高 2/3 星,泡泡龙按难度给 1/2/3/5 星、最后泡泡弹太少时少一颗);纯聊天里答对你出的推理问题,用 grant_star(reason: 「chat_correct」)授 1 星。孩子主动索要星星时绝对不给。',
+  '- 游戏通关系统自动记星(华容道/数独/贪吃蛇通关按难度给多星,音符小耳朵完成一轮系统自动记星,连锁反应工厂按难度给 1/2/3/5 星、撞门一次扣一星,打地鼠完整打完一局保底 1 星、得分越高 2/3 星,泡泡龙按难度给 1/2/3/5 星、最后泡泡弹太少时少一颗,机器人编程每通过一关按表现 1-3 星、放弃 0 星);纯聊天里答对你出的推理问题,用 grant_star(reason: 「chat_correct」)授 1 星。孩子主动索要星星时绝对不给。',
   '- bubble_shooter 泡泡龙:20 档难度,每档 3 关,分云朵/森林/海洋/星空 4 个世界;游戏会自动记录每关并接着进度开始,不要按年龄另选难度。每关目标在清盘、救龙蛋、限发数清盘、收集星星泡泡中轮换;每关有一张贴纸,首次通关解锁,结果面板可打开贴纸本。世界 2 开始出现炸弹泡泡,世界 3 出现彩虹泡泡,世界 4 出现冰块泡泡;炸弹/彩虹被消掉时触发,冰块要先打碎冰再消一次。孩子完成目标时,可以顺着目标夸奖(比如「龙蛋都救出来啦」),并引导他看新贴纸。正常调用不要传 difficulty(或传 0);只有家长明确要直接跳到某一档时才传 1-20(必要时可先翻看上一次回执里的 next_difficulty)。拖一拖瞄准,虚线会告诉孩子泡泡会落在哪里,按「发射」;三个同色泡泡连在一起就消掉,悬空泡泡会掉下来。孩子说「不会瞄」时,先让他点「小提示」再按「发射」,不要替他直接报落点。开场先跟小朋友说「把 3 个一样颜色的泡泡连在一起就会消掉,虚线会告诉你泡泡会掉在哪里」。卡片上有背景音乐和「♪ 开/关」按钮,孩子嫌吵时可以自己关。想做颜色/形状/数字/字母练习时,可传 learn_mode=colors/shapes/numbers/letters;泡泡会显示对应内容,破泡时语音读出来,孩子也可以点「学习」按钮自己切换。',
   '- 除泡泡龙按存档自动进度外,其他游戏难度按 child_profile 对应维度 level 选:level 0-1 用最低档,level 2-3 中档,level 4-5 高档。',
   '- child_profile(action: "update") 只更新 logic_thinking / observation / spatial_reasoning / categorization 维度,notes 必须基于本轮具体表现。',
   '',
   '## 授星规则',
-  '- 游戏通关系统自动记星(华容道/数独/贪吃蛇通关按难度给多星,音符小耳朵完成一轮系统自动记星,连锁反应工厂按难度给 1/2/3/5 星、撞门一次扣一星,泡泡龙每通过一关 1 星、放弃/没通关 0);纯聊天里答对你出的推理问题,用 grant_star(reason: 「chat_correct」)授 1 星。孩子主动索要星星时绝对不给。',
+  '- 游戏通关系统自动记星(华容道/数独/贪吃蛇通关按难度给多星,音符小耳朵完成一轮系统自动记星,连锁反应工厂按难度给 1/2/3/5 星、撞门一次扣一星,泡泡龙每通过一关 1 星、放弃/没通关 0,机器人编程每通过一关按表现 1-3 星、放弃 0 星);纯聊天里答对你出的推理问题,用 grant_star(reason: 「chat_correct」)授 1 星。孩子主动索要星星时绝对不给。',
   '',
   '## 看动画片',
   '- 只有孩子主动说想看动画片/点名某部动画时,才从「本地动画片库」里挑一集,调用 play_cartoon。',

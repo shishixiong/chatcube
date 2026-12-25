@@ -309,6 +309,15 @@ export class StarRewardService {
       const roundsWon = (payload['rounds_won'] as number) ?? 0
       return computeBubbleShooterStars(true, roundsWon)
     }
+    if (activityType === 'robot_coder') {
+      // 机器人编程：本会话每关按「一次成功且最优 / ≤2 次运行 / 其余」给 1-3 星，
+      // 卡片用 computeRobotCoderStars 逐关计算并汇总到 stars_total。
+      if (payload['completed'] !== true) {
+        return 0
+      }
+      const total = (payload['stars_total'] as number) ?? 0
+      return Math.max(0, Math.floor(total))
+    }
     if (activityType === 'music_ear') {
       // 音符小耳朵 (练习型): 未完成 0 星; 首答正确率 >= 80% 按难度 2/3 星, 否则 1 星参与。
       // 公式与卡片结算页共用 computeMusicEarStars, 避免两处漂移。

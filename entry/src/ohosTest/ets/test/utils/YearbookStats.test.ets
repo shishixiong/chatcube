@@ -133,6 +133,19 @@ export default function yearbookStatsTest() {
       expect(p.learning.monthly[2].stars).assertEqual(9)
       expect(p.childName).assertEqual('小明')
     })
+    it('maps robot_coder to games category', 0, () => {
+      const events: YearbookEvent[] = [
+        ev(new Date(2026, 2, 5, 9, 0).getTime(), 'robot_coder', 3)
+      ]
+      const p = buildYearbookPayload('小明', events, null, emptyYearbookExtras(), now)
+      const byId: Record<string, number> = {}
+      for (let i = 0; i < p.learning.categories.length; i++) {
+        byId[p.learning.categories[i].id] = p.learning.categories[i].count
+      }
+      expect(byId['games']).assertEqual(1)
+      expect(byId['other']).assertEqual(0)
+      expect(p.learning.totalStars).assertEqual(3)
+    })
     it('drops out-of-range events and reconciles monthly sum', 0, () => {
       const events: YearbookEvent[] = [
         ev(new Date(2025, 10, 20, 9, 0).getTime(), 'math_quiz', 1),

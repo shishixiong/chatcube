@@ -80,6 +80,9 @@ export const WHACK_A_MOLE_TOOL_ID: string = 'whack_a_mole'
 // 泡泡龙（2026-12-17）：泡泡射击小游戏，kids_games 专属。
 // 拖一拖瞄准 + 虚线落点 + 小提示；三连消除，悬空掉落；难度 1-4 对应 5-9 岁。
 export const BUBBLE_SHOOTER_TOOL_ID: string = 'bubble_shooter'
+// 机器人编程启蒙（2026-12-24）：图形化编程迷宫小游戏（顺序 + 循环思维），
+// 默认助手 + kids_games 可调用；4 档难度 × 8 关内置关卡。
+export const ROBOT_CODER_TOOL_ID: string = 'robot_coder'
 
 
 export function normalizeToolFunctionName(raw: string): string {
@@ -287,6 +290,10 @@ export function isWhackAMoleFunctionName(functionName: string): boolean {
 
 export function isBubbleShooterFunctionName(functionName: string): boolean {
   return normalizeToolFunctionName(functionName) === BUBBLE_SHOOTER_TOOL_ID
+}
+
+export function isRobotCoderFunctionName(functionName: string): boolean {
+  return normalizeToolFunctionName(functionName) === ROBOT_CODER_TOOL_ID
 }
 
 export function isHuarongdaoFunctionName(functionName: string): boolean {

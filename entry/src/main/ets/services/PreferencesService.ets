@@ -98,6 +98,8 @@ export class PreferenceKeys {
   static readonly SNAKE_BEST_SCORE_PREFIX: string = 'snake_best_score_'
   // 泡泡龙逐关通关次数（JSON：{ version, clears: { levelId: count } }）
   static readonly BUBBLE_SHOOTER_PROGRESS_JSON: string = 'bubble_shooter_progress_json'
+  // 机器人编程逐关最佳星数（JSON：{ version, bestStars: { levelId: stars } }）
+  static readonly ROBOT_CODER_PROGRESS_JSON: string = 'robot_coder_progress_json'
 
   // 开心打地鼠最佳得分 (按难度区分: whack_a_mole_best_score_1..3)
   static readonly WHACK_A_MOLE_BEST_SCORE_PREFIX: string = 'whack_a_mole_best_score_'

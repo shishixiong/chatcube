@@ -18,6 +18,7 @@ import { validateMusicEarArgs } from '../utils/MusicEarValidation'
 import { validateChainFactoryArgs, ChainFactoryArgsValidation } from '../utils/ChainFactoryValidation'
 import { validateWhackAMoleArgs } from '../utils/WhackAMoleValidation'
 import { validateBubbleShooterArgs, BubbleShooterArgsValidation } from '../utils/BubbleShooterValidation'
+import { validateRobotCoderArgs, RobotCoderArgsValidation } from '../utils/RobotCoderValidation'
 import { validateFarmEnglishArgs } from '../utils/FarmEnglishValidation'
 import { validateAirportEnglishArgs } from '../utils/AirportEnglishValidation'
 import { validateChristmasEnglishArgs } from '../utils/ChristmasEnglishValidation'
@@ -74,6 +75,8 @@ import {
   WHACK_A_MOLE_TOOL_ID,
   isBubbleShooterFunctionName,
   BUBBLE_SHOOTER_TOOL_ID,
+  isRobotCoderFunctionName,
+  ROBOT_CODER_TOOL_ID,
   isHanziCardFunctionName,
   isPinyinCardFunctionName,
   isPictureTalkFunctionName,
@@ -4088,6 +4091,89 @@ export class ToolExecutionService {
     )
   }
 
+  private async handleRobotCoder(toolCall: ToolCall, context: ToolExecutionContext): Promise<ToolResult> {
+    toolCall.toolId = ROBOT_CODER_TOOL_ID
+    if (toolCall.displayName.trim() === '') {
+      toolCall.displayName = '机器人编程'
+    }
+    toolCall.sourceType = ToolSourceType.BUILTIN
+    if (toolCall.sourceLabel.trim() === '') {
+      toolCall.sourceLabel = '内置工具'
+    }
+    toolCall.permissionLevel = ToolPermissionLevel.READ
+
+    const validation: RobotCoderArgsValidation = validateRobotCoderArgs(toolCall.arguments)
+    if (!validation.ok) {
+      toolCall.approvalState = 'denied'
+      return new ToolResult(
+        toolCall.id,
+        JSON.stringify({ error: 'validation_failed', message: validation.error, should_retry: true }),
+        true,
+        toolCall.displayName,
+        toolCall.sourceLabel
+      )
+    }
+    toolCall.arguments = JSON.stringify({ difficulty: validation.difficulty, theme: validation.theme })
+
+    toolCall.approvalState = 'pending'
+    this.recordLedgerServed('robot_coder', toolCall, context)
+
+    let answerJson: string | null = null
+    try {
+      answerJson = await new Promise<string | null>((resolve) => {
+        const existing = this.pendingAnswers.get(toolCall.id)
+        if (existing !== undefined) {
+          existing.resolve(null)
+          this.pendingAnswers.delete(toolCall.id)
+        }
+        const snapshot = this.buildAskUserSnapshot(toolCall, context)
+        snapshot.kind = PendingToolInteractionKind.ASK_USER
+        snapshot.toolId = ROBOT_CODER_TOOL_ID
+        this.pendingAnswers.set(toolCall.id, new PendingToolAnswerRuntime(snapshot, resolve))
+        this.publishPendingInteractionChanged()
+      })
+    } catch (error) {
+      console.error('ToolExecutionService', `robot_coder answer callback failed: ${JSON.stringify(error)}`)
+      toolCall.approvalState = 'denied'
+      return new ToolResult(
+        toolCall.id,
+        JSON.stringify({ error: `robot_coder 失败: ${JSON.stringify(error)}`, cancelled: true }),
+        true,
+        toolCall.displayName,
+        toolCall.sourceLabel
+      )
+    }
+
+    if (this.isCancelled()) {
+      console.info('ToolExecutionService', 'robot_coder cancelled by external stop')
+      toolCall.approvalState = 'denied'
+      return this.buildCancelledResult(toolCall, toolCall.displayName, toolCall.sourceLabel)
+    }
+
+    if (answerJson === null) {
+      toolCall.approvalState = 'denied'
+      return new ToolResult(
+        toolCall.id,
+        JSON.stringify({ cancelled: true, error: '小朋友未完成机器人编程' }),
+        true,
+        toolCall.displayName,
+        toolCall.sourceLabel
+      )
+    }
+
+    toolCall.approvalState = 'answered'
+    toolCall.approvalReason = answerJson
+    console.info('ToolExecutionService', `robot_coder answered: ${toolCall.id}`)
+    this.recordStarEvent('robot_coder', toolCall, context, answerJson)
+    return new ToolResult(
+      toolCall.id,
+      answerJson,
+      false,
+      toolCall.displayName,
+      toolCall.sourceLabel
+    )
+  }
+
   // snake_game 特殊路径: 挂起等待 SnakeCard 回答。
   // 棋局由卡片内部运行（镜像 number_puzzle 模式, 无 handler 注入）;
   // handler 只做难度规范化 + pending 等待 + 星星记录。
@@ -4592,6 +4678,11 @@ export class ToolExecutionService {
     // 泡泡龙互动小游戏, 由 BubbleShooterCard 收集本次 session 的最好成绩。
     if (isBubbleShooterFunctionName(normalizedFunctionName)) {
       return await this.handleBubbleShooter(toolCall, context)
+    }
+
+    // 机器人编程启蒙, 由 RobotCoderCard 收集本次 session 的通关结果。
+    if (isRobotCoderFunctionName(normalizedFunctionName)) {
+      return await this.handleRobotCoder(toolCall, context)
     }
 
     // === hanzi_card 特殊路径 ===

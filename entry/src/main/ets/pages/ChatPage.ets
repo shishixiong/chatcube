@@ -164,6 +164,7 @@ import { MusicEarCard } from '../components/MusicEarCard'
 import { ChainFactoryCard } from '../components/ChainFactoryCard'
 import { WhackAMoleCard } from '../components/WhackAMoleCard'
 import { BubbleShooterCard } from '../components/BubbleShooterCard'
+import { RobotCoderCard } from '../components/RobotCoderCard'
 import { MapQuizCard } from '../components/map/MapQuizCard'
 import { MapQuizAnswerPayload, parseMapQuizArgs } from '../components/map/MapQuizTypes'
 import { MessagePartKind } from '../models/MessageParts'
@@ -382,6 +383,8 @@ export struct ChatPage {
   @Local whackAMoleToolCall: ToolCall = new ToolCall()
   @Local showBubbleShooterSheet: boolean = false
   @Local bubbleShooterToolCall: ToolCall = new ToolCall()
+  @Local showRobotCoderSheet: boolean = false
+  @Local robotCoderToolCall: ToolCall = new ToolCall()
   // 3D 探索卡挂载时注册的回执 provider：下拉收起 sheet 时调用，拿到「此刻 = 完成本课」的
   // 正常回执（含已点开的单词），而不是把它当成一次被取消的工具调用。
   private roomEnglishDismissPayload: (() => string) | null = null
@@ -2702,6 +2705,10 @@ export struct ChatPage {
             this.bubbleShooterToolCall = toolCall
             this.showBubbleShooterSheet = true
           },
+          onOpenRobotCoderSheet: (toolCall: ToolCall): void => {
+            this.robotCoderToolCall = toolCall
+            this.showRobotCoderSheet = true
+          },
           onOpenCartoonPlayer: (toolCall: ToolCall): void => {
             this.openCartoonPlayer(toolCall)
           },
@@ -3532,6 +3539,22 @@ export struct ChatPage {
             }
           })
 
+        // 机器人编程: 卡片自己在 aboutToDisappear 里唯一提交, 这里只复位 UI
+        Column()
+          .width(0)
+          .height(0)
+          .bindSheet($$this.showRobotCoderSheet, this.RobotCoderSheetBuilder(), {
+            height: SheetSize.LARGE,
+            dragBar: true,
+            showClose: true,
+            blurStyle: BlurStyle.Thick,
+            backgroundColor: this.themeBackground,
+            preferType: SheetType.BOTTOM,
+            onDisappear: () => {
+              this.showRobotCoderSheet = false
+            }
+          })
+
         // 多选工具栏（多选模式时显示）
         if (this.isMultiSelectMode) {
           Column() {
@@ -4319,6 +4342,22 @@ export struct ChatPage {
       },
       onRequestClose: (): void => {
         this.showBubbleShooterSheet = false
+      }
+    })
+  }
+
+  @Builder
+  RobotCoderSheetBuilder() {
+    RobotCoderCard({
+      toolCall: this.robotCoderToolCall,
+      isAnswered: false,
+      answeredPayload: '',
+      largeSize: true,
+      onAnswer: (toolCallId: string, answerJson: string): void => {
+        this.handleAskUserAnswer(toolCallId, answerJson)
+      },
+      onRequestClose: (): void => {
+        this.showRobotCoderSheet = false
       }
     })
   }

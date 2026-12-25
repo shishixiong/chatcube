@@ -49,7 +49,7 @@ const CHINESE_TYPES: string[] = [
 ]
 const GAMES_TYPES: string[] = [
   'number_puzzle', 'maze', 'sudoku', 'matching_pairs', 'memory_match', 'categorization',
-  'snake_game', 'whack_a_mole', 'bubble_shooter', 'music_ear', 'chain_factory'
+  'snake_game', 'whack_a_mole', 'bubble_shooter', 'robot_coder', 'music_ear', 'chain_factory'
 ]
 
 const MASTERED_MIN_LEVEL: number = 2

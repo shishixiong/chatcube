@@ -7,7 +7,7 @@
  * - 读取: ChatPage 标题栏菜单项 / TodayStarDetailSheet
  */
 
-export type StarActivityType = 'math_quiz' | 'english_quiz' | 'number_puzzle' | 'handwriting_practice' | 'categorization' | 'maze' | 'sudoku' | 'picture_vocab' | 'listening_quiz' | 'pinyin_quiz' | 'matching_pairs' | 'memory_match' | 'snake_game' | 'music_ear' | 'chat_correct' | 'hanzi_card' | 'pinyin_card' | 'picture_talk' | 'chinese_quiz' | 'map_card' | 'map_quiz' | 'map_puzzle' | 'vertical_math' | 'chain_factory' | 'whack_a_mole' | 'bubble_shooter'
+export type StarActivityType = 'math_quiz' | 'english_quiz' | 'number_puzzle' | 'handwriting_practice' | 'categorization' | 'maze' | 'sudoku' | 'picture_vocab' | 'listening_quiz' | 'pinyin_quiz' | 'matching_pairs' | 'memory_match' | 'snake_game' | 'music_ear' | 'chat_correct' | 'hanzi_card' | 'pinyin_card' | 'picture_talk' | 'chinese_quiz' | 'map_card' | 'map_quiz' | 'map_puzzle' | 'vertical_math' | 'chain_factory' | 'whack_a_mole' | 'bubble_shooter' | 'robot_coder'
 
 export interface StarEventInsert {
   createdAt: number
@@ -62,6 +62,7 @@ export interface TodayStarSummaryByType {
   chain_factory: StarTypeBucket
   whack_a_mole: StarTypeBucket
   bubble_shooter: StarTypeBucket
+  robot_coder: StarTypeBucket
 }
 
 export interface TodayStarSummary {
@@ -110,7 +111,8 @@ export function createEmptyTodayStarSummary(): TodayStarSummary {
     vertical_math: createEmptyBucket(),
     chain_factory: createEmptyBucket(),
     whack_a_mole: createEmptyBucket(),
-    bubble_shooter: createEmptyBucket()
+    bubble_shooter: createEmptyBucket(),
+    robot_coder: createEmptyBucket()
   }
   return { total: 0, byType: byType }
 }
@@ -150,6 +152,7 @@ export interface StarActivityMetaMap {
   chain_factory: StarActivityMeta
   whack_a_mole: StarActivityMeta
   bubble_shooter: StarActivityMeta
+  robot_coder: StarActivityMeta
 }
 
 const META_MATH: StarActivityMeta = {
@@ -327,6 +330,13 @@ const META_BUBBLE_SHOOTER: StarActivityMeta = {
   grantedHint: '泡泡消完啦',
   unit: '局'
 }
+const META_ROBOT_CODER: StarActivityMeta = {
+  emoji: '🤖',
+  shortLabel: '机器人',
+  longLabel: '机器人编程',
+  grantedHint: '机器人走到星星啦',
+  unit: '局'
+}
 const META_VERTICAL_MATH: StarActivityMeta = {
   emoji: '📐',
   shortLabel: '竖式',
@@ -361,11 +371,12 @@ const metaRecord: StarActivityMetaMap = {
   vertical_math: META_VERTICAL_MATH,
   chain_factory: META_CHAIN_FACTORY,
   whack_a_mole: META_WHACK_A_MOLE,
-  bubble_shooter: META_BUBBLE_SHOOTER
+  bubble_shooter: META_BUBBLE_SHOOTER,
+  robot_coder: META_ROBOT_CODER
 }
 export const STAR_ACTIVITY_META: StarActivityMetaMap = metaRecord
 
-const activityTypes: StarActivityType[] = ['math_quiz', 'english_quiz', 'number_puzzle', 'handwriting_practice', 'categorization', 'maze', 'sudoku', 'picture_vocab', 'listening_quiz', 'pinyin_quiz', 'matching_pairs', 'memory_match', 'snake_game', 'music_ear', 'chat_correct', 'hanzi_card', 'pinyin_card', 'picture_talk', 'chinese_quiz', 'map_card', 'map_quiz', 'map_puzzle', 'vertical_math', 'chain_factory', 'whack_a_mole', 'bubble_shooter']
+const activityTypes: StarActivityType[] = ['math_quiz', 'english_quiz', 'number_puzzle', 'handwriting_practice', 'categorization', 'maze', 'sudoku', 'picture_vocab', 'listening_quiz', 'pinyin_quiz', 'matching_pairs', 'memory_match', 'snake_game', 'music_ear', 'chat_correct', 'hanzi_card', 'pinyin_card', 'picture_talk', 'chinese_quiz', 'map_card', 'map_quiz', 'map_puzzle', 'vertical_math', 'chain_factory', 'whack_a_mole', 'bubble_shooter', 'robot_coder']
 export const STAR_ACTIVITY_TYPES: StarActivityType[] = activityTypes
 
 export function getBucketFromSummary(summary: TodayStarSummary, type: StarActivityType): StarTypeBucket {
@@ -445,6 +456,9 @@ export function getBucketFromSummary(summary: TodayStarSummary, type: StarActivi
   if (type === 'bubble_shooter') {
     return byType.bubble_shooter
   }
+  if (type === 'robot_coder') {
+    return byType.robot_coder
+  }
   return byType.number_puzzle
 }
 
@@ -523,6 +537,9 @@ export function getActivityMeta(type: StarActivityType): StarActivityMeta {
   }
   if (type === 'bubble_shooter') {
     return META_BUBBLE_SHOOTER
+  }
+  if (type === 'robot_coder') {
+    return META_ROBOT_CODER
   }
   return META_PUZZLE
 }
@@ -605,6 +622,9 @@ export function getActivitySymbol(type: StarActivityType): Resource {
     return $r('sys.symbol.dot_grid_2x2')
   }
   if (type === 'bubble_shooter') {
+    return $r('sys.symbol.dot_grid_2x2')
+  }
+  if (type === 'robot_coder') {
     return $r('sys.symbol.dot_grid_2x2')
   }
   return $r('sys.symbol.lightbulb')
