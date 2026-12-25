@@ -30,6 +30,7 @@ import { computeMusicEarStars } from '../utils/MusicEarLogic'
 import { computeChainFactoryStars } from '../utils/ChainFactoryLogic'
 import { computeWhackAMoleStars } from '../utils/WhackAMoleLogic'
 import { computeBubbleShooterStars } from '../utils/BubbleShooterLogic'
+import { computeRoleplayStars } from '../utils/RoleplayValidation'
 import { hilog } from '@kit.PerformanceAnalysisKit'
 
 const DOMAIN = 0x0000
@@ -328,6 +329,18 @@ export class StarRewardService {
         (payload['difficulty'] as number) ?? 1,
         (payload['total'] as number) ?? 5,
         (payload['first_try_correct'] as number) ?? 0
+      )
+    }
+    if (activityType === 'english_roleplay') {
+      // 英语小剧场 (情景对话任务): 未完成/提前退出 0 星; 完成保底 1 星,
+      // 3/4 首答正确 2 星, 全部首答正确且没用提示 3 星。公式与卡片结算共用。
+      if (payload['completed'] !== true) {
+        return 0
+      }
+      return computeRoleplayStars(
+        (payload['rounds_total'] as number) ?? 4,
+        (payload['first_try_correct'] as number) ?? 0,
+        (payload['hints_used'] as number) ?? 0
       )
     }
     return 0

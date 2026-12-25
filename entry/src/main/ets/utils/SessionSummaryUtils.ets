@@ -81,6 +81,9 @@ export function inferSkillsFromToolCalls(messages: ChatMessage[]): string[] {
         case 'listening_quiz':
           set.add('english_vocab')
           break
+        case 'english_roleplay':
+          set.add('english_sentence')
+          break
         case 'pinyin_quiz':
           set.add('pinyin')
           break

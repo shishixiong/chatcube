@@ -85,6 +85,7 @@ export default function learningDashboardModelsTest(): void {
     it('english_quiz 与 listening_quiz 归英语', 0, () => {
       expect(dashSubjectOfActivity('english_quiz')).assertEqual(DASH_SUBJECT_ENGLISH)
       expect(dashSubjectOfActivity('listening_quiz')).assertEqual(DASH_SUBJECT_ENGLISH)
+      expect(dashSubjectOfActivity('english_roleplay')).assertEqual(DASH_SUBJECT_ENGLISH)
     })
 
     it('pinyin_quiz / chinese_quiz 归语文', 0, () => {

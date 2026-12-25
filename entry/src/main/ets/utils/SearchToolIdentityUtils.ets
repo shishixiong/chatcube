@@ -83,6 +83,9 @@ export const BUBBLE_SHOOTER_TOOL_ID: string = 'bubble_shooter'
 // 机器人编程启蒙（2026-12-24）：图形化编程迷宫小游戏（顺序 + 循环思维），
 // 默认助手 + kids_games 可调用；4 档难度 × 8 关内置关卡。
 export const ROBOT_CODER_TOOL_ID: string = 'robot_coder'
+// 英语小剧场（2026-12-21）：2D 绘本情景 NPC 对话任务，6-8 岁预置剧本库。
+// 每课 4 轮「点选句子 / 词块排句」对话，完成授 1-3 星（镜像 listening_quiz 的挂起等待模式）。
+export const ENGLISH_ROLEPLAY_TOOL_ID: string = 'english_roleplay'
 
 
 export function normalizeToolFunctionName(raw: string): string {
@@ -205,6 +208,13 @@ export function isMusicEarFunctionName(functionName: string): boolean {
   const normalized = normalizeToolFunctionName(functionName)
   return normalized === MUSIC_EAR_TOOL_ID ||
     normalized === 'ear_training'
+}
+
+export function isEnglishRoleplayFunctionName(functionName: string): boolean {
+  const normalized = normalizeToolFunctionName(functionName)
+  return normalized === ENGLISH_ROLEPLAY_TOOL_ID ||
+    normalized === 'roleplay_english' ||
+    normalized === 'roleplay_scene'
 }
 
 export function isHanziCardFunctionName(functionName: string): boolean {
@@ -381,7 +391,8 @@ export function isInteractiveQuizFunctionName(functionName: string): boolean {
     isCozyFarmEnglishFunctionName(functionName) ||
     isConstructionSiteEnglishFunctionName(functionName) ||
     isNumberBlocksFunctionName(functionName) ||
-    isWhackAMoleFunctionName(functionName)
+    isWhackAMoleFunctionName(functionName) ||
+    isEnglishRoleplayFunctionName(functionName)
 }
 
 

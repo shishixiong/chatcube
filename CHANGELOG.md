@@ -1,5 +1,30 @@
 # Changelog
 
+## Unreleased · 英语小剧场：2D 绘本 NPC 情景对话（M0）
+
+面向 6–8 岁的输出型英语练习：小星老师在对话中调用 `english_roleplay`，孩子进入 2D 绘本
+情景，和 NPC 完成 4 轮有目标的英语对话。
+
+### 新增
+
+- 新工具 `english_roleplay`（预置剧本库，不依赖现有 3D 模型）：`bakery_breakfast`（面包店
+  买早餐）、`restaurant_order`（餐厅点餐）、`zoo_visit`（去动物园），每个 4 轮
+- 2D 绘本舞台卡片 `components/roleplay/RoleplayCard.ets`：场景插画 + NPC 立绘 + 对话气泡，
+  支持「点选完整句子」和「词块排句」两种作答方式
+- 原生 TTS 朗读 NPC 台词/重述/成功反馈，支持「再听一遍」与「慢一点」
+- 答错不扣分：NPC 用 recast 重述正确说法，允许无限重试；三级提示（看图 → 关键词 → 完整示范）
+- 完成按首答正确率与提示次数授 1–3 星（`computeRoleplayStars`，与 `StarRewardService` 共用）
+- 星星活动新类型 `english_roleplay`；英语学科助手与小星老师白名单/提示词接入
+- 2D 场景与 NPC 立绘 SVG：`rawfile/roleplay/{bakery,restaurant,zoo}.svg` 与
+  `npc_{baker,waiter,ranger}.svg`；作答选项复用 `rawfile/kids/vocab/*.svg`
+- 单元测试 `RoleplayValidation.test.ets`：参数校验、词块匹配、星级、预置剧本自洽性
+
+### 验证
+
+- 40 个 `rawSchemaJson` 模板字符串全部 `JSON.parse` 通过
+- 预置剧本离线校验：词块排列一致、选项答案存在、图片/场景/NPC 资源路径存在、SVG XML 合法
+- `hvigorw assembleHap --mode module -p product=default -p buildMode=debug` 编译通过
+
 ## Unreleased · 泡泡龙：学习模式 + 目标/贴纸 + 4 个世界与特殊泡泡
 
 按对比 Bubble Buddies / 就是玩消除 后的前三项建议落地。

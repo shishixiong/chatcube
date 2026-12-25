@@ -19,6 +19,7 @@ import { validateChainFactoryArgs, ChainFactoryArgsValidation } from '../utils/C
 import { validateWhackAMoleArgs } from '../utils/WhackAMoleValidation'
 import { validateBubbleShooterArgs, BubbleShooterArgsValidation } from '../utils/BubbleShooterValidation'
 import { validateRobotCoderArgs, RobotCoderArgsValidation } from '../utils/RobotCoderValidation'
+import { validateEnglishRoleplayArgs } from '../utils/RoleplayValidation'
 import { validateFarmEnglishArgs } from '../utils/FarmEnglishValidation'
 import { validateAirportEnglishArgs } from '../utils/AirportEnglishValidation'
 import { validateChristmasEnglishArgs } from '../utils/ChristmasEnglishValidation'
@@ -107,7 +108,9 @@ import {
   isGrantStarFunctionName,
   isPlayCartoonFunctionName,
   isCozyFarmEnglishFunctionName,
-  isConstructionSiteEnglishFunctionName
+  isConstructionSiteEnglishFunctionName,
+  isEnglishRoleplayFunctionName,
+  ENGLISH_ROLEPLAY_TOOL_ID
 } from '../utils/SearchToolIdentityUtils'
 import { AppStorageKeys } from '../config/AppStorageKeys'
 import { setAppUiStateValue } from '../state/AppUiState'
@@ -1441,6 +1444,96 @@ export class ToolExecutionService {
     toolCall.approvalReason = answerJson
     console.info('ToolExecutionService', `listening_quiz answered: ${toolCall.id}`)
     this.recordStarEvent('listening_quiz', toolCall, context, answerJson)
+    return new ToolResult(
+      toolCall.id,
+      answerJson,
+      false,
+      toolCall.displayName,
+      toolCall.sourceLabel
+    )
+  }
+
+  // english_roleplay 特殊路径: 2D 绘本情景 NPC 对话任务, 由 RoleplayCard 收集完成回执。
+  // 剧本预置在 config/RoleplayScripts.ets，卡片内完成 4 轮对话后提交 completed/stars。
+  private async handleEnglishRoleplay(toolCall: ToolCall, context: ToolExecutionContext): Promise<ToolResult> {
+    toolCall.toolId = ENGLISH_ROLEPLAY_TOOL_ID
+    if (toolCall.displayName.trim() === '') {
+      toolCall.displayName = '英语小剧场'
+    }
+    toolCall.sourceType = ToolSourceType.BUILTIN
+    if (toolCall.sourceLabel.trim() === '') {
+      toolCall.sourceLabel = '内置工具'
+    }
+    toolCall.permissionLevel = ToolPermissionLevel.READ
+
+    const validation = validateEnglishRoleplayArgs(toolCall.arguments)
+    if (!validation.ok) {
+      console.warn('ToolExecutionService', `english_roleplay validation failed: ${validation.error}`)
+      toolCall.approvalState = 'denied'
+      return new ToolResult(
+        toolCall.id,
+        JSON.stringify({
+          error: 'validation_failed',
+          message: validation.error,
+          should_retry: true
+        }),
+        true,
+        toolCall.displayName,
+        toolCall.sourceLabel
+      )
+    }
+    // 归一化参数（别名 -> 正式 id），卡片只认正式 id。
+    toolCall.arguments = JSON.stringify({ scenario: validation.scenario })
+
+    toolCall.approvalState = 'pending'
+
+    let answerJson: string | null = null
+    try {
+      answerJson = await new Promise<string | null>((resolve) => {
+        const existing = this.pendingAnswers.get(toolCall.id)
+        if (existing !== undefined) {
+          existing.resolve(null)
+          this.pendingAnswers.delete(toolCall.id)
+        }
+        const snapshot = this.buildAskUserSnapshot(toolCall, context)
+        snapshot.kind = PendingToolInteractionKind.ASK_USER
+        snapshot.toolId = ENGLISH_ROLEPLAY_TOOL_ID
+        this.pendingAnswers.set(toolCall.id, new PendingToolAnswerRuntime(snapshot, resolve))
+        this.publishPendingInteractionChanged()
+      })
+    } catch (error) {
+      console.error('ToolExecutionService', `english_roleplay answer callback failed: ${JSON.stringify(error)}`)
+      toolCall.approvalState = 'denied'
+      return new ToolResult(
+        toolCall.id,
+        JSON.stringify({ error: `english_roleplay 失败: ${JSON.stringify(error)}`, cancelled: true }),
+        true,
+        toolCall.displayName,
+        toolCall.sourceLabel
+      )
+    }
+
+    if (this.isCancelled()) {
+      console.info('ToolExecutionService', 'english_roleplay cancelled by external stop')
+      toolCall.approvalState = 'denied'
+      return this.buildCancelledResult(toolCall, toolCall.displayName, toolCall.sourceLabel)
+    }
+
+    if (answerJson === null) {
+      toolCall.approvalState = 'denied'
+      return new ToolResult(
+        toolCall.id,
+        JSON.stringify({ cancelled: true, completed: false, error: '小朋友未完成英语小剧场' }),
+        true,
+        toolCall.displayName,
+        toolCall.sourceLabel
+      )
+    }
+
+    toolCall.approvalState = 'answered'
+    toolCall.approvalReason = answerJson
+    console.info('ToolExecutionService', `english_roleplay answered: ${toolCall.id}`)
+    this.recordStarEvent('english_roleplay', toolCall, context, answerJson)
     return new ToolResult(
       toolCall.id,
       answerJson,
@@ -4633,6 +4726,12 @@ export class ToolExecutionService {
     // 听力题互动工具, 由 ListeningQuizCard 收集小朋友的选项。
     if (isListeningQuizFunctionName(normalizedFunctionName)) {
       return await this.handleListeningQuiz(toolCall, context)
+    }
+
+    // === english_roleplay 特殊路径 ===
+    // 英语小剧场 (2D 绘本 NPC 情景对话), 由 RoleplayCard 收集 4 轮对话的完成回执。
+    if (isEnglishRoleplayFunctionName(normalizedFunctionName)) {
+      return await this.handleEnglishRoleplay(toolCall, context)
     }
 
     // === pinyin_quiz 特殊路径 ===

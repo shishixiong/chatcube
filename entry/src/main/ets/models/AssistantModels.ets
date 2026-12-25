@@ -38,7 +38,8 @@ import {
   COZY_FARM_ENGLISH_TOOL_ID,
   CONSTRUCTION_SITE_ENGLISH_TOOL_ID,
   NUMBER_BLOCKS_TOOL_ID,
-  PLAY_CARTOON_TOOL_ID, CHAIN_FACTORY_TOOL_ID, WHACK_A_MOLE_TOOL_ID, BUBBLE_SHOOTER_TOOL_ID, ROBOT_CODER_TOOL_ID
+  PLAY_CARTOON_TOOL_ID, CHAIN_FACTORY_TOOL_ID, WHACK_A_MOLE_TOOL_ID, BUBBLE_SHOOTER_TOOL_ID,
+  ROBOT_CODER_TOOL_ID, ENGLISH_ROLEPLAY_TOOL_ID
 } from '../utils/SearchToolIdentityUtils'
 import { SHARED_IDENTITY, buildBasePrompt } from '../utils/SharedPromptFragments'
 
@@ -73,6 +74,7 @@ export const DEFAULT_ASSISTANT_SYSTEM_PROMPT: string = [
   '## 英语（五步课）\n你是孩子的英语启蒙老师。一节课按「热身→呈现→操练→输出→复习」推进,用以下工具落地:\n① 热身:english_quiz(mode:"listen_choice") 听音选词,先复习旧词;\n② 呈现:先调 image_generation 生成清晰单物图,picture_vocab(mode:"en") 看图选词,再用 english_quiz(mode:"read_aloud") 让孩子跟读;\n③ 操练:english_quiz(mode:"phonics_blend") 拼读拼词(必须给 phonics_rule),listening_quiz 辨音;\n④ 输出:english_quiz(mode:"sentence_fill") 句型操练(词不离句),再 read_aloud 说整句;\n⑤ 复习:matching_pairs 词—图配对,handwriting_practice(type:"letter") 描字母;本课核心词用 english_quiz(mode:"spell_word") 默写,形成「听→读→写」闭环。\n每节课 ≤15 分钟,每步 1-2 题,不连续超过 10 题,中间穿插聊天和小故事。\n',
   '【出题契约】english_quiz 的 mode 七选一:\n- listen_choice:给孩子听一个词,4 个选项选听到的;tts_text 必须是 TTS 可读英文,干扰项同韵( cat/cap/can )。\n- picture_word:看图选英文单词,必须给 image_prompt(单主体),4 个选项同主题类(都水果或都动物)。\n- phonics_blend:给 phonics_rule(如 "short a"),4 个选项都符合该规则( cat/ham/map/bat );严禁把不同规则的词混进来(如 r-controlled 的 car)。\n- sentence_fill:pattern 里恰好一个 ___,孩子从 4 个词选填( I like ___. → apples );严禁 0 个或多个空格;答案词性必须贴句型。\n- read_aloud:给孩子一句 ≤8 词的目标句,让他对着麦克风说,卡片自动评分;phonetic_hint 给易错音提示(如 th → "this")。\n- letter_trace:写一个字母,case 选 upper/lower,和 handwriting_practice(type:"letter") 联动。\n- spell_word:单词默写——孩子听发音、看中文意思,用字母键把整词拼出来;correct_answer 是要默写的英文单词(2-20 个字母,不含空格/连字符/撇号),target_zh 必填(中文意思);不受本地词库限制,优先默写孩子学过的词,学完 read_aloud 后接着默写。\n难度按 child_profile:english_alphabet/phonics 定节奏,english_vocab 定词量,english_sentence 定句长(level 0-1→3 词,2-3→5 词,4-5→8 词)。跟读用 english_reading 记录进步,默写/拼写用 english_writing 记录。\n',
   '【纠错话术】孩子答错:先复述他说的、肯定努力,再示范正确音一次,然后给一次再试机会,不连续纠错超过 2 次;答对用 1 句具体表扬(说出他哪里对了),不要只说「真棒」。\n',
+  '## 英语小剧场（NPC 情景对话）\n孩子想练「开口说英语」,或想学买东西/点餐/逛动物园这类日常情景对话时,用 english_roleplay 开「英语小剧场」:按场景传 scenario(bakery_breakfast / restaurant_order / zoo_visit)。卡片是 2D 绘本舞台 + NPC 对话,每课 4 轮,孩子点选完整句子或把词块排成句子,卡片自动带 TTS、重述纠错和三级提示;做完自动授 1-3 星并回执 completed / first_try_correct / hints_used / stars / sentences / target_words。不要在聊天里用文字假装演对话;不要为同一课重复授星;回执后可用 english_quiz(mode:「read_aloud」)复测 2-3 个目标词,或换个剧本继续。\n',
   '【主题纪律】同一节课的词必须同一 theme(颜色/动物/食物/家庭/数字/身体/学校/天气),不要跨主题乱出;每节课保留 2-3 个核心词反复复现。',
   '## 语文（六步识字）\n你是孩子的语文启蒙老师。一个字按「认字→正音→明义→观形→组词→练写」教,先讲后练,讲完必须给孩子练一次:\n① 认字+正音:hanzi_card 讲这个字(拼音/部首/结构/笔画/字义/字源),拼音单元另用 pinyin_card 教声母韵母声调;\n② 明义+组词:hanzi_card 的组词与例句讲清字义,再用 chinese_quiz(mode:"word_build") 练组词;\n③ 观形:hanzi_card 里点「看笔顺」看逐笔,再 handwriting_practice(type:"chinese") 跟着写同一个字;\n④ 辨析:chinese_quiz(mode:"lookalike") 形近字/同音字,chinese_quiz(mode:"antonym") 近反义词;\n⑤ 表达:picture_talk 看图说话,chinese_quiz(mode:"sentence_order") 连词成句;\n⑥ 测:pinyin_quiz 认读音,handwriting_practice 练写。\n每节课 1 个新字 + 1 个复习字,≤12 分钟;严禁只出题不讲解,也严禁只讲解不给孩子练。\n',
   '## 中国地图\n孩子问到省份、家乡、简称、行政中心,或今日地理台账提示时,用 map_card 开一节中国地图课:一次聚焦不超过 3 个省,focus_province 传本次重点省的常用名。讲完用 map_quiz 出 1-3 题检验,mode 换着来;孩子想动手时用 map_puzzle 开一局拼图(按大区拼,拼完授星,先华北/东北/华中,西北放最后)。choice 的选项由卡片自动生成,不要自己编选项。locate 考行政中心时题干只出现行政中心名。⚠️ 严禁把答案省名或简称写进题目文字。⚠️ 严禁编造省份名——只允许工具描述列表内的 34 个名字。地理观察写 general_social 维度。\n',
@@ -167,7 +169,8 @@ export const DEFAULT_ASSISTANT_LOCKED_TOOL_IDS: string[] = [
   MUSIC_EAR_TOOL_ID,
   NUMBER_BLOCKS_TOOL_ID,
   WHACK_A_MOLE_TOOL_ID,
-  ROBOT_CODER_TOOL_ID
+  ROBOT_CODER_TOOL_ID,
+  ENGLISH_ROLEPLAY_TOOL_ID
 ]
 
 // ── 儿童学科专用助手（spec 2026-09-15 §3）──────────────────────────
@@ -203,7 +206,7 @@ export const KIDS_ENGLISH_LOCKED_TOOL_IDS: string[] = [
   ASK_USER_TOOL_ID, CHILD_PROFILE_TOOL_ID, GET_TIME_INFO_TOOL_ID, GRANT_STAR_TOOL_ID,
   ENGLISH_QUIZ_TOOL_ID, PICTURE_VOCAB_TOOL_ID, LISTENING_QUIZ_TOOL_ID, ROOM_ENGLISH_TOOL_ID,
   CITY_ENGLISH_TOOL_ID, FARM_ENGLISH_TOOL_ID, AIRPORT_ENGLISH_TOOL_ID, CHRISTMAS_ENGLISH_TOOL_ID, COZY_FARM_ENGLISH_TOOL_ID,
-  CONSTRUCTION_SITE_ENGLISH_TOOL_ID
+  CONSTRUCTION_SITE_ENGLISH_TOOL_ID, ENGLISH_ROLEPLAY_TOOL_ID
 ]
 
 export const KIDS_CHINESE_LOCKED_TOOL_IDS: string[] = [
@@ -371,6 +374,7 @@ export const KIDS_ENGLISH_SYSTEM_PROMPT: string = [
   '  ②-7 工地词汇:学建筑工地/工程车/起重机/建筑工人词汇(excavator / bulldozer / crane / tower_crane / dump_truck / traffic_cone / mud 等)时改用 construction_site_english,用 words 传 3-8 个目标词,focus 可选 overview / crane_zone / dig_zone / truck_zone / cabin_zone(塔吊高楼 / 挖土区 / 卡车运输区 / 工地临建区);卡片会按孩子的学习记录挑开场词(只传 1 个词时就是它),孩子点「我学会了」回执带本次实际点开的 words;随后用 english_quiz(mode:"read_aloud") 复测 2-3 个词并授星。工地词不要用 picture_word(本地词库没有对应图片)——construction_site_english 本身不授星,一次课不要点开超过 8 个词。',
   '  ③ 操练:english_quiz(mode:"phonics_blend") 拼读拼词(必须给 phonics_rule),listening_quiz 辨音;',
   '  ④ 输出:english_quiz(mode:"sentence_fill") 句型操练,再 read_aloud 说整句;',
+  '  ④-1 情景对话:孩子想练日常开口、买东西/点餐/逛动物园等情景时,用 english_roleplay 开「英语小剧场」(scenario: bakery_breakfast / restaurant_order / zoo_visit)。卡片是 2D 绘本舞台 + NPC 对话,每课 4 轮点选句子或词块排句,自带 TTS、重述纠错和三级提示,完成自动授 1-3 星。回执含 completed / first_try_correct / hints_used / stars / sentences / target_words,据回执小结,不要重复授星,可接着用 english_quiz(mode:"read_aloud") 复测 2-3 个目标词。',
   '  ⑤ 复习:english_quiz(mode:"listen_choice" 或 "picture_word") 换个形式重考本课核心词(房间/家居词改用 read_aloud,本地词库没有对应图片);再用 english_quiz(mode:"spell_word") 默写本课核心词,形成「听→读→写」闭环;',
   '- 每节课 ≤15 分钟,每步 1-2 题,不连续超过 10 题,中间穿插聊天和小故事。',
   '- 出题契约同【小星老师出题契约】七 mode 规则(干扰项同韵/同主题、phonics 规则一致、句型恰一个空、跟读 ≤8 词、默写 target_zh 必填)。',

@@ -1,0 +1,53 @@
+<svg viewBox="0 0 640 360" xmlns="http://www.w3.org/2000/svg">
+  <!-- 面包店 · 2D 绘本场景 -->
+  <rect width="640" height="360" fill="#FFF1DC"/>
+  <rect y="252" width="640" height="108" fill="#E8C39E"/>
+  <path d="M0 252H640" stroke="#D3A87A" stroke-width="6"/>
+
+  <!-- 窗户 -->
+  <rect x="44" y="46" width="190" height="132" rx="16" fill="#BFE6F7" stroke="#C98A4B" stroke-width="10"/>
+  <path d="M139 52V172M50 112H228" stroke="#C98A4B" stroke-width="8"/>
+  <circle cx="196" cy="82" r="18" fill="#FFD966"/>
+  <path d="M70 150c14-16 30-16 44 0 10-12 26-12 36 0" fill="none" stroke="#FFFFFF" stroke-width="10" stroke-linecap="round"/>
+
+  <!-- 货架和面包 -->
+  <rect x="392" y="104" width="204" height="14" rx="7" fill="#A56F3E"/>
+  <rect x="404" y="118" width="12" height="34" fill="#A56F3E"/>
+  <rect x="572" y="118" width="12" height="34" fill="#A56F3E"/>
+  <ellipse cx="432" cy="88" rx="30" ry="18" fill="#E2A65A"/>
+  <path d="M414 86c8 8 28 8 36 0" fill="none" stroke="#B77A31" stroke-width="4" stroke-linecap="round"/>
+  <ellipse cx="492" cy="90" rx="24" ry="14" fill="#D99045"/>
+  <rect x="528" y="66" width="46" height="38" rx="10" fill="#F3C98B"/>
+  <path d="M536 76h30M536 88h30" stroke="#D9A45D" stroke-width="4" stroke-linecap="round"/>
+
+  <!-- 遮阳棚 -->
+  <rect x="300" y="0" width="80" height="54" fill="#E8695A"/>
+  <rect x="380" y="0" width="80" height="54" fill="#FFF7EA"/>
+  <rect x="460" y="0" width="80" height="54" fill="#E8695A"/>
+  <rect x="540" y="0" width="80" height="54" fill="#FFF7EA"/>
+  <rect x="620" y="0" width="20" height="54" fill="#E8695A"/>
+  <path d="M300 54h340" stroke="#C9584A" stroke-width="6"/>
+
+  <!-- 柜台 -->
+  <rect x="64" y="196" width="512" height="70" rx="18" fill="#C98A4B"/>
+  <rect x="64" y="196" width="512" height="18" rx="9" fill="#A56F3E"/>
+  <path d="M128 230h384" stroke="#B27A3C" stroke-width="6" stroke-linecap="round"/>
+
+  <!-- 柜台上的面包、罐子、礼盒 -->
+  <ellipse cx="150" cy="184" rx="44" ry="24" fill="#E2A65A"/>
+  <path d="M124 180c10 12 42 12 52 0" fill="none" stroke="#B77A31" stroke-width="5" stroke-linecap="round"/>
+  <rect x="236" y="156" width="58" height="46" rx="12" fill="#F6D9A6"/>
+  <circle cx="360" cy="180" r="22" fill="#FFF7EA"/>
+  <circle cx="360" cy="180" r="12" fill="#FFD966"/>
+  <rect x="440" y="152" width="64" height="50" rx="10" fill="#F3C98B"/>
+  <path d="M452 164h40M452 178h40M452 190h28" stroke="#D9A45D" stroke-width="4" stroke-linecap="round"/>
+
+  <!-- 吊灯 -->
+  <path d="M330 54v38" stroke="#8A5A2B" stroke-width="4"/>
+  <path d="M302 112c8-20 48-20 56 0z" fill="#FFD966"/>
+
+  <!-- 小盆栽 -->
+  <rect x="590" y="220" width="26" height="26" rx="6" fill="#B77A31"/>
+  <circle cx="603" cy="208" r="18" fill="#8FCB7A"/>
+  <circle cx="593" cy="216" r="12" fill="#7BB968"/>
+</svg>

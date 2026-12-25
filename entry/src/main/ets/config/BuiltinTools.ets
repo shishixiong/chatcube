@@ -61,7 +61,8 @@ import {
   CHAIN_FACTORY_TOOL_ID,
   WHACK_A_MOLE_TOOL_ID,
   BUBBLE_SHOOTER_TOOL_ID,
-  ROBOT_CODER_TOOL_ID
+  ROBOT_CODER_TOOL_ID,
+  ENGLISH_ROLEPLAY_TOOL_ID
 } from '../utils/SearchToolIdentityUtils'
 import { validateRobotCoderArgs, RobotCoderArgsValidation } from '../utils/RobotCoderValidation'
 import { getPinyinCharsJoined } from './PinyinData'
@@ -2864,6 +2865,72 @@ function createListeningQuizToolConfig(): ToolConfig {
   )
 }
 
+// ===== english_roleplay 工具 =====
+// 英语小剧场：2D 绘本情景 NPC 对话任务（预置剧本库，6-8 岁，每课 4 轮）。
+// 交互由前端 RoleplayCard 组件处理，后台由 ToolExecutionService.handleEnglishRoleplay 拦截。
+
+interface EnglishRoleplayArgs {
+  scenario: string
+}
+
+class EnglishRoleplayExecutor implements ToolExecutor {
+  async execute(_args: string): Promise<string> {
+    // english_roleplay 工具的交互由前端 RoleplayCard 组件处理。
+    // 后台由 ToolExecutionService.handleEnglishRoleplay 拦截处理。
+    try {
+      const params = JSON.parse(_args) as EnglishRoleplayArgs
+      return JSON.stringify({
+        opened: true,
+        scenario: params.scenario ?? 'bakery_breakfast',
+        skill_key: 'english_sentence'
+      })
+    } catch (error) {
+      return JSON.stringify(new ErrorOutput(`english_roleplay error: ${JSON.stringify(error)}`))
+    }
+  }
+}
+
+function createEnglishRoleplayToolDefinition(): ToolDefinition {
+  const rawSchemaJson: string = `{
+    "type": "object",
+    "properties": {
+      "scenario": {
+        "type": "string",
+        "enum": ["bakery_breakfast", "restaurant_order", "zoo_visit"],
+        "description": "预置剧本 id。bakery_breakfast=面包店买早餐(bread/egg/milk/please, 句型 I want ...); restaurant_order=餐厅点餐(hamburger/orange juice/please, 句型 I want ...); zoo_visit=去动物园(panda/tiger/monkey/banana, 句型 I want to see ...)。按孩子当前想练的主题选一个。"
+      }
+    },
+    "required": ["scenario"]
+  }`
+
+  const parameters = new ToolParameters()
+  parameters.setRawSchema(JSON.parse(rawSchemaJson) as Object)
+
+  const func = new ToolFunction(
+    ENGLISH_ROLEPLAY_TOOL_ID,
+    'Open 英语小剧场 (English Mini Theater): a 2D picture-book role-play with a preset 4-round NPC dialogue for ages 6-8. The child answers each NPC line by tapping a full sentence or arranging word chips into a sentence; the card handles TTS with slow replay, gentle recast retries, 3-tier hints and awards 1-3 stars on completion. Use this INSTEAD of inventing a plain-text dialogue or asking the child to read a sentence in chat when practicing everyday spoken English (ordering food, shopping, asking to see animals, etc.). Pick one scenario id: bakery_breakfast (bread / egg / milk / please, frame 「I want ...」), restaurant_order (hamburger / orange juice / please, frame 「I want ...」), zoo_visit (panda / tiger / monkey / banana, frame 「I want to see ...」). One call runs the whole 4-round scene (about 3-5 minutes) and returns a receipt with completed, first_try_correct, hints_used, stars, sentences and target_words. Do NOT award extra stars for the same scene; after the receipt, follow up with english_quiz read_aloud on 2-3 target words if the child wants more practice.',
+    parameters
+  )
+
+  return new ToolDefinition(func)
+}
+
+function createEnglishRoleplayToolConfig(): ToolConfig {
+  return new ToolConfig(
+    ENGLISH_ROLEPLAY_TOOL_ID,
+    '英语小剧场',
+    '2D 绘本情景 NPC 对话任务(6-8 岁): 4 轮点选句子/词块排句, 自带 TTS、重述纠错、三级提示, 完成授 1-3 星。',
+    null,
+    true,
+    false,
+    ToolSourceType.BUILTIN,
+    'builtin',
+    ENGLISH_ROLEPLAY_TOOL_ID,
+    '内置工具',
+    ToolPermissionLevel.READ
+  )
+}
+
 
 // ===== pinyin_quiz 工具 =====
 // 拼音题工具：给小朋友看一个汉字，从 4 个带调拼音中选出正确读音（字→拼音单向）。
@@ -5610,6 +5677,17 @@ export function registerBuiltinTools(): void {
     registeredNow += 1
   }
 
+  if (!registry.isToolRegistered(ENGLISH_ROLEPLAY_TOOL_ID)) {
+    const englishRoleplayTool = new RegisteredTool(
+      ENGLISH_ROLEPLAY_TOOL_ID,
+      createEnglishRoleplayToolConfig(),
+      createEnglishRoleplayToolDefinition(),
+      new EnglishRoleplayExecutor()
+    )
+    registry.registerTool(englishRoleplayTool)
+    registeredNow += 1
+  }
+
   console.info(
     'BuiltinTools',
     `Builtin tools ready: total=${registry.getToolCount()}, newlyRegistered=${registeredNow}`
@@ -5618,5 +5696,5 @@ export function registerBuiltinTools(): void {
 
 // 获取所有内置工具 ID
 export function getBuiltinToolIds(): string[] {
-  return [LEGACY_WEB_SEARCH_TOOL_ID, SEARCH_WEB_TOOL_ID, SCRAPE_WEB_TOOL_ID, ASK_USER_TOOL_ID, GET_TIME_INFO_TOOL_ID, IMAGE_GENERATION_TOOL_ID, CHILD_PROFILE_TOOL_ID, MATH_VERIFY_TOOL_ID, MATH_QUIZ_TOOL_ID, MATH_TEACH_TOOL_ID, ENGLISH_QUIZ_TOOL_ID, NUMBER_PUZZLE_TOOL_ID, HANDWRITING_PRACTICE_TOOL_ID, CATEGORIZATION_TOOL_ID, VERTICAL_MATH_TOOL_ID, MAZE_TOOL_ID, SUDOKU_TOOL_ID, PICTURE_VOCAB_TOOL_ID, LISTENING_QUIZ_TOOL_ID, PINYIN_QUIZ_TOOL_ID, MATCHING_PAIRS_TOOL_ID, MEMORY_MATCH_TOOL_ID, SNAKE_GAME_TOOL_ID, MUSIC_EAR_TOOL_ID, GRANT_STAR_TOOL_ID, HANZI_CARD_TOOL_ID, PINYIN_CARD_TOOL_ID, PICTURE_TALK_TOOL_ID, CHINESE_QUIZ_TOOL_ID, MAP_CARD_TOOL_ID, MAP_QUIZ_TOOL_ID, MAP_PUZZLE_TOOL_ID, ROOM_ENGLISH_TOOL_ID, CITY_ENGLISH_TOOL_ID, FARM_ENGLISH_TOOL_ID, AIRPORT_ENGLISH_TOOL_ID, CHRISTMAS_ENGLISH_TOOL_ID, COZY_FARM_ENGLISH_TOOL_ID, CONSTRUCTION_SITE_ENGLISH_TOOL_ID, NUMBER_BLOCKS_TOOL_ID, PLAY_CARTOON_TOOL_ID, CHAIN_FACTORY_TOOL_ID, WHACK_A_MOLE_TOOL_ID, BUBBLE_SHOOTER_TOOL_ID, ROBOT_CODER_TOOL_ID]
+  return [LEGACY_WEB_SEARCH_TOOL_ID, SEARCH_WEB_TOOL_ID, SCRAPE_WEB_TOOL_ID, ASK_USER_TOOL_ID, GET_TIME_INFO_TOOL_ID, IMAGE_GENERATION_TOOL_ID, CHILD_PROFILE_TOOL_ID, MATH_VERIFY_TOOL_ID, MATH_QUIZ_TOOL_ID, MATH_TEACH_TOOL_ID, ENGLISH_QUIZ_TOOL_ID, NUMBER_PUZZLE_TOOL_ID, HANDWRITING_PRACTICE_TOOL_ID, CATEGORIZATION_TOOL_ID, VERTICAL_MATH_TOOL_ID, MAZE_TOOL_ID, SUDOKU_TOOL_ID, PICTURE_VOCAB_TOOL_ID, LISTENING_QUIZ_TOOL_ID, PINYIN_QUIZ_TOOL_ID, MATCHING_PAIRS_TOOL_ID, MEMORY_MATCH_TOOL_ID, SNAKE_GAME_TOOL_ID, MUSIC_EAR_TOOL_ID, GRANT_STAR_TOOL_ID, HANZI_CARD_TOOL_ID, PINYIN_CARD_TOOL_ID, PICTURE_TALK_TOOL_ID, CHINESE_QUIZ_TOOL_ID, MAP_CARD_TOOL_ID, MAP_QUIZ_TOOL_ID, MAP_PUZZLE_TOOL_ID, ROOM_ENGLISH_TOOL_ID, CITY_ENGLISH_TOOL_ID, FARM_ENGLISH_TOOL_ID, AIRPORT_ENGLISH_TOOL_ID, CHRISTMAS_ENGLISH_TOOL_ID, COZY_FARM_ENGLISH_TOOL_ID, CONSTRUCTION_SITE_ENGLISH_TOOL_ID, NUMBER_BLOCKS_TOOL_ID, PLAY_CARTOON_TOOL_ID, CHAIN_FACTORY_TOOL_ID, WHACK_A_MOLE_TOOL_ID, BUBBLE_SHOOTER_TOOL_ID, ROBOT_CODER_TOOL_ID, ENGLISH_ROLEPLAY_TOOL_ID]
 }
